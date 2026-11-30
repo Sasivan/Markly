@@ -276,11 +276,30 @@ export function computePlotData(
     const groupValues = effectiveGroup !== "none" ? getDimValues(b, effectiveGroup) : [undefined];
 
     const visits = b.visitCount || 0;
-    const ts = b.lastVisitedAt || b.lastClickedAt || b.createdAt;
-    const staleDays = Math.max(0, Math.floor((now - ts) / (1000 * 60 * 60 * 24)));
+    const visitedTs = b.lastVisitedAt || b.lastClickedAt;
+    const staleDays = visitedTs ? Math.max(0, Math.floor((now - visitedTs) / (1000 * 60 * 60 * 24))) : null;
     const tagCount = (b.tags || []).length;
     const titleLen = (b.title || "").length;
-    const itemTimestamp = b.createdAt || now;
+
+    // Deterministic chronological timestamp for bucket ordering
+    const createdDate = new Date(b.createdAt || now);
+    let itemTimestamp = b.createdAt || now;
+    if (dimension === "month") {
+      itemTimestamp = Date.UTC(createdDate.getFullYear(), createdDate.getMonth(), 1);
+    } else if (dimension === "year") {
+      itemTimestamp = Date.UTC(createdDate.getFullYear(), 0, 1);
+    } else if (dimension === "week") {
+      const startOfYear = new Date(createdDate.getFullYear(), 0, 1);
+      const weekNum = Math.ceil(((createdDate.getTime() - startOfYear.getTime()) / 86400000 + startOfYear.getDay() + 1) / 7);
+      itemTimestamp = createdDate.getFullYear() * 100 + weekNum;
+    } else if (dimension === "dayOfWeek") {
+      const day = createdDate.getDay();
+      itemTimestamp = day === 0 ? 7 : day; // Mon=1 .. Sun=7
+    } else if (dimension === "recency") {
+      const ts = visitedTs || b.createdAt || now;
+      const diffDays = Math.floor((now - ts) / (1000 * 60 * 60 * 24));
+      itemTimestamp = diffDays <= 1 ? 1 : diffDays <= 7 ? 2 : diffDays <= 30 ? 3 : 4;
+    }
 
     // Cross-product for multi-valued dimensions (such as multiple tags)
     for (const dimKey of dimValues) {
@@ -303,7 +322,9 @@ export function computePlotData(
         curr.sumVisits += visits;
         curr.maxVisits = Math.max(curr.maxVisits, visits);
         curr.visitsList.push(visits);
-        curr.staleDaysList.push(staleDays);
+        if (staleDays !== null) {
+          curr.staleDaysList.push(staleDays);
+        }
         curr.tagCounts.push(tagCount);
         curr.titleLengths.push(titleLen);
         curr.minTimestamp = Math.min(curr.minTimestamp, itemTimestamp);
@@ -329,8 +350,9 @@ export function computePlotData(
         return sorted.length % 2 !== 0 ? sorted[mid] : Math.round(((sorted[mid - 1] + sorted[mid]) / 2) * 10) / 10;
       }
       case "stale_days": {
-        // Average days since last interaction/ingestion
-        const avg = b.staleDaysList.reduce((acc, v) => acc + v, 0) / Math.max(b.count, 1);
+        // Explicit handling for unvisited bookmarks: average only bookmarks with recorded visits
+        if (b.staleDaysList.length === 0) return 0;
+        const avg = b.staleDaysList.reduce((acc, v) => acc + v, 0) / b.staleDaysList.length;
         return Math.round(avg * 10) / 10;
       }
       case "tag_count": {
@@ -368,7 +390,7 @@ export function computePlotData(
       }
       // Non-additive measures retain raw value to prevent invalid percentage division
     } else if (transform === "log") {
-      val = Math.round(Math.log10(Math.max(1, val)) * 100) / 100;
+      val = Math.round(Math.log10(Math.max(0, val) + 1) * 100) / 100;
     }
 
     return {

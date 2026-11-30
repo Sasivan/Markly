@@ -1482,6 +1482,9 @@ export function VisualsPageView({
                           mode={intelCfg?.folderId ? "folder" : "global"}
                           folderId={intelCfg?.folderId}
                           depth={intelCfg?.graphDepth ?? 2}
+                          onlyFavorites={intelCfg?.onlyFavorites ?? false}
+                          onlyAlive={intelCfg?.onlyAlive ?? false}
+                          excludeArchived={intelCfg?.excludeArchived ?? true}
                           showControls={false}
                           onSelectDomain={onSelectDomain}
                         />

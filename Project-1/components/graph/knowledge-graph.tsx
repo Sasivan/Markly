@@ -53,6 +53,9 @@ interface KnowledgeGraphProps {
   folderName?: string;
   domain?: string | null;
   depth?: number;
+  onlyFavorites?: boolean;
+  onlyAlive?: boolean;
+  excludeArchived?: boolean;
   showControls?: boolean;
   className?: string;
   onSelectBookmark?: (bm: any) => void;
@@ -68,6 +71,9 @@ export function KnowledgeGraph({
   folderName,
   domain,
   depth: initialDepth = 2,
+  onlyFavorites = false,
+  onlyAlive = false,
+  excludeArchived = true,
   showControls = true,
   className,
   onSelectBookmark,
@@ -134,9 +140,39 @@ export function KnowledgeGraph({
       const res = await fetch(`/api/graph?${params.toString()}`);
       const data = await res.json();
       if (data.success && data.graph) {
+        let rawNodes: GraphNode[] = data.graph.nodes || [];
+        let rawEdges: GraphEdge[] = data.graph.edges || [];
+
+        if (onlyFavorites || onlyAlive || excludeArchived) {
+          const allowedIds = new Set<string>();
+          const removedIds = new Set<string>();
+          for (const n of rawNodes) {
+            if (n.type === "bookmark") {
+              const bm = n.data || {};
+              const passFav = !onlyFavorites || Boolean(bm.isFavorite);
+              const passAlive = !onlyAlive || bm.status === "alive";
+              const passArchived = !excludeArchived || !bm.isArchived;
+              if (passFav && passAlive && passArchived) {
+                allowedIds.add(n.id);
+              } else {
+                removedIds.add(n.id);
+              }
+            }
+          }
+          if (removedIds.size > 0) {
+            rawEdges = rawEdges.filter((e) => !removedIds.has(e.source) && !removedIds.has(e.target));
+            const connectedNonBm = new Set<string>();
+            for (const e of rawEdges) {
+              connectedNonBm.add(e.source);
+              connectedNonBm.add(e.target);
+            }
+            rawNodes = rawNodes.filter((n) => (n.type === "bookmark" ? allowedIds.has(n.id) : connectedNonBm.has(n.id)));
+          }
+        }
+
         // Dispersed circular layout initialization
-        const count = data.graph.nodes.length || 1;
-        const initializedNodes = data.graph.nodes.map((n: GraphNode, i: number) => {
+        const count = rawNodes.length || 1;
+        const initializedNodes = rawNodes.map((n: GraphNode, i: number) => {
           const angle = (i / count) * 2 * Math.PI;
           const radius = 100 + Math.random() * 200;
           return {
@@ -148,14 +184,14 @@ export function KnowledgeGraph({
           };
         });
         setNodes(initializedNodes);
-        setEdges(data.graph.edges || []);
+        setEdges(rawEdges);
       }
     } catch (err) {
       console.error("Failed to load knowledge graph data:", err);
     } finally {
       setLoading(false);
     }
-  }, [mode, folderId, domain, depth]);
+  }, [mode, folderId, domain, depth, onlyFavorites, onlyAlive, excludeArchived]);
 
   React.useEffect(() => {
     fetchGraphData();

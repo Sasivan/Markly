@@ -182,7 +182,8 @@ function extractDimensionValues(
 function calculateMeasureValue(
   acc: { count: number; sumVisits: number; maxVisits: number; domains: Set<string> },
   measure: VizMeasure,
-  grandTotalFilteredCount: number
+  grandTotalFilteredCount: number,
+  grandTotalFilteredVisits = 0
 ): number {
   switch (measure) {
     case "count":
@@ -199,13 +200,17 @@ function calculateMeasureValue(
       return grandTotalFilteredCount > 0
         ? Number(((acc.count / grandTotalFilteredCount) * 100).toFixed(1))
         : 0;
+    case "percent_of_visits":
+      return grandTotalFilteredVisits > 0
+        ? Number(((acc.sumVisits / grandTotalFilteredVisits) * 100).toFixed(1))
+        : 0;
     default:
       return acc.count;
   }
 }
 
 function formatValue(val: number, measure: VizMeasure, prefix = "", suffix = ""): string {
-  if (measure === "percent_of_total") {
+  if (measure === "percent_of_total" || measure === "percent_of_visits") {
     return `${val.toLocaleString("en-US")}%`;
   }
   return `${prefix}${val.toLocaleString("en-US")}${suffix}`;
@@ -385,6 +390,7 @@ export function runViz(
   }
 
   const seriesList = Array.from(allSeriesSet).sort();
+  const totalFilteredVisits = filteredBookmarks.reduce((s, b) => s + (b.visitCount || 0), 0);
 
   // 3. Compute row values
   let calculatedRows: VizRow[] = [];
@@ -392,14 +398,14 @@ export function runViz(
   const suffix = config.displayOptions?.valueSuffix || "";
 
   for (const [dimKey, acc] of buckets.entries()) {
-    const value = calculateMeasureValue(acc, config.measure, totalFilteredCount);
+    const value = calculateMeasureValue(acc, config.measure, totalFilteredCount, totalFilteredVisits);
 
     let seriesValues: Record<string, number> | undefined;
     if (config.splitBy && seriesList.length > 0) {
       seriesValues = {};
       for (const s of seriesList) {
         const sAcc = acc.splitMap.get(s);
-        seriesValues[s] = sAcc ? calculateMeasureValue(sAcc, config.measure, totalFilteredCount) : 0;
+        seriesValues[s] = sAcc ? calculateMeasureValue(sAcc, config.measure, totalFilteredCount, totalFilteredVisits) : 0;
       }
     }
 
@@ -471,7 +477,8 @@ export function runViz(
       const otherValue = calculateMeasureValue(
         { count: otherCount, sumVisits: otherSumVisits, maxVisits: otherMaxVisits, domains: otherDomains },
         config.measure,
-        totalFilteredCount
+        totalFilteredCount,
+        totalFilteredVisits
       );
 
       let otherSeriesValues: Record<string, number> | undefined;
@@ -479,7 +486,7 @@ export function runViz(
         otherSeriesValues = {};
         for (const s of seriesList) {
           const sAcc = otherSplitMap.get(s);
-          otherSeriesValues[s] = sAcc ? calculateMeasureValue(sAcc, config.measure, totalFilteredCount) : 0;
+          otherSeriesValues[s] = sAcc ? calculateMeasureValue(sAcc, config.measure, totalFilteredCount, totalFilteredVisits) : 0;
         }
       }
 
@@ -501,7 +508,6 @@ export function runViz(
   }
 
   // 6. Grand total measure (reflects whole filtered dataset regardless of Top N limit or Other bucket)
-  const totalFilteredVisits = filteredBookmarks.reduce((s, b) => s + (b.visitCount || 0), 0);
   const totalFilteredDomains = new Set(filteredBookmarks.map((b) => (b.domain ? b.domain.toLowerCase() : "unknown")));
   const totalFilteredMaxVisits = filteredBookmarks.reduce((m, b) => Math.max(m, b.visitCount || 0), 0);
 
@@ -518,6 +524,8 @@ export function runViz(
     grandTotalMeasure = totalFilteredDomains.size;
   } else if (config.measure === "percent_of_total") {
     grandTotalMeasure = totalFilteredCount > 0 ? 100 : 0;
+  } else if (config.measure === "percent_of_visits") {
+    grandTotalMeasure = totalFilteredVisits > 0 ? 100 : 0;
   } else {
     grandTotalMeasure = totalFilteredCount;
   }

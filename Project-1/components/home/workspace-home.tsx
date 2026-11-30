@@ -1598,6 +1598,9 @@ export function WorkspaceHome({
                   mode={widget.vizConfig?.intelConfig?.folderId || intelCfg?.folderId ? "folder" : "global"}
                   folderId={widget.vizConfig?.intelConfig?.folderId || intelCfg?.folderId}
                   depth={widget.vizConfig?.intelConfig?.graphDepth ?? intelCfg?.graphDepth ?? 2}
+                  onlyFavorites={widget.vizConfig?.intelConfig?.onlyFavorites ?? intelCfg?.onlyFavorites ?? false}
+                  onlyAlive={widget.vizConfig?.intelConfig?.onlyAlive ?? intelCfg?.onlyAlive ?? false}
+                  excludeArchived={widget.vizConfig?.intelConfig?.excludeArchived ?? intelCfg?.excludeArchived ?? true}
                   showControls={false}
                   onSelectDomain={onSelectDomain}
                 />

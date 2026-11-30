@@ -14,6 +14,22 @@ import {
   type VizConfig,
 } from "../lib/viz";
 import { computePlotData, OBSERVABLE_PLOT_VARIATIONS } from "../lib/viz/plot-engine";
+import {
+  T1_DISPLAY_LAYOUTS,
+  T1_PRESETS,
+  filterAndSortT1Sites,
+  CURATED_PLOT_CATALOG,
+  T2_PRESETS,
+  CLASSIC_CHART_CATALOG,
+  T3_PRESETS,
+  CURATED_INTEL_CATALOG,
+  T4_PRESETS,
+  filterIntelBookmarks,
+  validateT1Config,
+  validateT2Config,
+  validateT3Config,
+  validateT4Config,
+} from "../lib/viz/builder-catalog";
 import type { BookmarkWithDetails, Folder } from "../server/db/schema";
 
 function createMockFolder(overrides: Partial<Folder> = {}): Folder {
@@ -769,6 +785,151 @@ describe("STAGE 1: Query Engine runViz", () => {
         expect(active).toBe(2);
         expect(occasional).toBe(2);
         expect(dormant).toBe(1);
+      });
+    });
+
+    describe("Curated Builder Catalog, Presets & Validation Rules", () => {
+      it("enforces exact counts for T1 layouts (4) & presets (6), T2 plots (7) & presets (7), T3 charts (8) & presets (8), T4 systems (4) & presets (4)", () => {
+        expect(T1_DISPLAY_LAYOUTS.map((l) => l.id)).toEqual(["grid", "list", "table", "compact"]);
+        expect(T1_PRESETS.length).toBe(6);
+
+        expect(CURATED_PLOT_CATALOG.map((p) => p.type)).toEqual([
+          "lollipop",
+          "groupedBar",
+          "stackedBarX",
+          "stackedBarY",
+          "stepLine",
+          "multiLine",
+          "stackedArea",
+        ]);
+        expect(T2_PRESETS.length).toBe(7);
+
+        expect(CLASSIC_CHART_CATALOG.map((c) => c.type)).toEqual([
+          "bar",
+          "horizontal_bar",
+          "donut",
+          "line",
+          "area",
+          "stacked_bar",
+          "number",
+          "table",
+        ]);
+        expect(T3_PRESETS.length).toBe(8);
+
+        expect(CURATED_INTEL_CATALOG.map((i) => i.id)).toEqual(["tags", "engagement", "wall", "graph"]);
+        expect(T4_PRESETS.length).toBe(4);
+      });
+
+      it("validates all T1 presets & shared filterAndSortT1Sites logic", () => {
+        const folders: Folder[] = [
+          createMockFolder({ id: "f1", name: "Parent", parentId: null }),
+          createMockFolder({ id: "f2", name: "Child", parentId: "f1" }),
+        ];
+        const bms = [
+          createMockBookmark({ id: "b1", folderId: "f1", isFavorite: true, visitCount: 10 }),
+          createMockBookmark({ id: "b2", folderId: "f2", isFavorite: false, visitCount: 2 }),
+          createMockBookmark({ id: "b3", folderId: null, isArchived: true, visitCount: 99 }),
+        ];
+
+        for (const preset of T1_PRESETS) {
+          if (preset.config.source === "folder" || preset.config.source === "tag") {
+            expect(validateT1Config(preset.config).valid).toBe(false); // requires explicit selection
+          } else {
+            expect(validateT1Config(preset.config).valid).toBe(true);
+          }
+        }
+
+        expect(filterAndSortT1Sites(bms, folders, { source: "all" }).length).toBe(2);
+        expect(filterAndSortT1Sites(bms, folders, { source: "favorites" }).length).toBe(1);
+        expect(filterAndSortT1Sites(bms, folders, { source: "folder", folderId: "f1", includeSubfolders: true }).length).toBe(2);
+        expect(filterAndSortT1Sites(bms, folders, { source: "folder", folderId: "f1", includeSubfolders: false }).length).toBe(1);
+      });
+
+      it("validates all T2 presets, rejects unsupported marks, and handles stale_days explicitly for unvisited bookmarks", () => {
+        for (const preset of T2_PRESETS) {
+          const v = validateT2Config(preset);
+          expect(v.valid).toBe(true);
+        }
+
+        // Unsupported plot type rejected
+        expect(
+          validateT2Config({ type: "voronoi" as any, dimension: "domain", measure: "count", group: "none", transform: "raw" }).valid
+        ).toBe(false);
+
+        // Grouped bar requires group != none
+        expect(
+          validateT2Config({ type: "groupedBar", dimension: "domain", measure: "count", group: "none", transform: "raw" }).valid
+        ).toBe(false);
+
+        // Multi-line requires temporal dimension
+        expect(
+          validateT2Config({ type: "multiLine", dimension: "domain", measure: "count", group: "status", transform: "raw" }).valid
+        ).toBe(false);
+
+        // stale_days must NOT substitute createdAt when lastVisitedAt & lastClickedAt are null
+        const now = Date.UTC(2026, 5, 10);
+        const unvisitedOnly = [
+          createMockBookmark({ domain: "unvisited.com", createdAt: Date.UTC(2025, 0, 1), lastVisitedAt: null, lastClickedAt: null }),
+        ];
+        const staleData = computePlotData(unvisitedOnly, [], {
+          type: "lollipop",
+          dimension: "domain",
+          measure: "stale_days",
+        });
+        expect(staleData[0].value).toBe(0);
+        expect(now).toBeGreaterThan(0);
+      });
+
+      it("validates all T3 presets, donut tag rejection, distinct_domains on domain rejection, and percent_of_visits", () => {
+        for (const preset of T3_PRESETS) {
+          const v = validateT3Config({
+            chartType: preset.chartType,
+            dimension: preset.dimension,
+            measure: preset.measure,
+            splitBy: preset.splitBy,
+          });
+          expect(v.valid).toBe(true);
+        }
+
+        expect(validateT3Config({ chartType: "donut", dimension: "tag", measure: "count" }).valid).toBe(false);
+        expect(validateT3Config({ chartType: "stacked_bar", dimension: "folder_top", measure: "count", splitBy: "none" }).valid).toBe(false);
+        expect(validateT3Config({ chartType: "line", dimension: "domain", measure: "count" }).valid).toBe(false);
+        expect(validateT3Config({ chartType: "bar", dimension: "domain", measure: "distinct_domains" }).valid).toBe(false);
+
+        // Verify percent_of_visits uses totalFilteredVisits denominator
+        const bms = [
+          createMockBookmark({ domain: "a.com", visitCount: 75 }),
+          createMockBookmark({ domain: "b.com", visitCount: 25 }),
+        ];
+        const visitShare = runViz(bms, {
+          ...DEFAULT_VIZ_CONFIG,
+          dimension: "domain",
+          measure: "percent_of_visits",
+        });
+        expect(visitShare.rows[0].value).toBe(75);
+        expect(visitShare.rows[1].value).toBe(25);
+        expect(visitShare.grandTotalMeasure).toBe(100);
+      });
+
+      it("validates T4 presets, rejects ghost heatmap in main popup, and filters consistently", () => {
+        for (const preset of T4_PRESETS) {
+          expect(validateT4Config({ type: preset.type }).valid).toBe(true);
+        }
+        expect(validateT4Config({ type: "heatmap" }).valid).toBe(false);
+
+        const folders = [createMockFolder({ id: "f1", name: "Work", parentId: null })];
+        const bms = [
+          createMockBookmark({ id: "1", folderId: "f1", isFavorite: true, status: "alive", isArchived: false }),
+          createMockBookmark({ id: "2", folderId: "f1", isFavorite: false, status: "dead", isArchived: false }),
+          createMockBookmark({ id: "3", folderId: "f1", isFavorite: true, status: "alive", isArchived: true }),
+        ];
+        const filtered = filterIntelBookmarks(bms, folders, {
+          folderId: "f1",
+          onlyFavorites: true,
+          onlyAlive: true,
+          excludeArchived: true,
+        });
+        expect(filtered.map((b) => b.id)).toEqual(["1"]);
       });
     });
   });

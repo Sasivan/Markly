@@ -53,6 +53,7 @@ export const VIZ_MEASURES = [
   "max_visits",
   "distinct_domains",
   "percent_of_total",
+  "percent_of_visits",
 ] as const;
 
 export type VizMeasure = (typeof VIZ_MEASURES)[number];

@@ -1486,9 +1486,12 @@ export function FolderVisualAnalytics({
                       {viz.kind === "graph" && (
                         <div className="w-full h-full min-h-0 flex-1 flex flex-col overflow-hidden">
                           <KnowledgeGraph
-                            mode={folderId.startsWith("page_") ? "global" : "folder"}
-                            folderId={folderId.startsWith("page_") ? undefined : folderId}
+                            mode={viz.intelConfig?.folderId ? "folder" : folderId.startsWith("page_") ? "global" : "folder"}
+                            folderId={viz.intelConfig?.folderId || (folderId.startsWith("page_") ? undefined : folderId)}
                             depth={viz.intelConfig?.graphDepth ?? viz.graphDepth ?? 2}
+                            onlyFavorites={viz.intelConfig?.onlyFavorites ?? false}
+                            onlyAlive={viz.intelConfig?.onlyAlive ?? false}
+                            excludeArchived={viz.intelConfig?.excludeArchived ?? true}
                             showControls={false}
                             onSelectDomain={handleSelectDomain}
                             className="w-full h-full border-0"

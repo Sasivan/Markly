@@ -38,6 +38,10 @@ import {
   Hash,
   Globe,
   ShieldCheck,
+  AlertCircle,
+  HelpCircle,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
 import { ModalFormatControls } from "@/components/ui/modal-format-controls";
@@ -52,9 +56,13 @@ import { KnowledgeGraph } from "@/components/graph/knowledge-graph";
 import { BookmarkItemsView, type WidgetViewMode } from "@/components/home/dashboard-widget-box";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
+import { ActivityHeatmap365 } from "@/components/home/activity-heatmap-365";
 import type { VizConfig, VizChartType, VizDimension, VizMeasure, VizSplitByDimension } from "@/lib/viz";
 import {
   computePlotData,
+  OBSERVABLE_PLOT_VARIATIONS,
+  isTemporalDimension,
+  TEMPORAL_DIMENSIONS,
   type PlotDimension,
   type PlotMeasure,
   type PlotTransform,
@@ -81,10 +89,11 @@ export interface UniversalVisualConfig {
   icon?: string;
   color?: string;
 
-  // 1. Site Reference Box Config
+  // 1. Site Reference Box Config (T1)
   siteConfig?: {
     source: "all" | "favorites" | "recent" | "unsorted" | "folder" | "tag";
     folderId?: string;
+    includeSubfolders?: boolean;
     tag?: string;
     limit: number | "all" | "auto";
     viewMode: WidgetViewMode;
@@ -93,7 +102,7 @@ export interface UniversalVisualConfig {
     icon?: string;
   };
 
-  // 2. Observable Plot Config
+  // 2. Observable Plot Config (T2)
   plotConfig?: {
     type: ObservablePlotType;
     dimension: PlotDimension;
@@ -113,10 +122,10 @@ export interface UniversalVisualConfig {
     filters?: PlotFilterConstraints;
   };
 
-  // 3. Classic Chart Config
+  // 3. Classic Chart Config (T3)
   chartConfig?: VizConfig;
 
-  // 4. Intelligence Visual Config
+  // 4. Intelligence Visual Config (T4)
   intelConfig?: {
     type: "tags" | "engagement" | "wall" | "graph" | "heatmap";
     graphDepth?: number;
@@ -170,7 +179,7 @@ export const CLASSIC_CHART_PRESETS = [
   {
     id: "link_health_status",
     label: "Link Health Status",
-    desc: "Breakdown of alive, unreachable, and broken sites",
+    desc: "Breakdown of alive, dead, and pending sites",
     chartType: "donut" as VizChartType,
     dimension: "status" as VizDimension,
     measure: "count" as VizMeasure,
@@ -259,6 +268,13 @@ export const INTEL_PRESETS = [
     graphDepth: 2,
   },
   {
+    id: "activity_heatmap",
+    label: "365-Day Activity Heatmap",
+    desc: "Interactive GitHub-style annual ingestion and activity grid",
+    type: "heatmap" as const,
+    excludeArchived: true,
+  },
+  {
     id: "density_wall",
     label: "High-Density Favicon Wall",
     desc: "Maximum density matrix of most visited web destinations",
@@ -267,6 +283,21 @@ export const INTEL_PRESETS = [
     wallSort: "visits" as const,
   },
 ];
+
+function getDescendantFolderIds(folderId: string, folders: FolderType[]): Set<string> {
+  const ids = new Set<string>([folderId]);
+  const queue = [folderId];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    for (const f of folders) {
+      if (f.parentId === current && !ids.has(f.id)) {
+        ids.add(f.id);
+        queue.push(f.id);
+      }
+    }
+  }
+  return ids;
+}
 
 export interface UniversalVisualBuilderModalProps {
   open: boolean;
@@ -291,9 +322,9 @@ export function UniversalVisualBuilderModal({
   destinationType,
   currentFolderId,
 }: UniversalVisualBuilderModalProps) {
-  // Category tab
+  // Category tab (T1-T4)
   const [activeTab, setActiveTab] = React.useState<VisualCategory>(() => {
-    return initialConfig?.category || "sites";
+    return initialConfig?.category || "chart";
   });
 
   // Common Header State
@@ -302,8 +333,9 @@ export function UniversalVisualBuilderModal({
   const [color, setColor] = React.useState(initialConfig?.color || "#2f5fb3");
   const [colSpan, setColSpan] = React.useState<WidgetColSpan>(initialConfig?.colSpan || 6);
   const [rowSpan, setRowSpan] = React.useState<1 | 2>(initialConfig?.rowSpan || 1);
+  const [showAppearanceSettings, setShowAppearanceSettings] = React.useState(false);
 
-  // Adaptive Resizable Modal state with custom width & height persisted
+  // Adaptive Resizable Modal state
   const {
     format: modalFormat,
     toggleFormat: toggleModalFormat,
@@ -321,7 +353,7 @@ export function UniversalVisualBuilderModal({
     minHeight: 420,
   });
 
-  // Resolve initial destination based on caller's context and constraints
+  // Resolve initial destination based on caller's context
   const resolveInitialDestination = React.useCallback((): string => {
     if (destinationType === "folder" && currentFolderId) return `folder:${currentFolderId}`;
     if (destinationType === "universal_folders") return "universal_folders";
@@ -338,15 +370,11 @@ export function UniversalVisualBuilderModal({
     return "home";
   }, [destinationType, currentFolderId, destinationName, folders]);
 
-  // Target Destination Selector State (defaulted to caller's context)
   const [targetDestination, setTargetDestination] = React.useState<string>(resolveInitialDestination);
-
-  // Tab Placement State for Visual Box (Existing Tab vs Custom Tab)
   const [targetTabMode, setTargetTabMode] = React.useState<"existing" | "custom_new">("existing");
   const [selectedTargetTabId, setSelectedTargetTabId] = React.useState<string>("tab_default");
   const [customTabName, setCustomTabName] = React.useState<string>("");
 
-  // Compute available tabs for the selected destination
   const availableDestinationTabs = React.useMemo(() => {
     if (typeof window === "undefined") return [{ id: "tab_default", label: "Overview" }];
     try {
@@ -380,19 +408,18 @@ export function UniversalVisualBuilderModal({
     }
   }, [open, resolveInitialDestination]);
 
-  // 1. Site Box State
+  // -------------------------------------------------------------
+  // 1. T1 SITES REFERENCE BOX STATE
+  // -------------------------------------------------------------
   const [siteSource, setSiteSource] = React.useState<"all" | "favorites" | "recent" | "unsorted" | "folder" | "tag">(
     initialConfig?.siteConfig?.source || (currentFolderId ? "folder" : "all")
   );
   const [selectedFolderId, setSelectedFolderId] = React.useState<string>(
     initialConfig?.siteConfig?.folderId || currentFolderId || (folders[0]?.id || "")
   );
-
-  React.useEffect(() => {
-    if (open && currentFolderId) {
-      setSelectedFolderId(currentFolderId);
-    }
-  }, [open, currentFolderId]);
+  const [siteIncludeSubfolders, setSiteIncludeSubfolders] = React.useState<boolean>(
+    initialConfig?.siteConfig?.includeSubfolders ?? true
+  );
   const [selectedTag, setSelectedTag] = React.useState<string>(
     initialConfig?.siteConfig?.tag || ""
   );
@@ -406,7 +433,15 @@ export function UniversalVisualBuilderModal({
     initialConfig?.siteConfig?.sortBy || "recent"
   );
 
-  // 2. Observable Plot State
+  React.useEffect(() => {
+    if (open && currentFolderId) {
+      setSelectedFolderId(currentFolderId);
+    }
+  }, [open, currentFolderId]);
+
+  // -------------------------------------------------------------
+  // 2. T2 OBSERVABLE PLOT STATE
+  // -------------------------------------------------------------
   const [plotType, setPlotType] = React.useState<ObservablePlotType>(
     initialConfig?.plotConfig?.type || "barX"
   );
@@ -444,7 +479,7 @@ export function UniversalVisualBuilderModal({
     initialConfig?.plotConfig?.showLegend ?? false
   );
 
-  // Database Filter Constraints
+  // Plot Filter Constraints
   const [filterFolderId, setFilterFolderId] = React.useState<string>(
     initialConfig?.plotConfig?.filters?.folderId || "all"
   );
@@ -464,7 +499,32 @@ export function UniversalVisualBuilderModal({
     initialConfig?.plotConfig?.filters?.protocol || "all"
   );
 
-  // 3. Classic Chart State
+  // Active variation metadata from centralized engine
+  const activePlotMeta = React.useMemo(() => {
+    return (
+      OBSERVABLE_PLOT_VARIATIONS.find((v) => v.type === plotType) ||
+      OBSERVABLE_PLOT_VARIATIONS[0]
+    );
+  }, [plotType]);
+
+  // Adjust dimension and sort when switching to a temporal chart
+  const handleSelectPlotType = (newType: ObservablePlotType) => {
+    setPlotType(newType);
+    const meta = OBSERVABLE_PLOT_VARIATIONS.find((v) => v.type === newType);
+    if (meta?.requiresTemporal) {
+      if (!isTemporalDimension(plotDimension)) {
+        setPlotDimension("month");
+      }
+      setPlotSortOrder("chrono");
+    }
+    if (meta?.requiresGroup && (plotGroup === "none" || plotGroup === plotDimension)) {
+      setPlotGroup(plotDimension === "folder" ? "status" : "folder");
+    }
+  };
+
+  // -------------------------------------------------------------
+  // 3. T3 CLASSIC CHART STATE
+  // -------------------------------------------------------------
   const [chartType, setChartType] = React.useState<VizChartType>(
     initialConfig?.chartConfig?.chartType || "bar"
   );
@@ -504,6 +564,7 @@ export function UniversalVisualBuilderModal({
   const [chartValueSuffix, setChartValueSuffix] = React.useState<string>(
     initialConfig?.chartConfig?.displayOptions?.valueSuffix || ""
   );
+
   // Classic Chart Filters
   const [chartFilterFolderId, setChartFilterFolderId] = React.useState<string>(
     initialConfig?.chartConfig?.filters?.folderId || "all"
@@ -514,11 +575,11 @@ export function UniversalVisualBuilderModal({
   const [chartFilterFavorite, setChartFilterFavorite] = React.useState<"all" | "favorites_only">(
     initialConfig?.chartConfig?.filters?.favorite ? "favorites_only" : "all"
   );
-  const [chartFilterStatus, setChartFilterStatus] = React.useState<"all" | "alive" | "broken">(
+  const [chartFilterStatus, setChartFilterStatus] = React.useState<"all" | "alive" | "dead">(
     initialConfig?.chartConfig?.filters?.status?.includes("alive")
       ? "alive"
-      : initialConfig?.chartConfig?.filters?.status?.length
-        ? "broken"
+      : initialConfig?.chartConfig?.filters?.status?.includes("dead")
+        ? "dead"
         : "all"
   );
   const [chartFilterDateRange, setChartFilterDateRange] = React.useState<"all" | "24h" | "7d" | "30d" | "90d" | "1y">("all");
@@ -529,7 +590,30 @@ export function UniversalVisualBuilderModal({
     !(initialConfig?.chartConfig?.filters?.includeArchived ?? false)
   );
 
-  // 4. Intelligence Visual State
+  const handleSelectChartType = (newType: VizChartType) => {
+    setChartType(newType);
+    if (newType === "line" || newType === "area") {
+      const isTemporal =
+        chartDimension === "created_month" ||
+        chartDimension === "created_week" ||
+        chartDimension === "created_day" ||
+        chartDimension === "created_year" ||
+        chartDimension === "last_opened_date";
+      if (!isTemporal) {
+        setChartDimension("created_month");
+      }
+      setChartSortBy("dimension");
+      setChartSortDir("asc");
+    } else if (newType === "stacked_bar") {
+      if (chartSplitBy === "none" || chartSplitBy === chartDimension) {
+        setChartSplitBy(chartDimension === "folder_top" ? "favorite" : "folder_top");
+      }
+    }
+  };
+
+  // -------------------------------------------------------------
+  // 4. T4 INTELLIGENCE VISUAL STATE
+  // -------------------------------------------------------------
   const [intelType, setIntelType] = React.useState<"tags" | "engagement" | "wall" | "graph" | "heatmap">(
     initialConfig?.intelConfig?.type || "tags"
   );
@@ -567,7 +651,9 @@ export function UniversalVisualBuilderModal({
     initialConfig?.intelConfig?.excludeArchived ?? true
   );
 
-  // Quick Preset Handlers
+  // -------------------------------------------------------------
+  // DETERMINISTIC PRESET HANDLERS
+  // -------------------------------------------------------------
   const handleApplyClassicPreset = (preset: (typeof CLASSIC_CHART_PRESETS)[number]) => {
     setTitle(preset.label);
     setChartType(preset.chartType);
@@ -578,11 +664,27 @@ export function UniversalVisualBuilderModal({
     setChartOtherBucket(preset.otherBucket);
     setChartSortBy(preset.sort.by);
     setChartSortDir(preset.sort.direction);
+
+    // Deterministically reset filters to default
+    setChartFilterFolderId("all");
+    setChartFilterIncludeSubfolders(true);
+    setChartFilterFavorite("all");
+    setChartFilterStatus("all");
+    setChartFilterDateRange("all");
+    setChartFilterSearch("");
+    setChartFilterExcludeArchived(true);
   };
 
   const handleApplyIntelPreset = (preset: (typeof INTEL_PRESETS)[number]) => {
     setTitle(preset.label);
     setIntelType(preset.type);
+
+    // Reset base filters
+    setIntelScopeFolderId("all");
+    setIntelOnlyFavorites(false);
+    setIntelOnlyAlive(false);
+    setIntelExcludeArchived(true);
+
     if ("tagLimit" in preset && preset.tagLimit) setIntelTagLimit(preset.tagLimit);
     if ("minTagCount" in preset && preset.minTagCount) setIntelMinTagCount(preset.minTagCount);
     if ("tagSort" in preset && preset.tagSort) setIntelTagSort(preset.tagSort);
@@ -593,20 +695,22 @@ export function UniversalVisualBuilderModal({
     if ("excludeArchived" in preset && preset.excludeArchived !== undefined) setIntelExcludeArchived(preset.excludeArchived);
   };
 
-  // Reset or Sync when initialConfig changes
+  // Sync when initialConfig changes
   React.useEffect(() => {
     if (initialConfig) {
-      setActiveTab(initialConfig.category || "sites");
+      setActiveTab(initialConfig.category || "chart");
       setTitle(initialConfig.title || "Custom Visual Box");
-      setIcon(initialConfig.icon || "bar-chart-3");
-      setColor(initialConfig.color || "#2f5fb3");
-      setColSpan(initialConfig.colSpan || 6);
-      setRowSpan(initialConfig.rowSpan || 1);
+      if (initialConfig.colSpan) setColSpan(initialConfig.colSpan);
+      if (initialConfig.rowSpan) setRowSpan(initialConfig.rowSpan);
+      if (initialConfig.icon) setIcon(initialConfig.icon);
+      if (initialConfig.color) setColor(initialConfig.color);
+
       if (initialConfig.siteConfig) {
         setSiteSource(initialConfig.siteConfig.source || "all");
-        setSelectedFolderId(initialConfig.siteConfig.folderId || (folders[0]?.id || ""));
+        setSelectedFolderId(initialConfig.siteConfig.folderId || (folders[0]?.id ?? ""));
+        setSiteIncludeSubfolders(initialConfig.siteConfig.includeSubfolders ?? true);
         setSelectedTag(initialConfig.siteConfig.tag || "");
-        setSiteLimit(initialConfig.siteConfig.limit || 8);
+        setSiteLimit(initialConfig.siteConfig.limit || "auto");
         setSiteViewMode(initialConfig.siteConfig.viewMode || "grid");
         setSiteSortBy(initialConfig.siteConfig.sortBy || "recent");
       }
@@ -637,10 +741,12 @@ export function UniversalVisualBuilderModal({
         setChartDimension(initialConfig.chartConfig.dimension || "domain");
         setChartMeasure(initialConfig.chartConfig.measure || "count");
         setChartSplitBy(initialConfig.chartConfig.splitBy || "none");
-        setChartSortBy(initialConfig.chartConfig.sort?.by || "measure");
-        setChartSortDir(initialConfig.chartConfig.sort?.direction || "desc");
         setChartLimit(initialConfig.chartConfig.limit ?? 10);
         setChartOtherBucket(initialConfig.chartConfig.otherBucket ?? true);
+        if (initialConfig.chartConfig.sort) {
+          setChartSortBy(initialConfig.chartConfig.sort.by || "measure");
+          setChartSortDir(initialConfig.chartConfig.sort.direction || "desc");
+        }
         if (initialConfig.chartConfig.displayOptions) {
           setChartShowGrid(initialConfig.chartConfig.displayOptions.showGrid ?? true);
           setChartShowLegend(initialConfig.chartConfig.displayOptions.showLegend ?? true);
@@ -653,7 +759,7 @@ export function UniversalVisualBuilderModal({
           setChartFilterIncludeSubfolders(initialConfig.chartConfig.filters.includeSubfolders ?? true);
           setChartFilterFavorite(initialConfig.chartConfig.filters.favorite ? "favorites_only" : "all");
           if (initialConfig.chartConfig.filters.status?.includes("alive")) setChartFilterStatus("alive");
-          else if (initialConfig.chartConfig.filters.status?.length) setChartFilterStatus("broken");
+          else if (initialConfig.chartConfig.filters.status?.includes("dead")) setChartFilterStatus("dead");
           else setChartFilterStatus("all");
           setChartFilterSearch(initialConfig.chartConfig.filters.searchQuery || "");
           setChartFilterExcludeArchived(!(initialConfig.chartConfig.filters.includeArchived ?? false));
@@ -676,7 +782,9 @@ export function UniversalVisualBuilderModal({
     }
   }, [initialConfig, folders]);
 
-  // Cross-destination visual dispatcher
+  // -------------------------------------------------------------
+  // DESTINATION DISPATCHER
+  // -------------------------------------------------------------
   const dispatchToDestination = (config: UniversalVisualConfig) => {
     onSave(config);
 
@@ -692,12 +800,11 @@ export function UniversalVisualBuilderModal({
         const targetId = isStudio ? config.id.replace(/^custom:/, "") : config.id;
         const targetKind = isStudio ? config.category : (config.category === "plot" ? "plot" : config.category);
 
-        if (targetDestination === "home") {
+        if (targetDestination === "home" || targetDestination === "visuals") {
           const stored = localStorage.getItem("markly_home_widgets");
           let list = stored ? JSON.parse(stored) : [];
           if (!Array.isArray(list)) list = [];
 
-          // Clean any previous entry with this ID
           list = list.filter((w: any) => w.id !== targetId && w.id !== `custom:${targetId}` && w.id !== config.id);
 
           list.unshift({
@@ -729,6 +836,19 @@ export function UniversalVisualBuilderModal({
           });
           localStorage.setItem("markly_home_widgets", JSON.stringify(list));
           window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
+          window.dispatchEvent(new CustomEvent("markly-home-widgets-updated"));
+
+          if (targetDestination === "visuals") {
+            try {
+              const hidden = localStorage.getItem("markly_hidden_visual_studio_units");
+              if (hidden) {
+                const hiddenList = JSON.parse(hidden).filter((i: string) => i !== targetId && i !== config.id);
+                localStorage.setItem("markly_hidden_visual_studio_units", JSON.stringify(hiddenList));
+              }
+            } catch {}
+            window.dispatchEvent(new CustomEvent("markly-unhide-studio-unit", { detail: { id: targetId } }));
+            window.dispatchEvent(new CustomEvent("markly-visuals-preset-applied", { detail: { unhiddenId: targetId } }));
+          }
         } else if (targetDestination === "universal_folders") {
           const raw = localStorage.getItem("markly_universal_folder_tabs");
           let tabs = raw ? JSON.parse(raw) : [];
@@ -755,18 +875,7 @@ export function UniversalVisualBuilderModal({
             chartConfig: config.chartConfig,
             intelConfig: config.intelConfig,
             siteConfig: config.siteConfig,
-            vizConfig: (config as any).chartConfig || {
-              version: 1,
-              id: targetId,
-              title: config.title,
-              chartType: (config as any).chartConfig?.chartType || "bar",
-              dimension: (config as any).chartConfig?.dimension || "domain",
-              measure: (config as any).chartConfig?.measure || "count",
-              filters: (config as any).chartConfig?.filters || {},
-              sort: (config as any).chartConfig?.sort || { by: "measure", direction: "desc" },
-              limit: (config as any).chartConfig?.limit || 8,
-              otherBucket: true,
-            },
+            vizConfig: (config as any).chartConfig,
           });
           localStorage.setItem("markly_universal_folder_tabs", JSON.stringify(tabs));
           window.dispatchEvent(new CustomEvent("markly-universal-tabs-updated", { detail: tabs }));
@@ -817,17 +926,6 @@ export function UniversalVisualBuilderModal({
           }
           window.dispatchEvent(new CustomEvent("markly-universal-tabs-updated"));
           window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
-        } else if (targetDestination === "visuals") {
-          try {
-            const hidden = localStorage.getItem("markly_hidden_visual_studio_units");
-            if (hidden) {
-              const list = JSON.parse(hidden).filter((i: string) => i !== targetId && i !== config.id);
-              localStorage.setItem("markly_hidden_visual_studio_units", JSON.stringify(list));
-            }
-          } catch {}
-          window.dispatchEvent(new CustomEvent("markly-unhide-studio-unit", { detail: { id: targetId } }));
-          window.dispatchEvent(new CustomEvent("markly-visuals-preset-applied", { detail: { unhiddenId: targetId } }));
-          window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
         }
       } catch (err) {
         console.error("dispatchToDestination error:", err);
@@ -835,109 +933,54 @@ export function UniversalVisualBuilderModal({
     }
   };
 
-  // One-Click Sample Studio Builders for testing all variations together
-  const handlePlaceSamplePlotStudio = () => {
-    dispatchToDestination({
-      id: "studio_observable_plot",
-      title: "Observable Plot Layered Graphics Studio (22 Variations)",
-      category: "plot_studio" as any,
-      colSpan: 12,
-      rowSpan: 2,
-      icon: "activity",
-      color: "#4f7d8c",
-    });
-    try {
-      const stored = localStorage.getItem("markly_hidden_visual_studio_units");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        const filtered = parsed.filter((id: string) => id !== "studio_observable_plot");
-        localStorage.setItem("markly_hidden_visual_studio_units", JSON.stringify(filtered));
-        window.dispatchEvent(new CustomEvent("markly-unhide-studio-unit", { detail: { id: "studio_observable_plot" } }));
-      }
-    } catch { }
-    onOpenChange(false);
-  };
+  // -------------------------------------------------------------
+  // PREVIEW DATA COMPUTATIONS
+  // -------------------------------------------------------------
 
-  const handlePlaceSampleChartStudio = () => {
-    dispatchToDestination({
-      id: "studio_classic_charts",
-      title: "Classic Charts Layered Studio (18 Variations)",
-      category: "chart_studio" as any,
-      colSpan: 12,
-      rowSpan: 2,
-      icon: "bar-chart-3",
-      color: "#2f5fb3",
+  // All distinct tags for tag filtering
+  const allTags = React.useMemo(() => {
+    const s = new Set<string>();
+    bookmarks.forEach((b) => {
+      (b.tags || []).forEach((t: any) => s.add(typeof t === "string" ? t : t.name));
     });
-    try {
-      const stored = localStorage.getItem("markly_hidden_visual_studio_units");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        const filtered = parsed.filter((id: string) => id !== "studio_classic_charts");
-        localStorage.setItem("markly_hidden_visual_studio_units", JSON.stringify(filtered));
-        window.dispatchEvent(new CustomEvent("markly-unhide-studio-unit", { detail: { id: "studio_classic_charts" } }));
-      }
-    } catch { }
-    onOpenChange(false);
-  };
+    return Array.from(s).sort();
+  }, [bookmarks]);
 
-  const handlePlaceSampleIntelSuite = () => {
-    dispatchToDestination({
-      id: "studio_intel_systems",
-      title: "Workspace Intelligence Systems Studio (7 Variations)",
-      category: "intel_studio" as any,
-      colSpan: 12,
-      rowSpan: 2,
-      icon: "layers",
-      color: "#7a5f8d",
-    });
-    try {
-      const stored = localStorage.getItem("markly_hidden_visual_studio_units");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        const filtered = parsed.filter((id: string) => id !== "studio_intel_systems");
-        localStorage.setItem("markly_hidden_visual_studio_units", JSON.stringify(filtered));
-        window.dispatchEvent(new CustomEvent("markly-unhide-studio-unit", { detail: { id: "studio_intel_systems" } }));
-      }
-    } catch { }
-    onOpenChange(false);
-  };
+  // T1 Sites Reference Box Preview dataset
+  const previewSiteValidation = React.useMemo(() => {
+    if (siteSource === "folder" && !selectedFolderId) {
+      return { valid: false, message: "Please choose a folder collection to display bookmarks." };
+    }
+    if (siteSource === "tag" && !selectedTag) {
+      return { valid: false, message: "Please select a topic tag to display bookmarks." };
+    }
+    return { valid: true, message: "" };
+  }, [siteSource, selectedFolderId, selectedTag]);
 
-  const handlePlaceSampleSitesMatrix = () => {
-    dispatchToDestination({
-      id: "studio_sites_matrix",
-      title: "Sites Matrix Reference Studio",
-      category: "sites_studio" as any,
-      colSpan: 12,
-      rowSpan: 2,
-      icon: "compass",
-      color: "#4c7a63",
-    });
-    try {
-      const stored = localStorage.getItem("markly_hidden_visual_studio_units");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        const filtered = parsed.filter((id: string) => id !== "studio_sites_matrix");
-        localStorage.setItem("markly_hidden_visual_studio_units", JSON.stringify(filtered));
-        window.dispatchEvent(new CustomEvent("markly-unhide-studio-unit", { detail: { id: "studio_sites_matrix" } }));
-      }
-    } catch { }
-    onOpenChange(false);
-  };
-
-  // Compute Filtered Bookmark Items for Site Reference Box Preview
   const previewSiteItems = React.useMemo(() => {
+    if (!previewSiteValidation.valid) {
+      return [];
+    }
+
     let result = bookmarks.filter((b) => !b.isArchived);
+
     if (siteSource === "favorites") {
       result = result.filter((b) => b.isFavorite);
     } else if (siteSource === "recent") {
       result = result.filter((b) => (b.visitCount || 0) > 0 || b.lastVisitedAt || b.lastClickedAt);
     } else if (siteSource === "unsorted") {
       result = result.filter((b) => !b.folderId);
-    } else if (siteSource === "folder" && selectedFolderId) {
-      result = result.filter((b) => b.folderId === selectedFolderId);
-    } else if (siteSource === "tag" && selectedTag) {
+    } else if (siteSource === "folder") {
+      if (siteIncludeSubfolders) {
+        const descendants = getDescendantFolderIds(selectedFolderId, folders);
+        result = result.filter((b) => b.folderId && descendants.has(b.folderId));
+      } else {
+        result = result.filter((b) => b.folderId === selectedFolderId);
+      }
+    } else if (siteSource === "tag") {
+      const lower = selectedTag.toLowerCase().trim();
       result = result.filter((b) =>
-        b.tags?.some((t: any) => (typeof t === "string" ? t : t.name).toLowerCase() === selectedTag.toLowerCase())
+        b.tags?.some((t: any) => (typeof t === "string" ? t : t.name).toLowerCase().trim() === lower)
       );
     }
 
@@ -954,11 +997,31 @@ export function UniversalVisualBuilderModal({
         return tB - tA;
       });
     }
-    return result;
-  }, [bookmarks, siteSource, selectedFolderId, selectedTag, siteSortBy]);
 
-  // Compute Aggregated Data for Observable Plot Preview using Comprehensive Plot Engine
+    return result;
+  }, [bookmarks, folders, siteSource, selectedFolderId, siteIncludeSubfolders, selectedTag, siteSortBy, previewSiteValidation]);
+
+  // T2 Observable Plot Preview dataset & validation
+  const previewPlotValidation = React.useMemo(() => {
+    if (activePlotMeta.requiresGroup && (plotGroup === "none" || plotGroup === plotDimension)) {
+      return {
+        valid: false,
+        message: `${activePlotMeta.label} requires a secondary grouping category distinct from ${plotDimension}.`,
+      };
+    }
+    if (activePlotMeta.requiresTemporal && !isTemporalDimension(plotDimension)) {
+      return {
+        valid: false,
+        message: `${activePlotMeta.label} requires a chronological time dimension (Month, Week, Day, Year, or Recency).`,
+      };
+    }
+    return { valid: true, message: "" };
+  }, [activePlotMeta, plotGroup, plotDimension]);
+
   const previewPlotData = React.useMemo(() => {
+    if (!previewPlotValidation.valid) {
+      return [];
+    }
     return computePlotData(bookmarks, folders, {
       type: plotType,
       dimension: plotDimension,
@@ -1002,18 +1065,36 @@ export function UniversalVisualBuilderModal({
     filterOnlyAlive,
     filterExcludeArchived,
     filterProtocol,
+    previewPlotValidation,
   ]);
 
-  // Distinct tags list for tag filter
-  const allTags = React.useMemo(() => {
-    const s = new Set<string>();
-    bookmarks.forEach((b) => {
-      (b.tags || []).forEach((t: any) => s.add(typeof t === "string" ? t : t.name));
-    });
-    return Array.from(s).sort();
-  }, [bookmarks]);
+  // T3 Classic Chart Preview dataset & validation
+  const previewChartValidation = React.useMemo(() => {
+    if (chartType === "stacked_bar") {
+      if (!chartSplitBy || chartSplitBy === "none" || chartSplitBy === chartDimension) {
+        return {
+          valid: false,
+          message: "Stacked Bar chart requires a distinct secondary breakdown category (Break down by).",
+        };
+      }
+    }
+    if (chartType === "line" || chartType === "area") {
+      const isTemporal =
+        chartDimension === "created_month" ||
+        chartDimension === "created_week" ||
+        chartDimension === "created_day" ||
+        chartDimension === "created_year" ||
+        chartDimension === "last_opened_date";
+      if (!isTemporal) {
+        return {
+          valid: false,
+          message: `${chartType === "line" ? "Line" : "Area"} chart requires a chronological date dimension.`,
+        };
+      }
+    }
+    return { valid: true, message: "" };
+  }, [chartType, chartSplitBy, chartDimension]);
 
-  // Compute live config for Classic Chart Preview
   const previewChartConfig: VizConfig = React.useMemo(() => {
     const filters: any = {};
     if (chartFilterFolderId !== "all") {
@@ -1025,8 +1106,8 @@ export function UniversalVisualBuilderModal({
     }
     if (chartFilterStatus === "alive") {
       filters.status = ["alive"];
-    } else if (chartFilterStatus === "broken") {
-      filters.status = ["broken", "error", "unreachable"];
+    } else if (chartFilterStatus === "dead") {
+      filters.status = ["dead"];
     }
     if (chartFilterDateRange !== "all") {
       const now = Date.now();
@@ -1094,7 +1175,7 @@ export function UniversalVisualBuilderModal({
     chartFilterExcludeArchived,
   ]);
 
-  // Compute filtered bookmarks for Intelligence Live Preview
+  // T4 Intelligence Preview dataset
   const filteredIntelBookmarks = React.useMemo(() => {
     let list = bookmarks;
     if (intelScopeFolderId !== "all") {
@@ -1112,7 +1193,6 @@ export function UniversalVisualBuilderModal({
     return list;
   }, [bookmarks, intelScopeFolderId, intelOnlyFavorites, intelOnlyAlive, intelExcludeArchived]);
 
-  // Compute live tags for intel preview
   const liveIntelTags = React.useMemo(() => {
     const counts = new Map<string, number>();
     for (const b of filteredIntelBookmarks) {
@@ -1136,7 +1216,6 @@ export function UniversalVisualBuilderModal({
     return list.slice(0, intelTagLimit);
   }, [filteredIntelBookmarks, intelMinTagCount, intelTagSort, intelTagLimit]);
 
-  // Compute live engagement tiers for intel preview
   const liveIntelEngagement = React.useMemo(() => {
     let frequent = 0;
     let active = 0;
@@ -1158,7 +1237,6 @@ export function UniversalVisualBuilderModal({
     ];
   }, [filteredIntelBookmarks]);
 
-  // Compute live wall bookmarks for intel preview
   const liveIntelWall = React.useMemo(() => {
     let list = [...filteredIntelBookmarks];
     if (intelWallSort === "visits") {
@@ -1171,7 +1249,9 @@ export function UniversalVisualBuilderModal({
     return list.slice(0, intelWallLimit);
   }, [filteredIntelBookmarks, intelWallSort, intelWallLimit]);
 
-  // Save handler
+  // -------------------------------------------------------------
+  // SAVE ACTION
+  // -------------------------------------------------------------
   const handleSave = () => {
     const finalId = initialConfig?.id || `viz_${Date.now()}`;
     const builtConfig: UniversalVisualConfig = {
@@ -1188,6 +1268,7 @@ export function UniversalVisualBuilderModal({
       builtConfig.siteConfig = {
         source: siteSource,
         folderId: siteSource === "folder" ? selectedFolderId : undefined,
+        includeSubfolders: siteSource === "folder" ? siteIncludeSubfolders : undefined,
         tag: siteSource === "tag" ? selectedTag : undefined,
         limit: siteLimit,
         viewMode: siteViewMode,
@@ -1232,8 +1313,8 @@ export function UniversalVisualBuilderModal({
       }
       if (chartFilterStatus === "alive") {
         filters.status = ["alive"];
-      } else if (chartFilterStatus === "broken") {
-        filters.status = ["broken", "error", "unreachable"];
+      } else if (chartFilterStatus === "dead") {
+        filters.status = ["dead"];
       }
       if (chartFilterDateRange !== "all") {
         const now = Date.now();
@@ -1297,6 +1378,95 @@ export function UniversalVisualBuilderModal({
     onOpenChange(false);
   };
 
+  // Specialist Studios
+  const handlePlaceSampleSitesMatrix = () => {
+    dispatchToDestination({
+      id: "studio_sites_matrix",
+      title: "All Sites Matrix Studio Unit",
+      category: "sites_studio" as any,
+      colSpan: 12,
+      rowSpan: 2,
+      icon: "compass",
+      color: "#4c7a63",
+    });
+    try {
+      const stored = localStorage.getItem("markly_hidden_visual_studio_units");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        const filtered = parsed.filter((id: string) => id !== "studio_sites_matrix");
+        localStorage.setItem("markly_hidden_visual_studio_units", JSON.stringify(filtered));
+        window.dispatchEvent(new CustomEvent("markly-unhide-studio-unit", { detail: { id: "studio_sites_matrix" } }));
+      }
+    } catch {}
+    onOpenChange(false);
+  };
+
+  const handlePlaceSamplePlotStudio = () => {
+    dispatchToDestination({
+      id: "studio_observable_plot",
+      title: `Observable Plot Layered Graphics Studio (${OBSERVABLE_PLOT_VARIATIONS.length} Variations)`,
+      category: "plot_studio" as any,
+      colSpan: 12,
+      rowSpan: 2,
+      icon: "activity",
+      color: "#4f7d8c",
+    });
+    try {
+      const stored = localStorage.getItem("markly_hidden_visual_studio_units");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        const filtered = parsed.filter((id: string) => id !== "studio_observable_plot");
+        localStorage.setItem("markly_hidden_visual_studio_units", JSON.stringify(filtered));
+        window.dispatchEvent(new CustomEvent("markly-unhide-studio-unit", { detail: { id: "studio_observable_plot" } }));
+      }
+    } catch {}
+    onOpenChange(false);
+  };
+
+  const handlePlaceSampleChartStudio = () => {
+    dispatchToDestination({
+      id: "studio_classic_charts",
+      title: "Recharts Classic Analytics Studio (8 Formats)",
+      category: "chart_studio" as any,
+      colSpan: 12,
+      rowSpan: 2,
+      icon: "bar-chart-3",
+      color: "#2f5fb3",
+    });
+    try {
+      const stored = localStorage.getItem("markly_hidden_visual_studio_units");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        const filtered = parsed.filter((id: string) => id !== "studio_classic_charts");
+        localStorage.setItem("markly_hidden_visual_studio_units", JSON.stringify(filtered));
+        window.dispatchEvent(new CustomEvent("markly-unhide-studio-unit", { detail: { id: "studio_classic_charts" } }));
+      }
+    } catch {}
+    onOpenChange(false);
+  };
+
+  const handlePlaceSampleIntelSuite = () => {
+    dispatchToDestination({
+      id: "studio_intel_systems",
+      title: "Knowledge Architecture & Intel Systems Studio",
+      category: "intel_studio" as any,
+      colSpan: 12,
+      rowSpan: 2,
+      icon: "layers",
+      color: "#7a5f8d",
+    });
+    try {
+      const stored = localStorage.getItem("markly_hidden_visual_studio_units");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        const filtered = parsed.filter((id: string) => id !== "studio_intel_systems");
+        localStorage.setItem("markly_hidden_visual_studio_units", JSON.stringify(filtered));
+        window.dispatchEvent(new CustomEvent("markly-unhide-studio-unit", { detail: { id: "studio_intel_systems" } }));
+      }
+    } catch {}
+    onOpenChange(false);
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -1313,7 +1483,6 @@ export function UniversalVisualBuilderModal({
                 className="flex items-center gap-1.5 p-1 rounded-xl bg-background border shadow-surface transition-colors"
                 style={{ borderColor: `${color}60` }}
               >
-                {/* Universal Icon Picker */}
                 <UniversalIconPicker
                   icon={icon}
                   color={color}
@@ -1322,7 +1491,6 @@ export function UniversalVisualBuilderModal({
                   compact={true}
                   contextKey="builder_icon"
                 />
-                {/* Universal Color Picker */}
                 <UniversalColorPicker
                   color={color}
                   onChange={setColor}
@@ -1349,41 +1517,20 @@ export function UniversalVisualBuilderModal({
               </div>
             </div>
 
-            {/* Layout Column Span, Row Span Control & Modal Controls */}
+            {/* Layout & Appearance Options */}
             <div className="flex items-center gap-2 shrink-0">
-              <div className="flex items-center gap-1 bg-secondary/80 p-0.5 rounded-lg border border-border/60 text-xs">
-                <span className="text-3xs text-muted-foreground uppercase px-1.5 font-mono">Width:</span>
-                {[
-                  { label: "1/3", val: 4 as WidgetColSpan },
-                  { label: "1/2", val: 6 as WidgetColSpan },
-                  { label: "2/3", val: 8 as WidgetColSpan },
-                  { label: "Full", val: 12 as WidgetColSpan },
-                ].map((s) => (
-                  <button
-                    key={s.val}
-                    type="button"
-                    onClick={() => setColSpan(s.val)}
-                    className={`px-2 py-0.5 rounded text-2xs font-medium cursor-pointer transition-colors ${colSpan === s.val
-                      ? "bg-card text-foreground font-semibold shadow-surface"
-                      : "text-muted-foreground hover:text-foreground"
-                      }`}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Bento Height Toggle */}
               <button
                 type="button"
-                onClick={() => setRowSpan(rowSpan === 1 ? 2 : 1)}
-                className={`h-7 px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors flex items-center gap-1 ${rowSpan === 2
-                  ? "bg-primary text-primary-foreground border-primary font-bold shadow-surface"
-                  : "bg-secondary text-muted-foreground border-border hover:text-foreground"
-                  }`}
-                title="Toggle standard height vs 2x tall Bento box"
+                onClick={() => setShowAppearanceSettings(!showAppearanceSettings)}
+                className={`h-7 px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors flex items-center gap-1.5 ${
+                  showAppearanceSettings
+                    ? "bg-secondary text-foreground border-border font-semibold"
+                    : "border-border/60 hover:bg-secondary text-muted-foreground hover:text-foreground"
+                }`}
               >
-                <span>{rowSpan === 2 ? "2x Tall (Bento)" : "1x Standard"}</span>
+                <Sliders className="h-3 w-3" />
+                <span>Layout & Size</span>
+                {showAppearanceSettings ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
               </button>
 
               <ModalFormatControls
@@ -1395,13 +1542,58 @@ export function UniversalVisualBuilderModal({
             </div>
           </div>
 
-          {/* Master Visual Category Tabs */}
+          {/* Collapsible Appearance & Layout Section */}
+          {showAppearanceSettings && (
+            <div className="mt-3 pt-3 border-t border-border/50 flex flex-wrap items-center gap-4 text-xs bg-background/50 p-2.5 rounded-lg">
+              <div className="flex items-center gap-1.5">
+                <span className="text-3xs font-mono uppercase text-muted-foreground">Width:</span>
+                {[
+                  { label: "1/3", val: 4 as WidgetColSpan },
+                  { label: "1/2", val: 6 as WidgetColSpan },
+                  { label: "2/3", val: 8 as WidgetColSpan },
+                  { label: "Full", val: 12 as WidgetColSpan },
+                ].map((s) => (
+                  <button
+                    key={s.val}
+                    type="button"
+                    onClick={() => setColSpan(s.val)}
+                    className={`px-2 py-0.5 rounded text-2xs font-mono font-semibold cursor-pointer transition-colors ${
+                      colSpan === s.val
+                        ? "bg-primary text-primary-foreground font-bold shadow-surface"
+                        : "bg-secondary/70 text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="h-4 w-[1px] bg-border" />
+
+              <div className="flex items-center gap-1.5">
+                <span className="text-3xs font-mono uppercase text-muted-foreground">Height:</span>
+                <button
+                  type="button"
+                  onClick={() => setRowSpan(rowSpan === 2 ? 1 : 2)}
+                  className={`px-2 py-0.5 rounded text-2xs font-medium cursor-pointer transition-colors ${
+                    rowSpan === 2
+                      ? "bg-primary text-primary-foreground font-bold shadow-surface"
+                      : "bg-secondary/70 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {rowSpan === 2 ? "2x Tall (Bento)" : "1x Standard"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Master Visual Category Tabs (Strictly Preserving T1-T4) */}
           <div className="flex items-center gap-2 pt-3 border-t border-border/40 mt-3 text-xs overflow-x-auto">
             {[
               { id: "sites" as const, tabRef: "T1", label: "Sites Reference Box", icon: Compass, desc: "Quick access, favorites, recent, or folder site cards" },
-              { id: "plot" as const, tabRef: "T2", label: "ObservableHQ Plots", icon: Activity, desc: "33 marks, transforms, and reactive grammar of graphics" },
-              { id: "chart" as const, tabRef: "T3", label: "Classic Charts", icon: BarChart3, desc: "Standard bars, lines, donuts, and stat metrics" },
-              { id: "intel" as const, tabRef: "T4", label: "Intelligence Systems", icon: Layers, desc: "Knowledge graph, tags cloud, engagement, favicon wall" },
+              { id: "plot" as const, tabRef: "T2", label: "ObservableHQ Plots", icon: Activity, desc: "Grammar of graphics layered marks and distributions" },
+              { id: "chart" as const, tabRef: "T3", label: "Classic Charts", icon: BarChart3, desc: "Standard bars, lines, donuts, tables, and stat metrics" },
+              { id: "intel" as const, tabRef: "T4", label: "Intelligence Systems", icon: Layers, desc: "Knowledge graph, tags cloud, engagement, favicon wall, activity" },
             ].map((cat) => {
               const IconComp = cat.icon;
               const isSelected = activeTab === cat.id;
@@ -1412,19 +1604,29 @@ export function UniversalVisualBuilderModal({
                   onClick={() => {
                     setActiveTab(cat.id);
                     if (title === "Custom Visual Box") {
-                      setTitle(cat.id === "sites" ? "Quick Access Sites" : cat.id === "plot" ? "Observable Ranked Bar" : cat.id === "chart" ? "Domain Breakdown" : "Topic Cloud");
+                      setTitle(
+                        cat.id === "sites"
+                          ? "Quick Access Sites"
+                          : cat.id === "plot"
+                            ? "Ranked Bar Distribution"
+                            : cat.id === "chart"
+                              ? "Domain Breakdown"
+                              : "Topic Cloud"
+                      );
                     }
                   }}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-left cursor-pointer transition-colors shrink-0 ${isSelected
-                    ? "bg-primary text-primary-foreground border-primary font-semibold shadow-surface"
-                    : "bg-card text-muted-foreground border-border hover:bg-secondary hover:text-foreground"
-                    }`}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-left cursor-pointer transition-colors shrink-0 ${
+                    isSelected
+                      ? "bg-primary text-primary-foreground border-primary font-semibold shadow-surface"
+                      : "bg-card text-muted-foreground border-border hover:bg-secondary hover:text-foreground"
+                  }`}
                 >
                   <span
-                    className={`text-3xs font-mono font-semibold px-1.5 py-0.5 rounded border tracking-wider shrink-0 ${isSelected
-                      ? "bg-primary-foreground/20 text-primary-foreground border-primary-foreground/30"
-                      : "bg-secondary text-muted-foreground border-border/60"
-                      }`}
+                    className={`text-3xs font-mono font-semibold px-1.5 py-0.5 rounded border tracking-wider shrink-0 ${
+                      isSelected
+                        ? "bg-primary-foreground/20 text-primary-foreground border-primary-foreground/30"
+                        : "bg-secondary text-muted-foreground border-border/60"
+                    }`}
                   >
                     {cat.tabRef}
                   </span>
@@ -1438,20 +1640,20 @@ export function UniversalVisualBuilderModal({
 
         {/* Modal Body: Left Controls & Right Live Preview */}
         <div
-          className={`flex-1 overflow-y-auto p-4 sm:p-6 min-h-0 ${modalFormat === "vertical"
-            ? "flex flex-col gap-6"
-            : "grid grid-cols-1 lg:grid-cols-12 gap-6"
-            }`}
+          className={`flex-1 p-4 sm:p-6 overflow-y-auto ${
+            modalFormat === "vertical" ? "flex flex-col space-y-6" : "grid grid-cols-1 lg:grid-cols-12 gap-6"
+          }`}
         >
           {/* Left Column: Category Specific Configuration Controls */}
           <div className={modalFormat === "vertical" ? "w-full space-y-4" : "lg:col-span-5 space-y-4 pr-1"}>
-            {/* 1. SITES REFERENCE BOX CONFIGURATION */}
+
+            {/* -------------------------------------------------------- */}
+            {/* T1: SITES REFERENCE BOX */}
+            {/* -------------------------------------------------------- */}
             {activeTab === "sites" && (
-              <div className="space-y-3.5 mk-fade-in">
+              <div className="space-y-4 mk-fade-in">
                 <div className="flex items-center justify-between pb-1.5 border-b border-border/50">
-                  <span className="mk-eyebrow">
-                    Sites Matrix Configuration
-                  </span>
+                  <span className="mk-eyebrow">Sites Reference Box Configuration</span>
                   <Button
                     type="button"
                     variant="outline"
@@ -1464,147 +1666,169 @@ export function UniversalVisualBuilderModal({
                     <span>Try Studio Unit</span>
                   </Button>
                 </div>
-                <div>
-                  <label className="mk-eyebrow block mb-1">
-                    Bookmark Source
-                  </label>
-                  <select
-                    value={siteSource}
-                    onChange={(e) => setSiteSource(e.target.value as any)}
-                    className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer"
-                  >
-                    <option value="all">Quick Access (All Active Sites)</option>
-                    <option value="favorites">Starred Favorites</option>
-                    <option value="recent">Recently Visited Sites</option>
-                    <option value="unsorted">Inbox / Unfiled Sites</option>
-                    <option value="folder">Specific Folder Collection</option>
-                    <option value="tag">Specific Topic Tag</option>
-                  </select>
+
+                {/* 1. Content Source Section */}
+                <div className="p-3 rounded-xl border border-border/80 bg-secondary/15 space-y-3">
+                  <div className="text-2xs font-semibold uppercase tracking-wider text-foreground">
+                    1. Content & Source Selection
+                  </div>
+
+                  <div>
+                    <label className="mk-eyebrow block mb-1">Bookmark Source</label>
+                    <select
+                      value={siteSource}
+                      onChange={(e) => setSiteSource(e.target.value as any)}
+                      className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-medium"
+                    >
+                      <option value="all">All Active Sites</option>
+                      <option value="favorites">Starred Favorites</option>
+                      <option value="recent">Recently Visited</option>
+                      <option value="unsorted">Inbox / Unfiled Sites</option>
+                      <option value="folder">Specific Folder Collection</option>
+                      <option value="tag">Specific Topic Tag</option>
+                    </select>
+                  </div>
+
+                  {/* Folder source conditional selector */}
+                  {siteSource === "folder" && (
+                    <div className="space-y-2 pt-1 border-t border-border/40">
+                      <div>
+                        <label className="mk-eyebrow block mb-1">Choose Folder</label>
+                        <UniversalFolderSelect
+                          folders={folders}
+                          value={selectedFolderId}
+                          onChange={(id) => setSelectedFolderId(id || "")}
+                          allowRoot={false}
+                          placeholder="Select folder collection..."
+                        />
+                      </div>
+                      <label className="flex items-center gap-2 cursor-pointer text-xs text-muted-foreground hover:text-foreground pt-0.5">
+                        <input
+                          type="checkbox"
+                          checked={siteIncludeSubfolders}
+                          onChange={(e) => setSiteIncludeSubfolders(e.target.checked)}
+                          className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
+                        />
+                        <span>Include Subfolders in Collection</span>
+                      </label>
+                    </div>
+                  )}
+
+                  {/* Tag source conditional selector */}
+                  {siteSource === "tag" && (
+                    <div className="pt-1 border-t border-border/40">
+                      <label className="mk-eyebrow block mb-1">Choose Tag</label>
+                      <select
+                        value={selectedTag}
+                        onChange={(e) => setSelectedTag(e.target.value)}
+                        className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-mono"
+                      >
+                        <option value="">-- Choose Tag --</option>
+                        {allTags.map((t) => (
+                          <option key={t} value={t}>
+                            #{t}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
 
-                {siteSource === "folder" && (
-                  <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Choose Folder Collection
-                    </label>
-                    <UniversalFolderSelect
-                      folders={folders}
-                      value={selectedFolderId}
-                      onChange={(id) => setSelectedFolderId(id || (folders[0]?.id ?? ""))}
-                      allowRoot={false}
-                      placeholder="Select a folder..."
-                    />
-                  </div>
-                )}
-
-                {siteSource === "tag" && (
-                  <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Filter by Tag
-                    </label>
-                    <select
-                      value={selectedTag}
-                      onChange={(e) => setSelectedTag(e.target.value)}
-                      className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-mono"
-                    >
-                      <option value="">-- Choose Tag --</option>
-                      {allTags.map((t) => (
-                        <option key={t} value={t}>
-                          #{t}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Sites to Show
-                    </label>
-                    <select
-                      value={String(siteLimit)}
-                      onChange={(e) => setSiteLimit(e.target.value === "all" ? "all" : e.target.value === "auto" ? "auto" : Number(e.target.value))}
-                      className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-mono"
-                    >
-                      <option value="auto">✨ Auto-Fit (Adaptive to box)</option>
-                      <option value="all">Show All Sites</option>
-                      <option value="4">4 sites</option>
-                      <option value="6">6 sites</option>
-                      <option value="8">8 sites</option>
-                      <option value="12">12 sites</option>
-                      <option value="16">16 sites</option>
-                      <option value="24">24 sites</option>
-                    </select>
+                {/* 2. Presentation Section */}
+                <div className="p-3 rounded-xl border border-border/80 bg-secondary/15 space-y-3">
+                  <div className="text-2xs font-semibold uppercase tracking-wider text-foreground">
+                    2. Presentation & Sizing
                   </div>
 
-                  <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Card Layout
-                    </label>
-                    <select
-                      value={siteViewMode}
-                      onChange={(e) => setSiteViewMode(e.target.value as any)}
-                      className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer"
-                    >
-                      <option value="grid">Grid Cards</option>
-                      <option value="list">Document List</option>
-                      <option value="table">Data Table</option>
-                      <option value="compact">Compact Rows</option>
-                    </select>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="mk-eyebrow block mb-1">Card Layout</label>
+                      <select
+                        value={siteViewMode}
+                        onChange={(e) => setSiteViewMode(e.target.value as any)}
+                        className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-medium"
+                      >
+                        <option value="grid">Grid Cards</option>
+                        <option value="list">Document List</option>
+                        <option value="table">Data Table</option>
+                        <option value="compact">Compact Rows</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="mk-eyebrow block mb-1">Item Count</label>
+                      <select
+                        value={String(siteLimit)}
+                        onChange={(e) =>
+                          setSiteLimit(
+                            e.target.value === "all" ? "all" : e.target.value === "auto" ? "auto" : Number(e.target.value)
+                          )
+                        }
+                        className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-mono"
+                      >
+                        <option value="auto">Auto-Fit (Adaptive)</option>
+                        <option value="all">All Items</option>
+                        <option value="4">4 items</option>
+                        <option value="6">6 items</option>
+                        <option value="8">8 items</option>
+                        <option value="12">12 items</option>
+                        <option value="16">16 items</option>
+                        <option value="24">24 items</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
 
-                <div>
-                  <label className="mk-eyebrow block mb-1">
-                    Sort Order
-                  </label>
+                {/* 3. Sorting Section */}
+                <div className="p-3 rounded-xl border border-border/80 bg-secondary/15 space-y-2">
+                  <div className="text-2xs font-semibold uppercase tracking-wider text-foreground">
+                    3. Sorting Order
+                  </div>
                   <select
                     value={siteSortBy}
                     onChange={(e) => setSiteSortBy(e.target.value as any)}
                     className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer"
                   >
-                    <option value="recent">Most Recently Visited</option>
+                    <option value="recent">Recently Visited</option>
                     <option value="created">Recently Added</option>
                     <option value="visits">Most Visits (Frequency)</option>
-                    <option value="title">Alphabetical (A-Z)</option>
+                    <option value="title">Alphabetical (A – Z)</option>
                   </select>
                 </div>
               </div>
             )}
 
-            {/* 2. OBSERVABLE PLOT CONFIGURATION (Advanced Information Graphics Studio) */}
+            {/* -------------------------------------------------------- */}
+            {/* T2: OBSERVABLEHQ PLOTS */}
+            {/* -------------------------------------------------------- */}
             {activeTab === "plot" && (
               <div className="space-y-4 mk-fade-in">
                 <div className="flex items-center justify-between pb-1.5 border-b border-border/50">
-                  <span className="mk-eyebrow">
-                    Observable Plot Setup
-                  </span>
+                  <span className="mk-eyebrow">ObservableHQ Layered Graphics</span>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     onClick={handlePlaceSamplePlotStudio}
                     className="h-6 px-2.5 rounded-lg border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary text-2xs font-semibold gap-1.5 cursor-pointer"
-                    title="Open 34-variation Observable Plot Studio Unit"
+                    title={`Open Observable Plot Studio (${OBSERVABLE_PLOT_VARIATIONS.length} Variations)`}
                   >
                     <Activity className="h-3 w-3 text-primary" />
                     <span>Try Studio Unit</span>
                   </Button>
                 </div>
-                {/* 1. Mark Type & Curve */}
-                <div className="space-y-2">
+
+                {/* 1. Mark Type */}
+                <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="mk-eyebrow block">
-                      Graphic Mark & Plot Type
-                    </label>
+                    <label className="mk-eyebrow block">Graphic Mark / Plot Type</label>
                     <span className="text-3xs font-mono text-primary font-medium bg-primary/10 px-1.5 py-0.5 rounded">
-                      34 Variations
+                      {OBSERVABLE_PLOT_VARIATIONS.length} Verified Variations
                     </span>
                   </div>
                   <select
                     value={plotType}
-                    onChange={(e) => setPlotType(e.target.value as any)}
+                    onChange={(e) => handleSelectPlotType(e.target.value as any)}
                     className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-medium"
                   >
                     <optgroup label="Bars & Discrete Distributions (8)">
@@ -1617,82 +1841,70 @@ export function UniversalVisualBuilderModal({
                       <option value="box">Box & Whisker (Quartiles & Median)</option>
                       <option value="waffle">Waffle Matrix (Unit Squares)</option>
                     </optgroup>
-                    <optgroup label="Points, Scatter & 3D (4)">
+                    <optgroup label="Points & Distributions (4)">
                       <option value="dot">Scatter Dot (2D Point Cloud)</option>
                       <option value="bubble">Bubble Chart (Radius Sized)</option>
                       <option value="tick">1D Distribution Ticks</option>
                       <option value="rule">Stem Rules (Baseline Spikes)</option>
                     </optgroup>
-                    <optgroup label="Trends, Regression & Volatility (6)">
+                    <optgroup label="Trends & Time Series (4)">
                       <option value="line">Smooth Trend Line (Spline)</option>
                       <option value="stepLine">Stepped Discrete Line</option>
                       <option value="multiLine">Multi-Series Line Curves</option>
-                      <option value="difference">Envelope Difference Bands</option>
                       <option value="linearRegression">Linear Regression Trendline</option>
-                      <option value="bollinger">Bollinger Volatility Bands</option>
                     </optgroup>
-                    <optgroup label="Areas, Contours & Densities (5)">
+                    <optgroup label="Areas & Densities (3)">
                       <option value="area">Gradient Area Fill</option>
                       <option value="stackedArea">Stacked Multi-Stream Area</option>
                       <option value="histogram">Auto-Binned Histogram</option>
-                      <option value="density">2D Kernel Density Contours</option>
-                      <option value="contour">Topographic Contour Isolines</option>
                     </optgroup>
-                    <optgroup label="Matrix, Meshes & Geometry (5)">
+                    <optgroup label="Matrix & Heatmaps (2)">
                       <option value="cell">Heatmap Matrix Cells</option>
                       <option value="matrix">Cross-Tabulation Matrix</option>
-                      <option value="hexbin">Hexagonal Bin Density Mesh</option>
-                      <option value="delaunay">Delaunay Spatial Triangulation</option>
-                      <option value="voronoi">Voronoi Planar Polygons</option>
                     </optgroup>
-                    <optgroup label="Specialized Visuals (4)">
+                    <optgroup label="Hierarchy & Text (2)">
                       <option value="tree">Dendrogram Hierarchy Tree</option>
-                      <option value="vector">Vector Magnitude & Angle</option>
-                      <option value="arrow">Directed Vector Arrows</option>
                       <option value="text">Direct Annotation Text Grid</option>
                     </optgroup>
                   </select>
+                  <p className="text-3xs text-muted-foreground">{activePlotMeta.desc}</p>
                 </div>
 
-                {/* 2. Primary Dimension & Metric */}
+                {/* 2. Category & Metric (Plain Language) */}
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Primary Dimension (X)
-                    </label>
+                    <label className="mk-eyebrow block mb-1">Category (X-Axis)</label>
                     <select
                       value={plotDimension}
                       onChange={(e) => setPlotDimension(e.target.value as any)}
                       className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer"
                     >
-                      <optgroup label="Taxonomy & Folders">
-                        <option value="domain">Web Domain (root site)</option>
+                      <optgroup label="Taxonomy & Collections">
+                        <option value="domain">Web Domain</option>
                         <option value="folder">Folder Collection</option>
-                        <option value="tag">Primary Topic / Tag</option>
-                        <option value="tld">Top-Level Domain (.com, .io...)</option>
+                        <option value="tag">Primary Tag</option>
+                        <option value="tld">Top-Level Domain</option>
                       </optgroup>
-                      <optgroup label="Time & Evolution">
+                      <optgroup label="Time & Chronology">
                         <option value="month">Month Added (YYYY-MM)</option>
-                        <option value="week">Week of Year (W1 - W52)</option>
-                        <option value="dayOfWeek">Day of Week (Mon - Sun)</option>
+                        <option value="week">Week of Year</option>
+                        <option value="dayOfWeek">Day of Week</option>
                         <option value="year">Year Created</option>
-                        <option value="recency">Activity Recency (Past 7d / 30d)</option>
+                        <option value="recency">Activity Recency</option>
                       </optgroup>
-                      <optgroup label="Health, Security & Metadata">
-                        <option value="status">Health Status (200 / Dead)</option>
-                        <option value="favorite">Starred vs Standard</option>
-                        <option value="protocol">HTTPS vs HTTP Protocol</option>
-                        <option value="hasNotes">Notes Presence</option>
-                        <option value="urlDepth">URL Path Depth (Root vs Subpage)</option>
+                      <optgroup label="Health & Metadata">
+                        <option value="status">Health Status</option>
+                        <option value="favorite">Starred Status</option>
+                        <option value="protocol">HTTPS Protocol</option>
                         <option value="visitBucket">Visit Volume Tier</option>
+                        <option value="urlDepth">URL Path Depth</option>
+                        <option value="hasNotes">Notes Presence</option>
                       </optgroup>
                     </select>
                   </div>
 
                   <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Metric / Measure (Y)
-                    </label>
+                    <label className="mk-eyebrow block mb-1">Metric (Y-Axis)</label>
                     <select
                       value={plotMeasure}
                       onChange={(e) => setPlotMeasure(e.target.value as any)}
@@ -1703,37 +1915,41 @@ export function UniversalVisualBuilderModal({
                       <option value="avg_visits">Average Visits / Site</option>
                       <option value="max_visits">Peak / Max Visits</option>
                       <option value="median_visits">Median Visit Count</option>
-                      <option value="stale_days">Stale Days Since Visit</option>
-                      <option value="tag_count">Average Tags per Item</option>
-                      <option value="title_length">Average Title Character Length</option>
+                      <option value="stale_days">Avg Days Inactive (Stale)</option>
+                      <option value="tag_count">Avg Tags per Bookmark</option>
+                      <option value="title_length">Avg Title Length</option>
                     </select>
                   </div>
                 </div>
 
-                {/* 3. Secondary Grouping (Z-Axis / Color Facet) & Math Transform */}
+                {/* 3. Multi-Series Grouping & Math Transform */}
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="mk-eyebrow block mb-1">
-                      Multi-Series Group (Z)
+                      {activePlotMeta.requiresGroup ? "Group by (Required)" : "Break down by"}
                     </label>
                     <select
                       value={plotGroup}
+                      disabled={activePlotMeta.supportsGrouping === false}
                       onChange={(e) => setPlotGroup(e.target.value as any)}
-                      className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer"
+                      className={`w-full h-8 px-2.5 rounded-lg border bg-background text-xs cursor-pointer ${
+                        activePlotMeta.requiresGroup && (plotGroup === "none" || plotGroup === plotDimension)
+                          ? "border-amber-500 text-foreground ring-1 ring-amber-500/50"
+                          : "border-border text-foreground"
+                      } ${activePlotMeta.supportsGrouping === false ? "opacity-50 cursor-not-allowed" : ""}`}
                     >
                       <option value="none">None (Single Series)</option>
-                      <option value="folder">Split by Folder Collection</option>
-                      <option value="status">Split by Health Status</option>
-                      <option value="favorite">Split by Starred Status</option>
-                      <option value="protocol">Split by Protocol (HTTPS/HTTP)</option>
-                      <option value="tld">Split by Top-Level Domain (TLD)</option>
+                      <option value="folder">By Folder Collection</option>
+                      <option value="status">By Health Status</option>
+                      <option value="favorite">By Starred Status</option>
+                      <option value="protocol">By Protocol (HTTPS/HTTP)</option>
+                      <option value="recency">By Activity Recency</option>
+                      <option value="tld">By TLD (.com, .org...)</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Math Transform
-                    </label>
+                    <label className="mk-eyebrow block mb-1">Math Transform</label>
                     <select
                       value={plotTransform}
                       onChange={(e) => setPlotTransform(e.target.value as any)}
@@ -1747,12 +1963,10 @@ export function UniversalVisualBuilderModal({
                   </div>
                 </div>
 
-                {/* 4. Sorting & Top-N Limit */}
+                {/* 4. Sequence & Sizing */}
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Sort Sequence
-                    </label>
+                    <label className="mk-eyebrow block mb-1">Sort Sequence</label>
                     <select
                       value={plotSortOrder}
                       onChange={(e) => setPlotSortOrder(e.target.value as any)}
@@ -1761,13 +1975,12 @@ export function UniversalVisualBuilderModal({
                       <option value="desc">Highest Value First (Desc)</option>
                       <option value="asc">Lowest Value First (Asc)</option>
                       <option value="alpha">Alphabetical (A – Z)</option>
+                      <option value="chrono">Chronological Order</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Top-N Sizing Limit
-                    </label>
+                    <label className="mk-eyebrow block mb-1">Number of Items</label>
                     <select
                       value={String(plotLimit)}
                       onChange={(e) => setPlotLimit(e.target.value === "all" ? "all" : Number(e.target.value))}
@@ -1783,42 +1996,53 @@ export function UniversalVisualBuilderModal({
                   </div>
                 </div>
 
-                {/* 5. Database Constraints & Query Filters */}
+                {/* 5. Database Constraints & Protocol Selector */}
                 <div className="p-3 rounded-xl border border-border/70 bg-secondary/30 space-y-2.5">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                     <Filter className="h-3.5 w-3.5 text-primary" />
-                    <span>Database Constraints & Filters</span>
+                    <span>Query Constraints &amp; Filters</span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="text-3xs text-muted-foreground block mb-0.5">Filter by Folder</label>
+                      <label className="text-3xs text-muted-foreground block mb-0.5">Folder</label>
                       <UniversalFolderSelect
                         folders={folders}
                         value={filterFolderId === "all" ? null : filterFolderId}
                         onChange={(id) => setFilterFolderId(id || "all")}
                         allowRoot={true}
-                        rootLabel="All Folders & Inbox"
+                        rootLabel="All Folders"
                       />
                     </div>
 
                     <div>
-                      <label className="text-3xs text-muted-foreground block mb-0.5">Minimum Visits</label>
+                      <label className="text-3xs text-muted-foreground block mb-0.5">Protocol</label>
+                      <select
+                        value={filterProtocol}
+                        onChange={(e) => setFilterProtocol(e.target.value as any)}
+                        className="w-full h-7 px-2 rounded-md border border-border bg-background text-foreground text-2xs cursor-pointer"
+                      >
+                        <option value="all">All Protocols</option>
+                        <option value="https">HTTPS Only</option>
+                        <option value="http">HTTP Only</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-3xs text-muted-foreground block mb-0.5">Min Visits</label>
                       <select
                         value={String(filterMinVisits)}
                         onChange={(e) => setFilterMinVisits(Number(e.target.value))}
                         className="w-full h-7 px-2 rounded-md border border-border bg-background text-foreground text-2xs cursor-pointer font-mono"
                       >
-                        <option value="0">0+ (All Sites)</option>
-                        <option value="1">1+ visits (Visited)</option>
-                        <option value="5">5+ visits (Frequent)</option>
-                        <option value="10">10+ visits (Top Tier)</option>
-                        <option value="25">25+ visits (Power Sites)</option>
+                        <option value="0">0+ (All)</option>
+                        <option value="1">1+ visits</option>
+                        <option value="5">5+ visits</option>
+                        <option value="10">10+ visits</option>
                       </select>
                     </div>
                   </div>
 
-                  {/* Filter Toggles */}
                   <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-border/40 text-2xs">
                     <label className="flex items-center gap-1.5 cursor-pointer text-muted-foreground hover:text-foreground">
                       <input
@@ -1837,7 +2061,7 @@ export function UniversalVisualBuilderModal({
                         onChange={(e) => setFilterOnlyAlive(e.target.checked)}
                         className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
                       />
-                      <span>Only Alive (200 OK)</span>
+                      <span>Only Alive</span>
                     </label>
 
                     <label className="flex items-center gap-1.5 cursor-pointer text-muted-foreground hover:text-foreground">
@@ -1852,109 +2076,69 @@ export function UniversalVisualBuilderModal({
                   </div>
                 </div>
 
-                {/* 6. Visual Style, Palette & Interpolation */}
+                {/* 6. Style & Palette */}
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Color Palette Scale
-                    </label>
+                    <label className="mk-eyebrow block mb-1">Color Palette</label>
                     <select
                       value={plotColorScheme}
                       onChange={(e) => setPlotColorScheme(e.target.value)}
                       className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-mono"
                     >
-                      <option value="tableau10">Tableau 10 (Qualitative)</option>
-                      <option value="observable10">Observable 10 (High Contrast)</option>
-                      <option value="viridis">Viridis (Sequential Perception)</option>
-                      <option value="turbo">Turbo (Full Spectrum)</option>
-                      <option value="spectral">Spectral (Multi-Tone Diverging)</option>
-                      <option value="warm">Warm (Amber to Crimson)</option>
-                      <option value="cool">Cool (Cyan to Violet)</option>
-                      <option value="blues">Blues (Monochrome Gradient)</option>
-                      <option value="purples">Purples (Deep Indigo)</option>
-                      <option value="greens">Emerald Greens</option>
-                      <option value="rdylbu">Red-Yellow-Blue Diverging</option>
-                      <option value="magma">Magma (Dark to Solar)</option>
+                      <option value="tableau10">Tableau 10 (Default)</option>
+                      <option value="category10">Category 10</option>
+                      <option value="accent">Accent</option>
+                      <option value="blues">Blues (Monochrome)</option>
+                      <option value="greens">Greens</option>
+                      <option value="viridis">Viridis Sequential</option>
+                      <option value="spectral">Spectral Diverging</option>
                     </select>
                   </div>
 
-                  <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Curve Interpolation
-                    </label>
-                    <select
-                      value={plotCurve}
-                      onChange={(e) => setPlotCurve(e.target.value as any)}
-                      className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-mono"
-                    >
-                      <option value="natural">Natural Cubic Spline</option>
-                      <option value="step">Discrete Step Line</option>
-                      <option value="linear">Linear Segmented</option>
-                      <option value="catmull-rom">Catmull-Rom Smooth</option>
-                      <option value="basis">Basis Uniform Curve</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* 7. Display Options */}
-                <div className="flex items-center gap-4 text-xs text-muted-foreground pt-1">
-                  <label className="flex items-center gap-1.5 cursor-pointer hover:text-foreground">
-                    <input
-                      type="checkbox"
-                      checked={plotShowGrid}
-                      onChange={(e) => setPlotShowGrid(e.target.checked)}
-                      className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
-                    />
-                    <span>Gridlines</span>
-                  </label>
-
-                  <label className="flex items-center gap-1.5 cursor-pointer hover:text-foreground">
-                    <input
-                      type="checkbox"
-                      checked={plotShowTip}
-                      onChange={(e) => setPlotShowTip(e.target.checked)}
-                      className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
-                    />
-                    <span>Value Tips</span>
-                  </label>
-
-                  <label className="flex items-center gap-1.5 cursor-pointer hover:text-foreground">
-                    <input
-                      type="checkbox"
-                      checked={plotShowLegend}
-                      onChange={(e) => setPlotShowLegend(e.target.checked)}
-                      className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
-                    />
-                    <span>Color Legend</span>
-                  </label>
+                  {activePlotMeta.supportsCurve && (
+                    <div>
+                      <label className="mk-eyebrow block mb-1">Curve Interpolation</label>
+                      <select
+                        value={plotCurve}
+                        onChange={(e) => setPlotCurve(e.target.value as any)}
+                        className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-mono"
+                      >
+                        <option value="natural">Natural Spline</option>
+                        <option value="linear">Direct Linear</option>
+                        <option value="step">Discrete Step</option>
+                        <option value="monotone-x">Monotone-X</option>
+                      </select>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
 
-            {/* 3. CLASSIC CHART CONFIGURATION */}
+            {/* -------------------------------------------------------- */}
+            {/* T3: CLASSIC CHARTS */}
+            {/* -------------------------------------------------------- */}
             {activeTab === "chart" && (
               <div className="space-y-3.5 mk-fade-in">
                 <div className="flex items-center justify-between pb-1.5 border-b border-border/50">
-                  <span className="mk-eyebrow">
-                    Classic Charts Setup
-                  </span>
+                  <span className="mk-eyebrow">Classic Charts Setup</span>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     onClick={handlePlaceSampleChartStudio}
                     className="h-6 px-2.5 rounded-lg border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary text-2xs font-semibold gap-1.5 cursor-pointer"
-                    title="Open 18-variation Classic Charts Studio Unit"
+                    title="Open 8-format Classic Charts Studio Unit"
                   >
                     <BarChart3 className="h-3 w-3 text-primary" />
                     <span>Try Studio Unit</span>
                   </Button>
                 </div>
-                {/* Widely Used Presets & Recipes */}
+
+                {/* Presets */}
                 <div className="p-2.5 rounded-xl border border-primary/20 bg-primary/5">
                   <div className="flex items-center gap-1.5 text-2xs font-semibold text-primary mb-2">
                     <Sparkles className="h-3.5 w-3.5" />
-                    <span>Widely Used Presets & Quick Recipes</span>
+                    <span>Quick Recipes &amp; Presets</span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                     {CLASSIC_CHART_PRESETS.map((p) => (
@@ -1978,9 +2162,7 @@ export function UniversalVisualBuilderModal({
 
                 {/* 1. Chart Format */}
                 <div>
-                  <label className="mk-eyebrow block mb-1">
-                    Chart Format
-                  </label>
+                  <label className="mk-eyebrow block mb-1">Chart Format</label>
                   <div className="grid grid-cols-4 gap-1.5">
                     {[
                       { id: "bar" as const, label: "Column", icon: BarChart3 },
@@ -1998,11 +2180,12 @@ export function UniversalVisualBuilderModal({
                         <button
                           key={c.id}
                           type="button"
-                          onClick={() => setChartType(c.id)}
-                          className={`p-2 rounded-xl border text-center cursor-pointer transition-colors flex flex-col items-center gap-1 ${isSel
-                            ? "bg-primary/10 border-primary text-primary font-semibold shadow-surface"
-                            : "bg-background border-border hover:bg-secondary text-muted-foreground"
-                            }`}
+                          onClick={() => handleSelectChartType(c.id)}
+                          className={`p-2 rounded-xl border text-center cursor-pointer transition-colors flex flex-col items-center gap-1 ${
+                            isSel
+                              ? "bg-primary/10 border-primary text-primary font-semibold shadow-surface"
+                              : "bg-background border-border hover:bg-secondary text-muted-foreground"
+                          }`}
                         >
                           <IconC className="h-4 w-4" />
                           <span className="text-2xs truncate w-full">{c.label}</span>
@@ -2012,149 +2195,220 @@ export function UniversalVisualBuilderModal({
                   </div>
                 </div>
 
-                {/* 2. Primary Dimension (X) & Metric (Y) */}
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Primary Dimension (X)
-                    </label>
-                    <select
-                      value={chartDimension}
-                      onChange={(e) => setChartDimension(e.target.value as any)}
-                      className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-medium"
-                    >
-                      <optgroup label="Taxonomy & Collections">
-                        <option value="domain">Web Domain (root)</option>
-                        <option value="folder_top">Top Folder Collection</option>
-                        <option value="folder_leaf">Immediate Subfolder</option>
-                        <option value="tag">Primary Tag / Topic</option>
-                      </optgroup>
-                      <optgroup label="Temporal Intervals">
-                        <option value="created_month">Month Ingested (YYYY-MM)</option>
-                        <option value="created_week">Week Ingested</option>
-                        <option value="created_day">Day Created</option>
-                        <option value="created_year">Year Created</option>
-                        <option value="last_opened_date">Last Opened Date</option>
-                      </optgroup>
-                      <optgroup label="Metadata & Health">
-                        <option value="status">Link Health Status</option>
-                        <option value="favorite">Starred Favorite</option>
-                        <option value="has_notes">Notes Attachment</option>
-                        <option value="last_opened_bucket">Recency Tier</option>
-                        <option value="visit_count_bucket">Visit Intensity Bucket</option>
-                      </optgroup>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Measure Metric (Y)
-                    </label>
-                    <select
-                      value={chartMeasure}
-                      onChange={(e) => setChartMeasure(e.target.value as any)}
-                      className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-medium"
-                    >
-                      <option value="count">Bookmark Count</option>
-                      <option value="sum_visits">Total Visits (Sum)</option>
-                      <option value="avg_visits">Average Visits / Site</option>
-                      <option value="max_visits">Peak / Max Visits</option>
-                      <option value="distinct_domains">Unique Domain Count</option>
-                      <option value="percent_of_total">% Share of Total</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* 3. Secondary Split / Stacking Dimension (splitBy) & Sort Order */}
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Multi-Series Group (Split By)
-                    </label>
-                    <select
-                      value={chartSplitBy}
-                      onChange={(e) => setChartSplitBy(e.target.value as any)}
-                      className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-mono"
-                    >
-                      <option value="none">None (Single Series)</option>
-                      <option value="folder_top">Folder Collection</option>
-                      <option value="folder_leaf">Immediate Subfolder</option>
-                      <option value="tag">Primary Tag</option>
-                      <option value="domain">Web Domain</option>
-                      <option value="status">Health Status</option>
-                      <option value="favorite">Starred Favorite</option>
-                      <option value="has_notes">Notes Presence</option>
-                      <option value="last_opened_bucket">Recency Tier</option>
-                      <option value="visit_count_bucket">Visit Intensity Tier</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Sort Direction & Ranking
-                    </label>
-                    <div className="grid grid-cols-2 gap-1.5">
+                {/* 2. Category & Metric (Plain Language) */}
+                {chartType === "number" ? (
+                  /* Number KPI formatting fields */
+                  <div className="p-3 rounded-xl border border-border bg-secondary/15 space-y-2.5">
+                    <div>
+                      <label className="mk-eyebrow block mb-1">Metric to Display</label>
                       <select
-                        value={chartSortBy}
-                        onChange={(e) => setChartSortBy(e.target.value as any)}
-                        className="h-8 px-2 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer"
+                        value={chartMeasure}
+                        onChange={(e) => setChartMeasure(e.target.value as any)}
+                        className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-medium"
                       >
-                        <option value="measure">By Value</option>
-                        <option value="dimension">By Name</option>
+                        <option value="count">Bookmark Count</option>
+                        <option value="sum_visits">Total Visits (Sum)</option>
+                        <option value="avg_visits">Average Visits / Site</option>
+                        <option value="max_visits">Peak / Max Visits</option>
+                        <option value="distinct_domains">Unique Domain Count</option>
                       </select>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="text-3xs text-muted-foreground block mb-0.5">Value Prefix</label>
+                        <input
+                          type="text"
+                          value={chartValuePrefix}
+                          onChange={(e) => setChartValuePrefix(e.target.value)}
+                          placeholder="e.g. ~"
+                          className="w-full h-7 px-2 rounded-md border border-border bg-background text-foreground text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-3xs text-muted-foreground block mb-0.5">Value Suffix</label>
+                        <input
+                          type="text"
+                          value={chartValueSuffix}
+                          onChange={(e) => setChartValueSuffix(e.target.value)}
+                          placeholder="e.g. +"
+                          className="w-full h-7 px-2 rounded-md border border-border bg-background text-foreground text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-3xs text-muted-foreground block mb-0.5">Unit Label</label>
+                        <input
+                          type="text"
+                          value={chartUnitLabel}
+                          onChange={(e) => setChartUnitLabel(e.target.value)}
+                          placeholder="e.g. sites"
+                          className="w-full h-7 px-2 rounded-md border border-border bg-background text-foreground text-xs"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="mk-eyebrow block mb-1">
+                        {chartType === "line" || chartType === "area" ? "Time Interval (Date)" : "Category"}
+                      </label>
                       <select
-                        value={chartSortDir}
-                        onChange={(e) => setChartSortDir(e.target.value as any)}
-                        className="h-8 px-2 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-mono"
+                        value={chartDimension}
+                        onChange={(e) => setChartDimension(e.target.value as any)}
+                        className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-medium"
                       >
-                        <option value="desc">Desc (High→Low)</option>
-                        <option value="asc">Asc (Low→High)</option>
+                        {chartType === "line" || chartType === "area" ? (
+                          <optgroup label="Temporal Date Intervals">
+                            <option value="created_month">Month Added (YYYY-MM)</option>
+                            <option value="created_week">Week Added</option>
+                            <option value="created_day">Day Created</option>
+                            <option value="created_year">Year Created</option>
+                            <option value="last_opened_date">Last Opened Date</option>
+                          </optgroup>
+                        ) : (
+                          <>
+                            <optgroup label="Taxonomy & Collections">
+                              <option value="domain">Web Domain</option>
+                              <option value="folder_top">Top Folder Collection</option>
+                              <option value="folder_leaf">Immediate Subfolder</option>
+                              <option value="tag">Primary Tag</option>
+                            </optgroup>
+                            <optgroup label="Temporal Intervals">
+                              <option value="created_month">Month Added (YYYY-MM)</option>
+                              <option value="created_week">Week Added</option>
+                              <option value="created_day">Day Created</option>
+                              <option value="created_year">Year Created</option>
+                              <option value="last_opened_date">Last Opened Date</option>
+                            </optgroup>
+                            <optgroup label="Metadata & Health">
+                              <option value="status">Health Status</option>
+                              <option value="favorite">Starred Favorite</option>
+                              <option value="has_notes">Notes Attachment</option>
+                              <option value="last_opened_bucket">Recency Tier</option>
+                              <option value="visit_count_bucket">Visit Intensity Bucket</option>
+                            </optgroup>
+                          </>
+                        )}
+                      </select>
+                      {chartType === "donut" && chartDimension === "tag" && (
+                        <p className="text-3xs text-amber-500 mt-1">
+                          Note: Multi-tag items overlap; total sum may exceed 100%.
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="mk-eyebrow block mb-1">Metric</label>
+                      <select
+                        value={chartMeasure}
+                        onChange={(e) => setChartMeasure(e.target.value as any)}
+                        className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-medium"
+                      >
+                        <option value="count">Bookmark Count</option>
+                        <option value="sum_visits">Total Visits (Sum)</option>
+                        <option value="avg_visits">Average Visits / Site</option>
+                        <option value="max_visits">Peak / Max Visits</option>
+                        <option value="distinct_domains">Unique Domain Count</option>
+                        <option value="percent_of_total">% Share of Total</option>
                       </select>
                     </div>
                   </div>
-                </div>
+                )}
 
-                {/* 4. Limits & Tail Grouping */}
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="mk-eyebrow block mb-1">
-                      Max Items Limit
-                    </label>
-                    <select
-                      value={chartLimit}
-                      onChange={(e) => setChartLimit(Number(e.target.value))}
-                      className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-mono"
-                    >
-                      <option value="5">Top 5 Records</option>
-                      <option value="8">Top 8 Records</option>
-                      <option value="10">Top 10 Records</option>
-                      <option value="15">Top 15 Records</option>
-                      <option value="25">Top 25 Records</option>
-                      <option value="50">Top 50 Records</option>
-                    </select>
-                  </div>
+                {/* 3. Breakdown & Sorting (when not KPI number) */}
+                {chartType !== "number" && (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="mk-eyebrow block mb-1">
+                        {chartType === "stacked_bar" ? "Break down by (Required)" : "Break down by"}
+                      </label>
+                      <select
+                        value={chartSplitBy}
+                        onChange={(e) => setChartSplitBy(e.target.value as any)}
+                        className={`w-full h-8 px-2.5 rounded-lg border bg-background text-xs cursor-pointer font-mono ${
+                          chartType === "stacked_bar" && (chartSplitBy === "none" || chartSplitBy === chartDimension)
+                            ? "border-amber-500 text-foreground ring-1 ring-amber-500/50"
+                            : "border-border text-foreground"
+                        }`}
+                      >
+                        <option value="none">None (Single Series)</option>
+                        <option value="folder_top">Folder Collection</option>
+                        <option value="folder_leaf">Immediate Subfolder</option>
+                        <option value="tag">Primary Tag</option>
+                        <option value="domain">Web Domain</option>
+                        <option value="status">Health Status</option>
+                        <option value="favorite">Starred Favorite</option>
+                        <option value="has_notes">Notes Presence</option>
+                        <option value="last_opened_bucket">Recency Tier</option>
+                        <option value="visit_count_bucket">Visit Intensity Tier</option>
+                      </select>
+                    </div>
 
-                  <div className="flex items-center pt-5">
-                    <label className="flex items-center gap-1.5 cursor-pointer text-xs text-muted-foreground hover:text-foreground">
-                      <input
-                        type="checkbox"
-                        checked={chartOtherBucket}
-                        onChange={(e) => setChartOtherBucket(e.target.checked)}
-                        className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
-                      />
-                      <span>Group rest into &quot;Other&quot;</span>
-                    </label>
+                    <div>
+                      <label className="mk-eyebrow block mb-1">Sort Direction</label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <select
+                          value={chartSortBy}
+                          onChange={(e) => setChartSortBy(e.target.value as any)}
+                          className="h-8 px-2 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer"
+                        >
+                          <option value="measure">By Value</option>
+                          <option value="dimension">By Name</option>
+                        </select>
+                        <select
+                          value={chartSortDir}
+                          onChange={(e) => setChartSortDir(e.target.value as any)}
+                          className="h-8 px-2 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-mono"
+                        >
+                          <option value="desc">Desc (High→Low)</option>
+                          <option value="asc">Asc (Low→High)</option>
+                        </select>
+                      </div>
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {/* 4. Limits & Other Bucket */}
+                {chartType !== "number" && (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="mk-eyebrow block mb-1">Number of Items</label>
+                      <select
+                        value={chartLimit}
+                        onChange={(e) => setChartLimit(Number(e.target.value))}
+                        className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs cursor-pointer font-mono"
+                      >
+                        <option value="5">Top 5 Records</option>
+                        <option value="8">Top 8 Records</option>
+                        <option value="10">Top 10 Records</option>
+                        <option value="15">Top 15 Records</option>
+                        <option value="25">Top 25 Records</option>
+                        <option value="50">Top 50 Records</option>
+                      </select>
+                    </div>
+
+                    <div className="flex items-center pt-5">
+                      <label className="flex items-center gap-1.5 cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={chartOtherBucket}
+                          onChange={(e) => setChartOtherBucket(e.target.checked)}
+                          className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
+                        />
+                        <span>Group rest into &quot;Other&quot;</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
 
                 {/* 5. Database Constraints & Query Filters */}
                 <div className="p-3 rounded-xl border border-border/80 bg-secondary/15 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-2xs font-semibold text-foreground uppercase tracking-wider flex items-center gap-1.5">
                       <Filter className="h-3.5 w-3.5 text-primary" />
-                      Database Query Constraints &amp; Filters
+                      Workspace In-Memory Query Engine
                     </span>
-                    <span className="text-3xs font-mono text-muted-foreground">SQL Pre-aggregation</span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">
@@ -2196,35 +2450,24 @@ export function UniversalVisualBuilderModal({
                       >
                         <option value="all">All Links (Any Status)</option>
                         <option value="alive">Verified Alive (200 OK)</option>
-                        <option value="broken">Broken / Error Sites</option>
+                        <option value="dead">Broken / Dead Sites</option>
                       </select>
                     </div>
 
                     <div>
-                      <label className="text-3xs text-muted-foreground block mb-0.5">Favorites Scope</label>
+                      <label className="text-3xs text-muted-foreground block mb-0.5">Starred Status</label>
                       <select
                         value={chartFilterFavorite}
                         onChange={(e) => setChartFilterFavorite(e.target.value as any)}
                         className="w-full h-7 px-2 rounded-md border border-border bg-background text-foreground text-xs cursor-pointer"
                       >
                         <option value="all">All Sites (Starred &amp; Standard)</option>
-                        <option value="favorites_only">⭐ Starred Favorites Only</option>
+                        <option value="favorites_only">Starred Favorites Only</option>
                       </select>
                     </div>
                   </div>
 
-                  {/* Filter Toggles */}
                   <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-border/40 text-2xs">
-                    <label className="flex items-center gap-1.5 cursor-pointer text-muted-foreground hover:text-foreground">
-                      <input
-                        type="checkbox"
-                        checked={chartFilterIncludeSubfolders}
-                        onChange={(e) => setChartFilterIncludeSubfolders(e.target.checked)}
-                        className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
-                      />
-                      <span>Include Subfolders</span>
-                    </label>
-
                     <label className="flex items-center gap-1.5 cursor-pointer text-muted-foreground hover:text-foreground">
                       <input
                         type="checkbox"
@@ -2238,51 +2481,42 @@ export function UniversalVisualBuilderModal({
                     <label className="flex items-center gap-1.5 cursor-pointer text-muted-foreground hover:text-foreground">
                       <input
                         type="checkbox"
-                        checked={chartShowGrid}
-                        onChange={(e) => setChartShowGrid(e.target.checked)}
+                        checked={chartFilterIncludeSubfolders}
+                        onChange={(e) => setChartFilterIncludeSubfolders(e.target.checked)}
                         className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
                       />
-                      <span>Gridlines</span>
-                    </label>
-
-                    <label className="flex items-center gap-1.5 cursor-pointer text-muted-foreground hover:text-foreground">
-                      <input
-                        type="checkbox"
-                        checked={chartShowLegend}
-                        onChange={(e) => setChartShowLegend(e.target.checked)}
-                        className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
-                      />
-                      <span>Color Legend</span>
+                      <span>Include Subfolders</span>
                     </label>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* 4. WORKSPACE INTELLIGENCE CONFIGURATION */}
+            {/* -------------------------------------------------------- */}
+            {/* T4: INTELLIGENCE SYSTEMS */}
+            {/* -------------------------------------------------------- */}
             {activeTab === "intel" && (
               <div className="space-y-3.5 mk-fade-in">
                 <div className="flex items-center justify-between pb-1.5 border-b border-border/50">
-                  <span className="mk-eyebrow">
-                    Intelligence Systems Setup
-                  </span>
+                  <span className="mk-eyebrow">Intelligence Systems Setup</span>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     onClick={handlePlaceSampleIntelSuite}
                     className="h-6 px-2.5 rounded-lg border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary text-2xs font-semibold gap-1.5 cursor-pointer"
-                    title="Open 7-variation Intelligence Systems Studio Unit"
+                    title="Open Intelligence Systems Studio Unit"
                   >
                     <Layers className="h-3 w-3 text-primary" />
                     <span>Try Studio Unit</span>
                   </Button>
                 </div>
-                {/* Widely Used Presets */}
+
+                {/* Presets */}
                 <div className="p-2.5 rounded-xl border border-primary/20 bg-primary/5">
                   <div className="flex items-center gap-1.5 text-2xs font-semibold text-primary mb-2">
                     <Sparkles className="h-3.5 w-3.5" />
-                    <span>Intelligence Presets &amp; Architecture Layouts</span>
+                    <span>Intelligence Presets</span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                     {INTEL_PRESETS.map((p) => (
@@ -2304,17 +2538,16 @@ export function UniversalVisualBuilderModal({
                   </div>
                 </div>
 
-                {/* 1. Intelligence Engine */}
+                {/* 1. Intelligence Engine Selection */}
                 <div>
-                  <label className="mk-eyebrow block mb-1">
-                    Intelligence Engine
-                  </label>
+                  <label className="mk-eyebrow block mb-1">Intelligence Engine</label>
                   <div className="grid grid-cols-2 gap-2">
                     {[
-                      { id: "tags" as const, label: "Tag Frequency & Cloud", desc: "Interactive weighted topic cloud with direct click filtering", icon: Tag },
+                      { id: "tags" as const, label: "Tag Frequency & Cloud", desc: "Interactive weighted topic cloud with multi-tag aggregation", icon: Tag },
                       { id: "engagement" as const, label: "Engagement Spectrum", desc: "Frequent, active, occasional, and dormant visit tiers", icon: TrendingUp },
                       { id: "wall" as const, label: "Visual Favicon Wall", desc: "High-density matrix of site favicons and quick links", icon: LayoutGrid },
                       { id: "graph" as const, label: "Knowledge Graph", desc: "Physics network graph connecting folders and domains", icon: Layers },
+                      { id: "heatmap" as const, label: "365-Day Activity Heatmap", desc: "Interactive year activity grid showing daily momentum", icon: Activity },
                     ].map((item) => {
                       const IconI = item.icon;
                       const isSel = intelType === item.id;
@@ -2323,10 +2556,11 @@ export function UniversalVisualBuilderModal({
                           key={item.id}
                           type="button"
                           onClick={() => setIntelType(item.id)}
-                          className={`p-2.5 rounded-xl border text-left cursor-pointer transition-colors flex items-start gap-2.5 ${isSel
-                            ? "bg-primary/10 border-primary text-foreground shadow-surface"
-                            : "bg-background border-border hover:bg-secondary text-muted-foreground"
-                            }`}
+                          className={`p-2.5 rounded-xl border text-left cursor-pointer transition-colors flex items-start gap-2.5 ${
+                            isSel
+                              ? "bg-primary/10 border-primary text-foreground shadow-surface"
+                              : "bg-background border-border hover:bg-secondary text-muted-foreground"
+                          }`}
                         >
                           <IconI className={`h-4 w-4 mt-0.5 ${isSel ? "text-primary" : "text-muted-foreground"}`} />
                           <div className="min-w-0">
@@ -2339,7 +2573,7 @@ export function UniversalVisualBuilderModal({
                   </div>
                 </div>
 
-                {/* 2. Engine-Specific Constraints & Deep Fields */}
+                {/* 2. Engine-Specific Controls */}
                 {intelType === "tags" && (
                   <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl border border-border/80 bg-secondary/15">
                     <div>
@@ -2401,198 +2635,243 @@ export function UniversalVisualBuilderModal({
                     </div>
 
                     <div>
-                      <label className="text-3xs text-muted-foreground block mb-0.5">Sort Order</label>
+                      <label className="text-3xs text-muted-foreground block mb-0.5">Wall Density</label>
+                      <select
+                        value={intelWallDensity}
+                        onChange={(e) => setIntelWallDensity(e.target.value as any)}
+                        className="w-full h-7 px-2 rounded-md border border-border bg-background text-foreground text-xs cursor-pointer"
+                      >
+                        <option value="compact">Compact Grid</option>
+                        <option value="standard">Standard Grid</option>
+                        <option value="cozy">Cozy (Larger)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-3xs text-muted-foreground block mb-0.5">Sort By</label>
                       <select
                         value={intelWallSort}
                         onChange={(e) => setIntelWallSort(e.target.value as any)}
                         className="w-full h-7 px-2 rounded-md border border-border bg-background text-foreground text-xs cursor-pointer"
                       >
-                        <option value="visits">Most Visited</option>
+                        <option value="visits">Most Visited First</option>
                         <option value="recent">Recently Added</option>
-                        <option value="alpha">Alphabetical Name</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="text-3xs text-muted-foreground block mb-0.5">Grid Density</label>
-                      <select
-                        value={intelWallDensity}
-                        onChange={(e) => setIntelWallDensity(e.target.value as any)}
-                        className="w-full h-7 px-2 rounded-md border border-border bg-background text-foreground text-xs cursor-pointer font-mono"
-                      >
-                        <option value="compact">Compact (High Density)</option>
-                        <option value="standard">Standard Grid</option>
-                        <option value="cozy">Cozy (Larger Icons)</option>
+                        <option value="alpha">Alphabetical A→Z</option>
                       </select>
                     </div>
                   </div>
                 )}
 
                 {intelType === "graph" && (
-                  <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl border border-border/80 bg-secondary/15">
+                  <div className="p-2.5 rounded-xl border border-border/80 bg-secondary/15 flex items-center justify-between">
                     <div>
-                      <label className="text-3xs text-muted-foreground block mb-0.5">Constellation Depth</label>
-                      <select
-                        value={intelGraphDepth}
-                        onChange={(e) => setIntelGraphDepth(Number(e.target.value))}
-                        className="w-full h-7 px-2 rounded-md border border-border bg-background text-foreground text-xs cursor-pointer font-mono"
-                      >
-                        <option value="1">Depth 1 (Direct folder links)</option>
-                        <option value="2">Depth 2 (Full folder-domain mesh)</option>
-                        <option value="3">Depth 3 (Constellation constellation)</option>
-                      </select>
+                      <div className="text-2xs font-semibold text-foreground">Graph Depth Level</div>
+                      <div className="text-3xs text-muted-foreground">Radius of folder and domain interconnections</div>
                     </div>
-
-                    <div className="flex items-center pt-3 text-2xs text-muted-foreground">
-                      <span>Physics force-directed spring simulation enabled</span>
-                    </div>
+                    <select
+                      value={intelGraphDepth}
+                      onChange={(e) => setIntelGraphDepth(Number(e.target.value))}
+                      className="h-7 px-2 rounded-md border border-border bg-background text-foreground text-xs cursor-pointer font-mono"
+                    >
+                      <option value="1">Depth 1 (Direct)</option>
+                      <option value="2">Depth 2 (Standard)</option>
+                      <option value="3">Depth 3 (Deep)</option>
+                    </select>
                   </div>
                 )}
 
-                {/* 3. Database Constraints & Query Filters */}
+                {/* 3. Scope & Filter Controls */}
                 <div className="p-3 rounded-xl border border-border/80 bg-secondary/15 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-2xs font-semibold text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                      <Filter className="h-3.5 w-3.5 text-primary" />
-                      Workspace Scope &amp; Site Constraints
-                    </span>
-                    <span className="text-3xs font-mono text-muted-foreground">
-                      {filteredIntelBookmarks.length} matching sites
-                    </span>
+                  <div className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-foreground">
+                    <Filter className="h-3.5 w-3.5 text-primary" />
+                    <span>Intelligence Scope &amp; Filters</span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="text-3xs text-muted-foreground block mb-0.5">Scope Collection</label>
-                      <UniversalFolderSelect
-                        folders={folders}
-                        value={intelScopeFolderId === "all" ? null : intelScopeFolderId}
-                        onChange={(id) => setIntelScopeFolderId(id || "all")}
-                        allowRoot={true}
-                        rootLabel="Entire Workspace (All Collections)"
+                  <div>
+                    <label className="text-3xs text-muted-foreground block mb-0.5">Folder Collection Scope</label>
+                    <UniversalFolderSelect
+                      folders={folders}
+                      value={intelScopeFolderId === "all" ? null : intelScopeFolderId}
+                      onChange={(id) => setIntelScopeFolderId(id || "all")}
+                      allowRoot={true}
+                      rootLabel="All Folders (Global Workspace)"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-border/40 text-2xs">
+                    <label className="flex items-center gap-1.5 cursor-pointer text-muted-foreground hover:text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={intelOnlyFavorites}
+                        onChange={(e) => setIntelOnlyFavorites(e.target.checked)}
+                        className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
                       />
-                    </div>
+                      <span>Only Starred</span>
+                    </label>
 
-                    <div className="flex flex-col justify-end">
-                      <div className="flex items-center gap-3 pt-1 text-2xs">
-                        <label className="flex items-center gap-1.5 cursor-pointer text-muted-foreground hover:text-foreground">
-                          <input
-                            type="checkbox"
-                            checked={intelOnlyFavorites}
-                            onChange={(e) => setIntelOnlyFavorites(e.target.checked)}
-                            className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
-                          />
-                          <span>Only Starred</span>
-                        </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer text-muted-foreground hover:text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={intelOnlyAlive}
+                        onChange={(e) => setIntelOnlyAlive(e.target.checked)}
+                        className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
+                      />
+                      <span>Only Alive</span>
+                    </label>
 
-                        <label className="flex items-center gap-1.5 cursor-pointer text-muted-foreground hover:text-foreground">
-                          <input
-                            type="checkbox"
-                            checked={intelOnlyAlive}
-                            onChange={(e) => setIntelOnlyAlive(e.target.checked)}
-                            className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
-                          />
-                          <span>Only Alive</span>
-                        </label>
-
-                        <label className="flex items-center gap-1.5 cursor-pointer text-muted-foreground hover:text-foreground">
-                          <input
-                            type="checkbox"
-                            checked={intelExcludeArchived}
-                            onChange={(e) => setIntelExcludeArchived(e.target.checked)}
-                            className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
-                          />
-                          <span>Exclude Archived</span>
-                        </label>
-                      </div>
-                    </div>
+                    <label className="flex items-center gap-1.5 cursor-pointer text-muted-foreground hover:text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={intelExcludeArchived}
+                        onChange={(e) => setIntelExcludeArchived(e.target.checked)}
+                        className="rounded border-border text-primary accent-primary h-3.5 w-3.5"
+                      />
+                      <span>Exclude Archived</span>
+                    </label>
                   </div>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Right Column: Real-Time Live Preview */}
+          {/* -------------------------------------------------------- */}
+          {/* RIGHT COLUMN: REAL-TIME LIVE PREVIEW */}
+          {/* -------------------------------------------------------- */}
           <div className={`${modalFormat === "vertical" ? "w-full" : "lg:col-span-7"} flex flex-col rounded-xl border border-border bg-background p-3.5 overflow-hidden shadow-inner`}>
+            {/* Preview Header with Real Data Stats */}
             <div className="flex items-center justify-between border-b border-border/60 pb-2 mb-3">
-              <div className="flex items-center gap-2">
-                <Eye className="h-3.5 w-3.5 text-primary" />
-                <span className="text-xs font-semibold text-foreground">Live Interactive Preview</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <Eye className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span className="text-xs font-semibold text-foreground truncate">Live Interactive Preview</span>
               </div>
-              <span className="text-3xs font-mono text-muted-foreground px-2 py-0.5 rounded bg-secondary border border-border/50">
-                {colSpan}/12 width • {rowSpan === 2 ? "2x tall" : "1x standard"}
-              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-3xs font-mono text-muted-foreground px-2 py-0.5 rounded bg-secondary border border-border/50">
+                  {activeTab === "sites"
+                    ? `${previewSiteItems.length} matching sites`
+                    : activeTab === "plot"
+                      ? `${previewPlotData.length} data points`
+                      : activeTab === "chart"
+                        ? `${previewChartConfig.chartType === "number" ? "1 metric" : `${chartLimit} limit`} • ${bookmarks.length} sites`
+                        : `${filteredIntelBookmarks.length} matching sites`}
+                </span>
+                <span className="text-3xs font-mono text-muted-foreground px-1.5 py-0.5 rounded bg-secondary border border-border/50 hidden sm:inline">
+                  {colSpan}/12 width • {rowSpan === 2 ? "2x tall" : "1x standard"}
+                </span>
+              </div>
             </div>
 
+            {/* Preview Canvas */}
             <div className="flex-1 overflow-y-auto min-h-[260px] flex flex-col justify-center">
-              {/* Site Box Preview */}
+
+              {/* T1 SITES PREVIEW */}
               {activeTab === "sites" && (
                 <div className="w-full">
-                  <BookmarkItemsView
-                    items={previewSiteItems}
-                    mode={siteViewMode}
-                    limit={siteLimit}
-                    emptyMessage="No bookmarks match this source."
-                    handleSiteVisit={() => { }}
-                    formatTimeAgo={() => "just now"}
-                    getParentName={(bm) => folders.find((f) => f.id === bm.folderId)?.name || "Folder"}
-                  />
+                  {!previewSiteValidation.valid ? (
+                    <div className="flex flex-col items-center justify-center p-8 text-center rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 space-y-2">
+                      <AlertCircle className="h-6 w-6 text-amber-500" />
+                      <p className="text-xs font-semibold text-foreground">Action Required</p>
+                      <p className="text-2xs text-muted-foreground max-w-sm">{previewSiteValidation.message}</p>
+                    </div>
+                  ) : previewSiteItems.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center p-8 text-center rounded-xl border border-dashed border-border bg-secondary/15 space-y-2">
+                      <Inbox className="h-6 w-6 text-muted-foreground" />
+                      <p className="text-xs font-semibold text-foreground">No Bookmarks Found</p>
+                      <p className="text-2xs text-muted-foreground max-w-sm">No bookmarks match the current source and filtering constraints.</p>
+                    </div>
+                  ) : (
+                    <BookmarkItemsView
+                      items={previewSiteItems}
+                      mode={siteViewMode}
+                      limit={siteLimit}
+                      emptyMessage="No bookmarks match this source."
+                      handleSiteVisit={() => {}}
+                      formatTimeAgo={() => "recently"}
+                      getParentName={(bm) => folders.find((f) => f.id === bm.folderId)?.name || "Folder"}
+                    />
+                  )}
                 </div>
               )}
 
-              {/* Observable Plot Preview */}
+              {/* T2 OBSERVABLE PLOT PREVIEW */}
               {activeTab === "plot" && (
                 <div className="w-full">
-                  <ObservablePlotView
-                    data={previewPlotData}
-                    config={{
-                      type: plotType,
-                      x: plotType === "barX" || plotType === "stackedBarX" ? "value" : "dimension",
-                      y: plotType === "barX" || plotType === "stackedBarX" ? "dimension" : "value",
-                      z: plotGroup !== "none" ? "group" : undefined,
-                      fill: color || "#2f5fb3",
-                      stroke: color || "#2f5fb3",
-                      colorScheme: plotColorScheme,
-                      curve: plotCurve,
-                      grid: plotShowGrid,
-                      tip: plotShowTip,
-                      legend: plotShowLegend,
-                      crosshair: true,
-                      height: 240,
-                    }}
-                  />
+                  {!previewPlotValidation.valid ? (
+                    <div className="flex flex-col items-center justify-center p-8 text-center rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 space-y-2">
+                      <AlertCircle className="h-6 w-6 text-amber-500" />
+                      <p className="text-xs font-semibold text-foreground">Incompatible Field Configuration</p>
+                      <p className="text-2xs text-muted-foreground max-w-sm">{previewPlotValidation.message}</p>
+                    </div>
+                  ) : previewPlotData.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center p-8 text-center rounded-xl border border-dashed border-border bg-secondary/15 space-y-2">
+                      <Activity className="h-6 w-6 text-muted-foreground" />
+                      <p className="text-xs font-semibold text-foreground">No Data Points to Render</p>
+                      <p className="text-2xs text-muted-foreground max-w-sm">No bookmarks match the selected dimensions and filter constraints.</p>
+                    </div>
+                  ) : (
+                    <ObservablePlotView
+                      data={previewPlotData}
+                      config={{
+                        type: plotType,
+                        x: plotType === "barX" || plotType === "stackedBarX" ? "value" : "dimension",
+                        y: plotType === "barX" || plotType === "stackedBarX" ? "dimension" : "value",
+                        z: plotGroup !== "none" ? "group" : undefined,
+                        fill: color || "#2f5fb3",
+                        stroke: color || "#2f5fb3",
+                        colorScheme: plotColorScheme,
+                        curve: plotCurve,
+                        grid: plotShowGrid,
+                        tip: plotShowTip,
+                        legend: plotShowLegend,
+                        crosshair: true,
+                        height: 240,
+                      }}
+                    />
+                  )}
                 </div>
               )}
 
-              {/* Classic Chart Preview */}
+              {/* T3 CLASSIC CHART PREVIEW */}
               {activeTab === "chart" && (
                 <div className="w-full">
-                  <VizChart
-                    config={previewChartConfig}
-                    bookmarks={bookmarks}
-                    folders={folders}
-                    height={240}
-                  />
+                  {!previewChartValidation.valid ? (
+                    <div className="flex flex-col items-center justify-center p-8 text-center rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 space-y-2">
+                      <AlertCircle className="h-6 w-6 text-amber-500" />
+                      <p className="text-xs font-semibold text-foreground">Configuration Mismatch</p>
+                      <p className="text-2xs text-muted-foreground max-w-sm">{previewChartValidation.message}</p>
+                    </div>
+                  ) : (
+                    <VizChart
+                      config={previewChartConfig}
+                      bookmarks={bookmarks}
+                      folders={folders}
+                      height={240}
+                    />
+                  )}
                 </div>
               )}
 
-              {/* Intelligence Preview */}
+              {/* T4 INTELLIGENCE SYSTEMS PREVIEW */}
               {activeTab === "intel" && (
                 <div className="w-full">
                   {intelType === "graph" ? (
-                    <div className="h-60 w-full rounded-xl overflow-hidden border border-border">
-                      <KnowledgeGraph
-                        mode={intelScopeFolderId !== "all" ? "folder" : "global"}
-                        folderId={intelScopeFolderId !== "all" ? intelScopeFolderId : undefined}
-                        depth={intelGraphDepth}
-                        showControls={false}
-                      />
+                    <div className="space-y-2">
+                      <div className="text-3xs font-mono text-muted-foreground px-1">
+                        Scope: {intelScopeFolderId !== "all" ? folders.find((f) => f.id === intelScopeFolderId)?.name || "Folder" : "Global Workspace"} • Depth {intelGraphDepth}
+                      </div>
+                      <div className="h-60 w-full rounded-xl overflow-hidden border border-border">
+                        <KnowledgeGraph
+                          mode={intelScopeFolderId !== "all" ? "folder" : "global"}
+                          folderId={intelScopeFolderId !== "all" ? intelScopeFolderId : undefined}
+                          depth={intelGraphDepth}
+                          showControls={false}
+                        />
+                      </div>
                     </div>
                   ) : intelType === "tags" ? (
                     <div className="space-y-3 p-2">
                       <div className="flex items-center justify-between text-xs text-muted-foreground font-mono">
                         <span>Tag Cloud ({liveIntelTags.length} tags shown)</span>
-                        <span>Min count: {intelMinTagCount}+</span>
+                        <span className="text-3xs">* Multi-tag items counted per tag</span>
                       </div>
                       {liveIntelTags.length === 0 ? (
                         <div className="p-8 text-center text-xs text-muted-foreground">
@@ -2646,6 +2925,16 @@ export function UniversalVisualBuilderModal({
                         ))}
                       </div>
                     </div>
+                  ) : intelType === "heatmap" ? (
+                    <div className="w-full space-y-2 p-1">
+                      <div className="flex items-center justify-between text-xs text-muted-foreground font-mono">
+                        <span>365-Day Ingestion Momentum ({filteredIntelBookmarks.length} sites)</span>
+                        <span>Daily Activity Heatmap</span>
+                      </div>
+                      <div className="w-full rounded-lg border border-border bg-card/60 p-2 overflow-x-auto">
+                        <ActivityHeatmap365 bookmarks={filteredIntelBookmarks} bare={true} />
+                      </div>
+                    </div>
                   ) : (
                     <div className="space-y-2 p-2">
                       <div className="flex items-center justify-between text-xs text-muted-foreground font-mono">
@@ -2653,12 +2942,13 @@ export function UniversalVisualBuilderModal({
                         <span className="capitalize">{intelWallDensity} • {intelWallSort}</span>
                       </div>
                       <div
-                        className={`grid gap-1.5 max-h-56 overflow-y-auto p-1 ${intelWallDensity === "compact"
-                          ? "grid-cols-6 sm:grid-cols-10"
-                          : intelWallDensity === "cozy"
-                            ? "grid-cols-4 sm:grid-cols-6"
-                            : "grid-cols-5 sm:grid-cols-8"
-                          }`}
+                        className={`grid gap-1.5 max-h-56 overflow-y-auto p-1 ${
+                          intelWallDensity === "compact"
+                            ? "grid-cols-6 sm:grid-cols-10"
+                            : intelWallDensity === "cozy"
+                              ? "grid-cols-4 sm:grid-cols-6"
+                              : "grid-cols-5 sm:grid-cols-8"
+                        }`}
                       >
                         {liveIntelWall.map((bm) => (
                           <div
@@ -2780,7 +3070,7 @@ export function UniversalVisualBuilderModal({
               className="text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-4 cursor-pointer gap-1.5 shadow-surface"
             >
               <Check className="h-3.5 w-3.5" />
-              <span>Save & Place Visual</span>
+              <span>Save &amp; Place Visual</span>
             </Button>
           </div>
         </div>

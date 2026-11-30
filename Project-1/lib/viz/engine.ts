@@ -259,9 +259,17 @@ export function runViz(
       return false;
     }
 
-    // Status filter
+    // Status filter (normalizes canonical "dead" and legacy "broken"/"error")
     if (filters.status && filters.status.length > 0) {
-      if (!filters.status.includes(bm.status)) {
+      const hasDead = filters.status.includes("dead") || filters.status.includes("broken") || filters.status.includes("error");
+      const hasAlive = filters.status.includes("alive");
+      const hasPending = filters.status.includes("pending");
+      const matches =
+        (hasDead && bm.status === "dead") ||
+        (hasAlive && bm.status === "alive") ||
+        (hasPending && bm.status === "pending") ||
+        filters.status.includes(bm.status);
+      if (!matches) {
         return false;
       }
     }
@@ -492,23 +500,26 @@ export function runViz(
     finalRows = calculatedRows;
   }
 
-  // 6. Grand total measure
+  // 6. Grand total measure (reflects whole filtered dataset regardless of Top N limit or Other bucket)
+  const totalFilteredVisits = filteredBookmarks.reduce((s, b) => s + (b.visitCount || 0), 0);
+  const totalFilteredDomains = new Set(filteredBookmarks.map((b) => (b.domain ? b.domain.toLowerCase() : "unknown")));
+  const totalFilteredMaxVisits = filteredBookmarks.reduce((m, b) => Math.max(m, b.visitCount || 0), 0);
+
   let grandTotalMeasure = 0;
-  if (config.measure === "count" || config.measure === "sum_visits") {
-    grandTotalMeasure = finalRows.reduce((sum, r) => sum + r.value, 0);
-  } else if (config.measure === "percent_of_total" && !isMultiValued) {
-    grandTotalMeasure = Number(finalRows.reduce((sum, r) => sum + r.value, 0).toFixed(1));
+  if (config.measure === "count") {
+    grandTotalMeasure = totalFilteredCount;
+  } else if (config.measure === "sum_visits") {
+    grandTotalMeasure = totalFilteredVisits;
+  } else if (config.measure === "avg_visits") {
+    grandTotalMeasure = totalFilteredCount > 0 ? Number((totalFilteredVisits / totalFilteredCount).toFixed(1)) : 0;
+  } else if (config.measure === "max_visits") {
+    grandTotalMeasure = totalFilteredMaxVisits;
+  } else if (config.measure === "distinct_domains") {
+    grandTotalMeasure = totalFilteredDomains.size;
+  } else if (config.measure === "percent_of_total") {
+    grandTotalMeasure = totalFilteredCount > 0 ? 100 : 0;
   } else {
-    grandTotalMeasure = calculateMeasureValue(
-      {
-        count: totalFilteredCount,
-        sumVisits: filteredBookmarks.reduce((s, b) => s + (b.visitCount || 0), 0),
-        maxVisits: filteredBookmarks.reduce((m, b) => Math.max(m, b.visitCount || 0), 0),
-        domains: new Set(filteredBookmarks.map((b) => (b.domain ? b.domain.toLowerCase() : "unknown"))),
-      },
-      config.measure,
-      totalFilteredCount
-    );
+    grandTotalMeasure = totalFilteredCount;
   }
 
   return {

@@ -33,6 +33,7 @@ import {
   Check,
 } from "lucide-react";
 import { UniversalPresetHub } from "@/components/presets/universal-preset-hub";
+import { ActivityHeatmap365 } from "@/components/home/activity-heatmap-365";
 import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell, Pie } from "recharts";
 import { Button } from "@/components/ui/button";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
@@ -63,6 +64,7 @@ export type VisualKind =
   | "wall"
   | "graph"
   | "plot"
+  | "heatmap"
   | "plot_studio"
   | "chart_studio"
   | "intel_studio"
@@ -180,6 +182,9 @@ function normalizeVisual(v: any): TabVisual {
   }
 
   if (v.kind) return v;
+  if (v.id?.startsWith("heatmap_") || v.chartType === "heatmap" || v.kind === "heatmap" || v.intelConfig?.type === "heatmap") {
+    return { id: v.id, title: v.title || "Activity Heatmap", kind: "heatmap", intelConfig: v.intelConfig, colSpan: v.colSpan || 12 };
+  }
   if (v.id?.startsWith("plot_") || v.chartType === "plot") {
     return { id: v.id, title: v.title || "Observable Plot", kind: "plot", plotConfig: v.plotConfig, colSpan: v.colSpan || 6 };
   }
@@ -626,7 +631,7 @@ export function FolderVisualAnalytics({
       .sort((a, b) => b.count - a.count);
   }, [bookmarks]);
 
-  // Compute Engagement Data
+  // Compute Engagement Data (verified 4 tiers: 21+, 6-20, 1-5, 0)
   const engagementData = React.useMemo(() => {
     let frequent = 0;
     let active = 0;
@@ -635,9 +640,9 @@ export function FolderVisualAnalytics({
 
     for (const bm of bookmarks) {
       const v = bm.visitCount || 0;
-      if (v >= 5) frequent++;
-      else if (v >= 2) active++;
-      else if (v === 1) occasional++;
+      if (v >= 21) frequent++;
+      else if (v >= 6) active++;
+      else if (v >= 1) occasional++;
       else dormant++;
     }
 
@@ -645,9 +650,9 @@ export function FolderVisualAnalytics({
 
     return {
       tiers: [
-        { key: "frequent", tier: "Frequent (≥5)", count: frequent, percentage: Math.round((frequent / total) * 100), color: "#2563eb" },
-        { key: "active", tier: "Active (2-4)", count: active, percentage: Math.round((active / total) * 100), color: "#0d9488" },
-        { key: "occasional", tier: "Occasional (1)", count: occasional, percentage: Math.round((occasional / total) * 100), color: "#d97706" },
+        { key: "frequent", tier: "Frequent (21+)", count: frequent, percentage: Math.round((frequent / total) * 100), color: "#2563eb" },
+        { key: "active", tier: "Active (6–20)", count: active, percentage: Math.round((active / total) * 100), color: "#0d9488" },
+        { key: "occasional", tier: "Occasional (1–5)", count: occasional, percentage: Math.round((occasional / total) * 100), color: "#d97706" },
         { key: "dormant", tier: "Dormant (0)", count: dormant, percentage: Math.round((dormant / total) * 100), color: "#64748b" },
       ],
     };
@@ -659,9 +664,9 @@ export function FolderVisualAnalytics({
     if (!selectedEngagementTier) return [];
     return bookmarks.filter((bm) => {
       const v = bm.visitCount || 0;
-      if (selectedEngagementTier === "frequent") return v >= 5;
-      if (selectedEngagementTier === "active") return v >= 2 && v < 5;
-      if (selectedEngagementTier === "occasional") return v === 1;
+      if (selectedEngagementTier === "frequent") return v >= 21;
+      if (selectedEngagementTier === "active") return v >= 6 && v <= 20;
+      if (selectedEngagementTier === "occasional") return v >= 1 && v <= 5;
       return v === 0;
     });
   }, [bookmarks, selectedEngagementTier]);
@@ -676,6 +681,8 @@ export function FolderVisualAnalytics({
         return <LayoutGrid className="h-4 w-4 text-amber-500" />;
       case "graph":
         return <Layers className="h-4 w-4 text-primary" />;
+      case "heatmap":
+        return <Activity className="h-4 w-4 text-emerald-500" />;
       case "sites":
         return <Compass className="h-4 w-4 text-primary" />;
       case "plot":
@@ -685,20 +692,65 @@ export function FolderVisualAnalytics({
     }
   };
 
-  const getSitesListForVisual = (siteFilter?: "all" | "favorites" | "recent") => {
-    if (siteFilter === "favorites") {
-      return bookmarks.filter((b) => !b.isArchived && b.isFavorite);
+  const getSitesListForVisual = (siteFilterOrConfig?: any) => {
+    let list = bookmarks.filter((b) => !b.isArchived);
+    if (!siteFilterOrConfig) return list;
+
+    if (typeof siteFilterOrConfig === "string") {
+      if (siteFilterOrConfig === "favorites") {
+        return list.filter((b) => b.isFavorite);
+      }
+      if (siteFilterOrConfig === "recent") {
+        return [...list]
+          .filter((b) => (b.lastVisitedAt || b.lastClickedAt || (b.visitCount || 0) > 0))
+          .sort((a, b) => {
+            const tA = new Date(a.lastClickedAt || a.lastVisitedAt || a.createdAt).getTime();
+            const tB = new Date(b.lastClickedAt || b.lastVisitedAt || b.createdAt).getTime();
+            return tB - tA;
+          });
+      }
+      return list;
     }
-    if (siteFilter === "recent") {
-      return [...bookmarks]
-        .filter((b) => !b.isArchived && (b.lastVisitedAt || b.lastClickedAt || (b.visitCount || 0) > 0))
-        .sort((a, b) => {
-          const tA = new Date(a.lastClickedAt || a.lastVisitedAt || a.createdAt).getTime();
-          const tB = new Date(b.lastClickedAt || b.lastVisitedAt || b.createdAt).getTime();
-          return tB - tA;
-        });
+
+    const cfg = siteFilterOrConfig;
+    if (cfg.source === "favorites") {
+      list = list.filter((b) => b.isFavorite);
+    } else if (cfg.source === "recent") {
+      list = [...list].sort((a, b) => (b.lastVisitedAt || b.createdAt || 0) - (a.lastVisitedAt || a.createdAt || 0));
+    } else if (cfg.source === "unsorted") {
+      list = list.filter((b) => !b.folderId);
+    } else if (cfg.source === "folder") {
+      if (!cfg.folderId) return [];
+      const folderIds = new Set<string>([cfg.folderId]);
+      if (cfg.includeSubfolders) {
+        const addChildren = (parentId: string) => {
+          for (const f of folders) {
+            if (f.parentId === parentId) {
+              folderIds.add(f.id);
+              addChildren(f.id);
+            }
+          }
+        };
+        addChildren(cfg.folderId);
+      }
+      list = list.filter((b) => b.folderId && folderIds.has(b.folderId));
+    } else if (cfg.source === "tag") {
+      if (!cfg.tag) return [];
+      list = list.filter((b) => (b.tags || []).some((t: any) => (typeof t === "string" ? t : t.name).toLowerCase() === cfg.tag.toLowerCase()));
     }
-    return bookmarks.filter((b) => !b.isArchived);
+
+    const sort = cfg.sort || cfg.sortBy || "recent";
+    if (sort === "recent") {
+      list.sort((a, b) => (b.lastVisitedAt || b.createdAt || 0) - (a.lastVisitedAt || a.createdAt || 0));
+    } else if (sort === "created") {
+      list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    } else if (sort === "visits") {
+      list.sort((a, b) => (b.visitCount || 0) - (a.visitCount || 0));
+    } else if (sort === "alpha" || sort === "title") {
+      list.sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+    }
+
+    return list;
   };
 
   const formatTimeAgo = (dateStr?: string | null) => {
@@ -1180,7 +1232,7 @@ export function FolderVisualAnalytics({
 
                 const currentSpan = viz.colSpan || (viz.kind === "graph" || viz.kind === "wall" ? 12 : 6);
                 const isSiteKind = viz.kind === "sites" || Boolean(viz.siteConfig);
-                const sitesList = isSiteKind ? getSitesListForVisual(viz.siteConfig?.source || viz.siteFilter) : [];
+                const sitesList = isSiteKind ? getSitesListForVisual(viz.siteConfig || viz.siteFilter) : [];
                 const activeLimit = visualLimits[viz.id] ?? viz.siteConfig?.limit ?? "auto";
 
                 return (
@@ -1420,6 +1472,13 @@ export function FolderVisualAnalytics({
                               </div>
                             ))}
                           </div>
+                        </div>
+                      )}
+
+                      {/* 5.5 ACTIVITY HEATMAP 365 */}
+                      {viz.kind === "heatmap" && (
+                        <div className="w-full flex-1 min-h-[220px]">
+                          <ActivityHeatmap365 bookmarks={bookmarks} onOpenPreview={onOpenPreview} bare={true} />
                         </div>
                       )}
 

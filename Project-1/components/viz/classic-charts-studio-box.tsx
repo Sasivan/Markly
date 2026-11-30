@@ -15,63 +15,33 @@ import type { BookmarkWithDetails, Folder as FolderType } from "@/server/db/sche
 import type { WidgetColSpan } from "@/components/home/home-layout-modal";
 import type { VizChartType, VizDimension, VizMeasure, VizConfig } from "@/lib/viz";
 
-export type ClassicChartPatternType =
-  | VizChartType
-  | "barX"
-  | "stackedBar"
-  | "groupedBar"
-  | "stepLine"
-  | "multiLine"
-  | "pie"
-  | "radial"
-  | "radar"
-  | "composed"
-  | "scatter"
-  | "treemap"
-  | "waterfall"
-  | "funnel"
-  | "heatmap";
+export type ClassicChartPatternType = VizChartType;
 
 export const mapToVizChartType = (p: ClassicChartPatternType): VizChartType => {
-  if (p === "barX") return "horizontal_bar";
-  if (p === "stackedBar" || p === "groupedBar") return "stacked_bar";
-  if (p === "stepLine" || p === "multiLine") return "line";
-  if (p === "pie" || p === "radial" || p === "radar") return "donut";
-  if (p === "scatter" || p === "treemap" || p === "waterfall" || p === "funnel" || p === "heatmap" || p === "composed") return "bar";
-  return p as VizChartType;
+  return p;
 };
 
 export const CLASSIC_CHART_VARIATIONS: Array<{
   type: ClassicChartPatternType;
   label: string;
-  category: "Bars" | "Lines" | "Distribution" | "Multi" | "Advanced";
+  category: "Bars" | "Trends" | "Proportions" | "KPI & Tables";
   desc: string;
 }> = [
-  // Bars (4)
-  { type: "bar", label: "Column BarY", category: "Bars", desc: "Vertical columns with rounded tops" },
-  { type: "barX", label: "Ranked BarX", category: "Bars", desc: "Horizontal ranked bars sorted by value" },
-  { type: "stackedBar", label: "Stacked Bar", category: "Bars", desc: "Stacked columns by folder dimension" },
-  { type: "groupedBar", label: "Grouped Bar", category: "Bars", desc: "Faceted side-by-side comparative bars" },
+  // Bars (3)
+  { type: "bar", label: "Column BarY", category: "Bars", desc: "Vertical categorical columns with rounded caps" },
+  { type: "horizontal_bar", label: "Ranked BarX", category: "Bars", desc: "Horizontal ranked bars sorted by metric value" },
+  { type: "stacked_bar", label: "Stacked Bar", category: "Bars", desc: "Categorical bars segmented by a secondary breakdown dimension" },
 
-  // Lines & Trends (4)
-  { type: "line", label: "Linear Line", category: "Lines", desc: "Standard linear time series" },
-  { type: "area", label: "Smooth Area", category: "Lines", desc: "Splined gradient area fill" },
-  { type: "stepLine", label: "Stepped Line", category: "Lines", desc: "Discrete step function curve" },
-  { type: "multiLine", label: "Multi-Series", category: "Lines", desc: "Multiple lines comparison" },
+  // Trends (2)
+  { type: "line", label: "Linear Line", category: "Trends", desc: "Chronological time series connecting discrete observations" },
+  { type: "area", label: "Smooth Area", category: "Trends", desc: "Chronological momentum fill with boundary trend line" },
 
-  // Distribution (4)
-  { type: "donut", label: "Donut Chart", category: "Distribution", desc: "Proportional ring with center readout" },
-  { type: "pie", label: "Pie Chart", category: "Distribution", desc: "Standard radial circular distribution" },
-  { type: "radial", label: "Radial Bar", category: "Distribution", desc: "Concentric circular progress arcs" },
-  { type: "radar", label: "Radar Polygon", category: "Distribution", desc: "Multi-axis radial polygon" },
+  // Proportions (1)
+  { type: "donut", label: "Donut Chart", category: "Proportions", desc: "Proportional ring breakdown of whole categories" },
 
-  // Multi & Advanced (6)
-  { type: "composed", label: "Composed Bar+Line", category: "Multi", desc: "Hybrid dual-axis bar and line" },
-  { type: "scatter", label: "Scatter Plot", category: "Multi", desc: "2D point scatter distribution" },
-  { type: "treemap", label: "Treemap Density", category: "Advanced", desc: "Nested area rectangles by metric" },
-  { type: "waterfall", label: "Waterfall Balance", category: "Advanced", desc: "Stepwise increment/decrement waterfall" },
-  { type: "funnel", label: "Funnel Stages", category: "Advanced", desc: "Conversion funnel stages" },
-  { type: "heatmap", label: "Heatmap Matrix", category: "Advanced", desc: "2D intensity color mesh grid" },
+  // KPI & Tables (2)
+  { type: "number", label: "Metric Stat Card", category: "KPI & Tables", desc: "High-impact single metric KPI readout with unit formatting" },
+  { type: "table", label: "Summary Table", category: "KPI & Tables", desc: "Structured tabular presentation of dimension values and counts" },
 ];
 
 export interface ClassicChartsStudioBoxProps {
@@ -109,7 +79,7 @@ export function ClassicChartsStudioBox({
   onPinHome,
   onAddToFolder,
 }: ClassicChartsStudioBoxProps) {
-  const [activeCategory, setActiveCategory] = React.useState<"All" | "Bars" | "Lines" | "Distribution" | "Multi" | "Advanced">("All");
+  const [activeCategory, setActiveCategory] = React.useState<"All" | "Bars" | "Trends" | "Proportions" | "KPI & Tables">("All");
   const [chartType, setChartType] = React.useState<ClassicChartPatternType>("bar");
   const [dimension, setDimension] = React.useState<VizDimension>("domain");
   const [measure, setMeasure] = React.useState<VizMeasure>("count");
@@ -336,7 +306,7 @@ export function ClassicChartsStudioBox({
         {/* Category Tabs */}
         <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-2">
           <div className="flex items-center gap-1 overflow-x-auto mk-scroll">
-            {(["All", "Bars", "Lines", "Distribution", "Multi", "Advanced"] as const).map((cat) => (
+            {(["All", "Bars", "Trends", "Proportions", "KPI & Tables"] as const).map((cat) => (
               <button
                 key={cat}
                 type="button"

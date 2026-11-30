@@ -41,8 +41,9 @@ import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { KnowledgeGraph } from "@/components/graph/knowledge-graph";
 import { VizChart } from "./viz-chart";
 import { ObservablePlotView, type ObservablePlotConfig } from "./observable-plot-view";
-import { computePlotData } from "@/lib/viz/plot-engine";
+import { computePlotData, OBSERVABLE_PLOT_VARIATIONS } from "@/lib/viz/plot-engine";
 import { DashboardWidgetBox, BookmarkItemsView } from "@/components/home/dashboard-widget-box";
+import { ActivityHeatmap365 } from "@/components/home/activity-heatmap-365";
 import { UniversalVisualBuilderModal, type UniversalVisualConfig } from "./universal-visual-builder-modal";
 import { UniversalColorPicker } from "@/components/ui/universal-color-picker";
 import { UniversalIconPicker } from "@/components/ui/universal-icon-picker";
@@ -64,58 +65,7 @@ export interface VisualsPageViewProps {
   onOpenPreview?: (bm: BookmarkWithDetails) => void;
 }
 
-const PLOT_VARIATIONS: Array<{
-  type: ObservablePlotConfig["type"];
-  label: string;
-  category: "Bars" | "Points" | "Trends" | "Areas" | "Matrix" | "Special";
-  desc: string;
-}> = [
-    // Bars & Distribution (8)
-    { type: "barX", label: "Ranked BarX", category: "Bars", desc: "Horizontal ranked bars sorted by value" },
-    { type: "barY", label: "Column BarY", category: "Bars", desc: "Vertical columns with rounded caps" },
-    { type: "stackedBarY", label: "Stacked BarY", category: "Bars", desc: "Stacked columns by folder" },
-    { type: "stackedBarX", label: "Stacked BarX", category: "Bars", desc: "Horizontal stacked bars" },
-    { type: "groupedBar", label: "Grouped Bar", category: "Bars", desc: "Side-by-side faceted bars" },
-    { type: "lollipop", label: "Lollipop Stem", category: "Bars", desc: "Stems with dot endpoints" },
-    { type: "box", label: "Box & Whisker", category: "Bars", desc: "Quartile spread and median distribution" },
-    { type: "waffle", label: "Waffle Matrix", category: "Bars", desc: "Grid of unit squares for proportions" },
-
-    // Points & Spikes (4)
-    { type: "dot", label: "Scatter Dot", category: "Points", desc: "2D point scatter with opacity" },
-    { type: "bubble", label: "Bubble Chart", category: "Points", desc: "3D scatter with radius mapped to metric" },
-    { type: "tick", label: "1D Ticks", category: "Points", desc: "Distribution tick marks along axis" },
-    { type: "rule", label: "Stem Rules", category: "Points", desc: "Vertical spikes from zero baseline" },
-
-    // Trends & Regression (6)
-    { type: "line", label: "Smooth Line", category: "Trends", desc: "Natural splined trend curve" },
-    { type: "stepLine", label: "Stepped Line", category: "Trends", desc: "Discrete step function curve" },
-    { type: "multiLine", label: "Multi-Series", category: "Trends", desc: "Comparative lines by collection" },
-    { type: "difference", label: "Envelope Diff", category: "Trends", desc: "Upper/lower variance band" },
-    { type: "linearRegression", label: "Linear Regression", category: "Trends", desc: "Ordinary least-squares trendline & CI" },
-    { type: "bollinger", label: "Bollinger Bands", category: "Trends", desc: "Rolling volatility & moving average bands" },
-
-    // Areas & Densities (5)
-    { type: "area", label: "Gradient Area", category: "Areas", desc: "Area fill with boundary line" },
-    { type: "stackedArea", label: "Stacked Stream", category: "Areas", desc: "Multi-layer stream area" },
-    { type: "histogram", label: "Histogram", category: "Areas", desc: "Auto-binned numeric distribution" },
-    { type: "density", label: "Kernel Density", category: "Areas", desc: "2D kernel density estimation contours" },
-    { type: "contour", label: "Topographic Contour", category: "Areas", desc: "Isoline level surfaces and contours" },
-
-    // Matrix & Meshes (5)
-    { type: "cell", label: "Heatmap Cells", category: "Matrix", desc: "Discrete 2D color intensity matrix" },
-    { type: "matrix", label: "Cross Matrix", category: "Matrix", desc: "Dimension cross-tabulation table" },
-    { type: "hexbin", label: "Hexagonal Bin", category: "Matrix", desc: "Hexagonal aggregation density mesh" },
-    { type: "delaunay", label: "Delaunay Mesh", category: "Matrix", desc: "Triangular spatial Delaunay graph" },
-    { type: "voronoi", label: "Voronoi Cells", category: "Matrix", desc: "Voronoi planar proximity polygons" },
-
-    // Specialized & Geometric (6)
-    { type: "arrow", label: "Directed Arrows", category: "Special", desc: "Directed vectors with arrowheads" },
-    { type: "vector", label: "Flow Vectors", category: "Special", desc: "Directional vector displacement field" },
-    { type: "link", label: "Network Links", category: "Special", desc: "Pairwise links connecting data coordinates" },
-    { type: "text", label: "Word Cloud", category: "Special", desc: "Text labels sized by frequency" },
-    { type: "tree", label: "Hierarchy Tree", category: "Special", desc: "Node-link dendritic hierarchical tree" },
-    { type: "auto", label: "Auto Graphic", category: "Special", desc: "Inferred graphical grammar representation" },
-  ];
+const PLOT_VARIATIONS = OBSERVABLE_PLOT_VARIATIONS;
 
 const INITIAL_CORE_VISUALS: VizConfig[] = [
   {
@@ -445,9 +395,9 @@ export function VisualsPageView({
     for (const bm of bookmarks) {
       const v = bm.visitCount || 0;
       totalVisits += v;
-      if (v >= 5) frequent++;
-      else if (v >= 2) active++;
-      else if (v === 1) occasional++;
+      if (v >= 21) frequent++;
+      else if (v >= 6) active++;
+      else if (v >= 1) occasional++;
       else dormant++;
     }
 
@@ -459,9 +409,9 @@ export function VisualsPageView({
       avgVisits,
       dormantCount: dormant,
       tiers: [
-        { key: "frequent", tier: "Frequent (≥5)", count: frequent, percentage: Math.round((frequent / total) * 100), color: "#2563eb" },
-        { key: "active", tier: "Active (2-4)", count: active, percentage: Math.round((active / total) * 100), color: "#0d9488" },
-        { key: "occasional", tier: "Occasional (1)", count: occasional, percentage: Math.round((occasional / total) * 100), color: "#d97706" },
+        { key: "frequent", tier: "Frequent (21+)", count: frequent, percentage: Math.round((frequent / total) * 100), color: "#2563eb" },
+        { key: "active", tier: "Active (6–20)", count: active, percentage: Math.round((active / total) * 100), color: "#0d9488" },
+        { key: "occasional", tier: "Occasional (1–5)", count: occasional, percentage: Math.round((occasional / total) * 100), color: "#d97706" },
         { key: "dormant", tier: "Dormant (0)", count: dormant, percentage: Math.round((dormant / total) * 100), color: "#5c6270" },
       ],
     };
@@ -1351,29 +1301,55 @@ export function VisualsPageView({
               const plotCfg = widget.plotConfig || widget.vizConfig?.plotConfig;
               const intelCfg = widget.intelConfig || widget.vizConfig?.intelConfig;
 
-              let siteItems = bookmarks;
+              let siteItems = bookmarks.filter((b) => !b.isArchived);
               if (siteCfg) {
-                if (siteCfg.source === "favorites") siteItems = siteItems.filter((b) => b.isFavorite);
-                else if (siteCfg.source === "recent")
+                if (siteCfg.source === "favorites") {
+                  siteItems = siteItems.filter((b) => b.isFavorite);
+                } else if (siteCfg.source === "recent") {
                   siteItems = [...siteItems].sort(
                     (a, b) =>
-                      new Date(b.createdAt).getTime() -
-                      new Date(a.createdAt).getTime()
+                      (b.lastVisitedAt || b.createdAt || 0) - (a.lastVisitedAt || a.createdAt || 0)
                   );
-                else if (siteCfg.source === "unsorted") siteItems = siteItems.filter((b) => !b.folderId);
-                else if (siteCfg.source === "folder" && siteCfg.folderId)
-                  siteItems = siteItems.filter((b) => b.folderId === siteCfg.folderId);
-                else if (siteCfg.source === "tag" && siteCfg.tag)
-                  siteItems = siteItems.filter((b) =>
-                    b.tags?.some(
-                      (t) => (typeof t === "string" ? t : t.name).toLowerCase() === siteCfg.tag?.toLowerCase()
-                    )
-                  );
+                } else if (siteCfg.source === "unsorted") {
+                  siteItems = siteItems.filter((b) => !b.folderId);
+                } else if (siteCfg.source === "folder") {
+                  if (!siteCfg.folderId) siteItems = [];
+                  else {
+                    const folderIds = new Set<string>([siteCfg.folderId]);
+                    if (siteCfg.includeSubfolders) {
+                      const addChildren = (parentId: string) => {
+                        for (const f of folders) {
+                          if (f.parentId === parentId) {
+                            folderIds.add(f.id);
+                            addChildren(f.id);
+                          }
+                        }
+                      };
+                      addChildren(siteCfg.folderId);
+                    }
+                    siteItems = siteItems.filter((b) => b.folderId && folderIds.has(b.folderId));
+                  }
+                } else if (siteCfg.source === "tag") {
+                  if (!siteCfg.tag) siteItems = [];
+                  else {
+                    siteItems = siteItems.filter((b) =>
+                      b.tags?.some(
+                        (t) => (typeof t === "string" ? t : t.name).toLowerCase() === siteCfg.tag?.toLowerCase()
+                      )
+                    );
+                  }
+                }
 
-                if (siteCfg.sortBy === "visits")
-                  siteItems = [...siteItems].sort((a, b) => (b.visitCount || 0) - (a.visitCount || 0));
-                else if (siteCfg.sortBy === "title")
-                  siteItems = [...siteItems].sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+                const sort = siteCfg.sort || siteCfg.sortBy || "recent";
+                if (sort === "recent") {
+                  siteItems.sort((a, b) => (b.lastVisitedAt || b.createdAt || 0) - (a.lastVisitedAt || a.createdAt || 0));
+                } else if (sort === "created") {
+                  siteItems.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                } else if (sort === "visits") {
+                  siteItems.sort((a, b) => (b.visitCount || 0) - (a.visitCount || 0));
+                } else if (sort === "alpha" || sort === "title") {
+                  siteItems.sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+                }
 
                 const limitNum =
                   siteCfg.limit === "all"
@@ -1472,6 +1448,58 @@ export function VisualsPageView({
                           legend: plotCfg?.showLegend ?? false,
                         }}
                       />
+                    ) : (intelCfg?.type === "heatmap" || widget.category === "heatmap") ? (
+                      <div className="w-full min-h-[220px]">
+                        <ActivityHeatmap365 bookmarks={bookmarks} onOpenPreview={onOpenPreview} bare={true} />
+                      </div>
+                    ) : (intelCfg?.type === "engagement" || widget.category === "engagement") ? (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {engagementData.tiers.map((tier) => (
+                            <div key={tier.key} className="p-2 rounded-lg border border-border bg-secondary/30 text-xs">
+                              <span className="text-3xs text-muted-foreground block truncate">{tier.tier}</span>
+                              <span className="font-bold text-foreground font-mono">{tier.count} sites</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (intelCfg?.type === "wall" || widget.category === "wall") ? (
+                      <div className="grid grid-cols-6 sm:grid-cols-8 gap-1 max-h-44 overflow-y-auto p-1 bg-secondary/20 rounded-lg border border-border/40">
+                        {bookmarks.slice(0, intelCfg?.wallLimit || 32).map((bm) => (
+                          <div
+                            key={bm.id}
+                            onClick={() => onOpenPreview?.(bm)}
+                            className="p-1.5 rounded bg-card border border-border flex items-center justify-center cursor-pointer hover:border-primary transition-colors"
+                            title={bm.title}
+                          >
+                            <BookmarkIcon src={bm.iconUrl} alt={bm.title} domain={bm.domain} className="h-4 w-4 object-contain" />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (intelCfg?.type === "graph" || widget.category === "graph") ? (
+                      <div className="w-full h-48 rounded-lg overflow-hidden border border-border">
+                        <KnowledgeGraph
+                          mode={intelCfg?.folderId ? "folder" : "global"}
+                          folderId={intelCfg?.folderId}
+                          depth={intelCfg?.graphDepth ?? 2}
+                          showControls={false}
+                          onSelectDomain={onSelectDomain}
+                        />
+                      </div>
+                    ) : (intelCfg?.type === "tags" || widget.category === "tags") ? (
+                      <div className="flex flex-wrap gap-1.5 p-2 bg-secondary/15 rounded-lg border border-border/40">
+                        {tagData.slice(0, intelCfg?.tagLimit || 20).map((t) => (
+                          <button
+                            key={t.rawName}
+                            type="button"
+                            onClick={() => onSelectTag?.(t.rawName)}
+                            className="px-2 py-0.5 rounded-md text-xs font-mono bg-secondary hover:bg-secondary/80 text-foreground border border-border/60 flex items-center gap-1 cursor-pointer"
+                          >
+                            <span>#{t.rawName}</span>
+                            <span className="text-3xs text-muted-foreground">({t.count})</span>
+                          </button>
+                        ))}
+                      </div>
                     ) : widget.vizConfig ? (
                       <VizChart
                         config={widget.vizConfig}

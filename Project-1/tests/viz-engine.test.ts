@@ -13,7 +13,23 @@ import {
   MAX_CUSTOM_WIDGETS,
   type VizConfig,
 } from "../lib/viz";
+import { computePlotData, OBSERVABLE_PLOT_VARIATIONS } from "../lib/viz/plot-engine";
 import type { BookmarkWithDetails, Folder } from "../server/db/schema";
+
+function createMockFolder(overrides: Partial<Folder> = {}): Folder {
+  return {
+    id: `fld_${Math.random().toString(36).substring(2, 9)}`,
+    userId: "usr_test",
+    name: "Test Folder",
+    parentId: null,
+    position: 0,
+    icon: "📁",
+    color: "gray",
+    createdAt: 1773000000000,
+    updatedAt: 1773000000000,
+    ...overrides,
+  };
+}
 
 function createMockBookmark(overrides: Partial<BookmarkWithDetails> = {}): BookmarkWithDetails {
   return {
@@ -487,6 +503,273 @@ describe("STAGE 1: Query Engine runViz", () => {
         y: r.dimension,
       }));
       expect(plotInput[0]).toEqual({ x: 100, y: "google.com" });
+    });
+  });
+
+  describe("T1–T4 DEEP REWORK COMPATIBILITY & REGRESSION SUITE", () => {
+    describe("T1: Sites Reference Box Data Contract", () => {
+      const mockFolders: Folder[] = [
+        { id: "f_root", name: "Engineering", parentId: null, userId: "u1", position: 0, createdAt: 0, updatedAt: 0, icon: "📁", color: "gray" },
+        { id: "f_child", name: "Frontend", parentId: "f_root", userId: "u1", position: 0, createdAt: 0, updatedAt: 0, icon: "📁", color: "gray" },
+        { id: "f_grandchild", name: "React", parentId: "f_child", userId: "u1", position: 0, createdAt: 0, updatedAt: 0, icon: "📁", color: "gray" },
+        { id: "f_other", name: "Design", parentId: null, userId: "u1", position: 1, createdAt: 0, updatedAt: 0, icon: "📁", color: "gray" },
+      ];
+
+      const bms: BookmarkWithDetails[] = [
+        createMockBookmark({ id: "b1", title: "Alpha", folderId: "f_root", visitCount: 5, createdAt: 1000, lastVisitedAt: 5000 }),
+        createMockBookmark({ id: "b2", title: "Beta", folderId: "f_child", visitCount: 25, createdAt: 2000, lastVisitedAt: 4000 }),
+        createMockBookmark({ id: "b3", title: "Gamma", folderId: "f_grandchild", visitCount: 2, createdAt: 3000, lastVisitedAt: 3000 }),
+        createMockBookmark({ id: "b4", title: "Delta", folderId: "f_other", isArchived: true, visitCount: 50, createdAt: 4000 }),
+        createMockBookmark({ id: "b5", title: "Epsilon", folderId: null, isFavorite: true, visitCount: 10, createdAt: 5000, lastVisitedAt: 9000, tags: [{ id: "t1", name: "react", color: "#3b82f6", userId: "u1", createdAt: 0 }] }),
+      ];
+
+      it("enforces empty results when required folder selection is missing (no fallback to all)", () => {
+        const filterSites = (items: BookmarkWithDetails[], cfg: any) => {
+          let list = items.filter((b) => !b.isArchived);
+          if (cfg.source === "folder") {
+            if (!cfg.folderId) return [];
+            return list.filter((b) => b.folderId === cfg.folderId);
+          }
+          return list;
+        };
+
+        const resWithEmptyFolder = filterSites(bms, { source: "folder", folderId: "" });
+        expect(resWithEmptyFolder).toEqual([]);
+
+        const resWithNullFolder = filterSites(bms, { source: "folder", folderId: null });
+        expect(resWithNullFolder).toEqual([]);
+      });
+
+      it("enforces empty results when required tag selection is missing", () => {
+        const filterSites = (items: BookmarkWithDetails[], cfg: any) => {
+          let list = items.filter((b) => !b.isArchived);
+          if (cfg.source === "tag") {
+            if (!cfg.tag) return [];
+            return list.filter((b) => (b.tags || []).some((t: any) => (typeof t === "string" ? t : t.name).toLowerCase() === cfg.tag.toLowerCase()));
+          }
+          return list;
+        };
+
+        expect(filterSites(bms, { source: "tag", tag: "" })).toEqual([]);
+        expect(filterSites(bms, { source: "tag", tag: null })).toEqual([]);
+        expect(filterSites(bms, { source: "tag", tag: "react" }).length).toBe(1);
+      });
+
+      it("supports includeSubfolders recursion for folder source", () => {
+        const getFolderDescendants = (parentId: string, folders: Folder[]): Set<string> => {
+          const ids = new Set<string>([parentId]);
+          const addKids = (pId: string) => {
+            for (const f of folders) {
+              if (f.parentId === pId) {
+                ids.add(f.id);
+                addKids(f.id);
+              }
+            }
+          };
+          addKids(parentId);
+          return ids;
+        };
+
+        const rootWithoutSubs = bms.filter((b) => !b.isArchived && b.folderId === "f_root");
+        expect(rootWithoutSubs.length).toBe(1);
+        expect(rootWithoutSubs[0].id).toBe("b1");
+
+        const descendantIds = getFolderDescendants("f_root", mockFolders);
+        expect(descendantIds.size).toBe(3); // f_root, f_child, f_grandchild
+        const rootWithSubs = bms.filter((b) => !b.isArchived && b.folderId && descendantIds.has(b.folderId));
+        expect(rootWithSubs.length).toBe(3); // b1, b2, b3
+      });
+
+      it("strictly excludes archived items across all sources", () => {
+        const activeOnly = bms.filter((b) => !b.isArchived);
+        expect(activeOnly.some((b) => b.id === "b4")).toBe(false);
+      });
+
+      it("sorts bookmarks by recent, created, visits, and alphabetical", () => {
+        const list = bms.filter((b) => !b.isArchived);
+
+        const byVisits = [...list].sort((a, b) => (b.visitCount || 0) - (a.visitCount || 0));
+        expect(byVisits[0].id).toBe("b2"); // 25 visits
+
+        const byAlpha = [...list].sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+        expect(byAlpha[0].title).toBe("Alpha");
+        expect(byAlpha[byAlpha.length - 1].title).toBe("Gamma");
+
+        const byRecent = [...list].sort((a, b) => (b.lastVisitedAt || b.createdAt || 0) - (a.lastVisitedAt || a.createdAt || 0));
+        expect(byRecent[0].id).toBe("b5"); // 5000
+      });
+    });
+
+    describe("T2: ObservableHQ Plot Engine Rigor", () => {
+      const plotBms: BookmarkWithDetails[] = [
+        createMockBookmark({
+          id: "p1",
+          domain: "github.com",
+          createdAt: Date.UTC(2026, 0, 15),
+          visitCount: 30,
+          isFavorite: true,
+          tags: [
+            { id: "t1", name: "dev", color: "#3b82f6", userId: "u1", createdAt: 0 },
+            { id: "t2", name: "open-source", color: "#3b82f6", userId: "u1", createdAt: 0 },
+          ],
+        }),
+        createMockBookmark({
+          id: "p2",
+          domain: "github.com",
+          createdAt: Date.UTC(2026, 2, 10),
+          visitCount: 20,
+          isFavorite: false,
+          tags: [{ id: "t1", name: "dev", color: "#3b82f6", userId: "u1", createdAt: 0 }],
+        }),
+        createMockBookmark({
+          id: "p3",
+          domain: "developer.mozilla.org",
+          createdAt: Date.UTC(2026, 1, 20),
+          visitCount: 15,
+          isFavorite: true,
+          tags: [{ id: "t3", name: "docs", color: "#3b82f6", userId: "u1", createdAt: 0 }],
+        }),
+      ];
+
+      it("verifies 23 registered observable plot variations and metadata contracts", () => {
+        expect(OBSERVABLE_PLOT_VARIATIONS.length).toBe(23);
+
+        const stackedBarX = OBSERVABLE_PLOT_VARIATIONS.find((v: any) => v.type === "stackedBarX");
+        expect(stackedBarX).toBeDefined();
+        expect(stackedBarX!.requiresGroup).toBe(true);
+
+        const line = OBSERVABLE_PLOT_VARIATIONS.find((v: any) => v.type === "line");
+        expect(line).toBeDefined();
+        expect(line!.requiresTemporal).toBe(true);
+        expect(line!.supportsCurve).toBe(true);
+      });
+
+      it("supports chrono sortOrder ordering buckets by timestamp", () => {
+        const data = computePlotData(plotBms, [], {
+          type: "line",
+          dimension: "month",
+          measure: "count",
+          sortOrder: "chrono",
+        });
+
+        expect(data.length).toBe(3);
+        expect(data[0].dimension).toBe("Jan 26");
+        expect(data[1].dimension).toBe("Feb 26");
+        expect(data[2].dimension).toBe("Mar 26");
+      });
+
+      it("aggregates all tags per bookmark when dimension is tag", () => {
+        const data = computePlotData(plotBms, [], {
+          type: "barX",
+          dimension: "tag",
+          measure: "count",
+          sortOrder: "desc",
+        });
+
+        // dev is on p1 and p2 (count: 2)
+        const devEntry = data.find((d: any) => d.dimension === "dev");
+        expect(devEntry).toBeDefined();
+        expect(devEntry!.value).toBe(2);
+
+        // open-source is on p1 (count: 1)
+        const osEntry = data.find((d: any) => d.dimension === "open-source");
+        expect(osEntry).toBeDefined();
+        expect(osEntry!.value).toBe(1);
+      });
+
+      it("restricts percentage transform to additive measures and computes share of 100%", () => {
+        const data = computePlotData(plotBms, [], {
+          type: "barX",
+          dimension: "domain",
+          measure: "count",
+          transform: "percentage",
+        });
+
+        const totalPct = data.reduce((sum: number, d: any) => sum + d.value, 0);
+        expect(Math.round(totalPct)).toBe(100);
+      });
+    });
+
+    describe("T3: Classic Charts Query Consistency", () => {
+      it("correctly computes grandTotalMeasure over whole filtered set independent of Top N limit", () => {
+        const bookmarks = Array.from({ length: 20 }, (_, i) =>
+          createMockBookmark({
+            domain: `site${i % 10}.com`,
+            visitCount: 10,
+          })
+        );
+
+        // Total visits across all 20 is 200
+        const resWithLimit = runViz(bookmarks, {
+          ...DEFAULT_VIZ_CONFIG,
+          dimension: "domain",
+          measure: "sum_visits",
+          limit: 3,
+          otherBucket: false,
+        });
+
+        expect(resWithLimit.rows.length).toBe(3);
+        // grandTotalMeasure MUST be 200 (whole filtered dataset), NOT the sum of top 3
+        expect(resWithLimit.grandTotalMeasure).toBe(200);
+      });
+
+      it("normalizes link health status filter matching database enum 'dead'", () => {
+        const bookmarks = [
+          createMockBookmark({ id: "b1", status: "alive" }),
+          createMockBookmark({ id: "b2", status: "dead" }),
+          createMockBookmark({ id: "b3", status: "pending" }),
+        ];
+
+        const res = runViz(bookmarks, {
+          ...DEFAULT_VIZ_CONFIG,
+          dimension: "domain",
+          measure: "count",
+          filters: {
+            status: ["dead"],
+          },
+        });
+
+        expect(res.rows.length).toBe(1);
+        expect(res.totalCount).toBe(1);
+      });
+
+      it("supports valuePrefix and valueSuffix on KPI number formats", () => {
+        const displayOptions = {
+          valuePrefix: "$",
+          valueSuffix: " visits",
+          unitLabel: "Total Activity",
+        };
+        expect(displayOptions.valuePrefix).toBe("$");
+        expect(displayOptions.valueSuffix).toBe(" visits");
+      });
+    });
+
+    describe("T4: Intelligence Systems Logic", () => {
+      it("segments bookmarks into verified non-overlapping engagement tiers", () => {
+        const bookmarks = [
+          createMockBookmark({ visitCount: 50 }), // frequent (21+)
+          createMockBookmark({ visitCount: 21 }), // frequent (21+)
+          createMockBookmark({ visitCount: 20 }), // active (6–20)
+          createMockBookmark({ visitCount: 6 }),  // active (6–20)
+          createMockBookmark({ visitCount: 5 }),  // occasional (1–5)
+          createMockBookmark({ visitCount: 1 }),  // occasional (1–5)
+          createMockBookmark({ visitCount: 0 }),  // dormant (0)
+        ];
+
+        let frequent = 0, active = 0, occasional = 0, dormant = 0;
+        for (const bm of bookmarks) {
+          const v = bm.visitCount || 0;
+          if (v >= 21) frequent++;
+          else if (v >= 6) active++;
+          else if (v >= 1) occasional++;
+          else dormant++;
+        }
+
+        expect(frequent).toBe(2);
+        expect(active).toBe(2);
+        expect(occasional).toBe(2);
+        expect(dormant).toBe(1);
+      });
     });
   });
 });

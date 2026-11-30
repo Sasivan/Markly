@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { ObservablePlotView, type ObservablePlotConfig, type ObservableCurveType } from "./observable-plot-view";
 import {
   computePlotData,
+  OBSERVABLE_PLOT_VARIATIONS,
   type PlotDimension,
   type PlotMeasure,
   type PlotTransform,
@@ -21,58 +22,7 @@ import {
 import type { BookmarkWithDetails, Folder as FolderType } from "@/server/db/schema";
 import type { WidgetColSpan } from "@/components/home/home-layout-modal";
 
-export const PLOT_VARIATIONS: Array<{
-  type: ObservablePlotConfig["type"];
-  label: string;
-  category: "Bars" | "Points" | "Trends" | "Areas" | "Matrix" | "Special";
-  desc: string;
-}> = [
-  // Bars & Distribution (8)
-  { type: "barX", label: "Ranked BarX", category: "Bars", desc: "Horizontal ranked bars sorted by value" },
-  { type: "barY", label: "Column BarY", category: "Bars", desc: "Vertical columns with rounded caps" },
-  { type: "stackedBarY", label: "Stacked BarY", category: "Bars", desc: "Stacked columns by folder" },
-  { type: "stackedBarX", label: "Stacked BarX", category: "Bars", desc: "Horizontal stacked bars" },
-  { type: "groupedBar", label: "Grouped Bar", category: "Bars", desc: "Side-by-side faceted bars" },
-  { type: "lollipop", label: "Lollipop Stem", category: "Bars", desc: "Stems with dot endpoints" },
-  { type: "box", label: "Box & Whisker", category: "Bars", desc: "Quartile spread and median distribution" },
-  { type: "waffle", label: "Waffle Matrix", category: "Bars", desc: "Grid of unit squares for proportions" },
-
-  // Points & Spikes (4)
-  { type: "dot", label: "Scatter Dot", category: "Points", desc: "2D point scatter with opacity" },
-  { type: "bubble", label: "Bubble Chart", category: "Points", desc: "3D scatter with radius mapped to metric" },
-  { type: "tick", label: "1D Ticks", category: "Points", desc: "Distribution tick marks along axis" },
-  { type: "rule", label: "Stem Rules", category: "Points", desc: "Vertical spikes from zero baseline" },
-
-  // Trends & Regression (6)
-  { type: "line", label: "Smooth Line", category: "Trends", desc: "Natural splined trend curve" },
-  { type: "stepLine", label: "Stepped Line", category: "Trends", desc: "Discrete step function curve" },
-  { type: "multiLine", label: "Multi-Series", category: "Trends", desc: "Comparative lines by collection" },
-  { type: "difference", label: "Envelope Diff", category: "Trends", desc: "Upper/lower variance band" },
-  { type: "linearRegression", label: "Linear Regression", category: "Trends", desc: "Ordinary least-squares trendline & CI" },
-  { type: "bollinger", label: "Bollinger Bands", category: "Trends", desc: "Rolling volatility & moving average bands" },
-
-  // Areas & Densities (5)
-  { type: "area", label: "Gradient Area", category: "Areas", desc: "Area fill with boundary line" },
-  { type: "stackedArea", label: "Stacked Stream", category: "Areas", desc: "Multi-layer stream area" },
-  { type: "histogram", label: "Histogram", category: "Areas", desc: "Auto-binned numeric distribution" },
-  { type: "density", label: "Kernel Density", category: "Areas", desc: "2D kernel density estimation contours" },
-  { type: "contour", label: "Topographic Contour", category: "Areas", desc: "Isoline level surfaces and contours" },
-
-  // Matrix & Meshes (5)
-  { type: "cell", label: "Heatmap Cells", category: "Matrix", desc: "Discrete 2D color intensity matrix" },
-  { type: "matrix", label: "Cross Matrix", category: "Matrix", desc: "Dimension cross-tabulation table" },
-  { type: "hexbin", label: "Hexagonal Bin", category: "Matrix", desc: "Hexagonal aggregation density mesh" },
-  { type: "delaunay", label: "Delaunay Mesh", category: "Matrix", desc: "Triangular spatial Delaunay graph" },
-  { type: "voronoi", label: "Voronoi Cells", category: "Matrix", desc: "Voronoi planar proximity polygons" },
-
-  // Specialized & Geometric (6)
-  { type: "arrow", label: "Directed Arrows", category: "Special", desc: "Directed vectors with arrowheads" },
-  { type: "vector", label: "Flow Vectors", category: "Special", desc: "Directional vector displacement field" },
-  { type: "link", label: "Network Links", category: "Special", desc: "Pairwise links connecting data coordinates" },
-  { type: "text", label: "Word Cloud", category: "Special", desc: "Text labels sized by frequency" },
-  { type: "tree", label: "Hierarchy Tree", category: "Special", desc: "Node-link dendritic hierarchical tree" },
-  { type: "auto", label: "Auto Graphic", category: "Special", desc: "Inferred graphical grammar representation" },
-];
+export const PLOT_VARIATIONS = OBSERVABLE_PLOT_VARIATIONS;
 
 export interface ObservablePlotStudioBoxProps {
   id?: string;
@@ -321,7 +271,7 @@ export function ObservablePlotStudioBox({
     <DashboardWidgetBox
       id={id}
       tabRef="T2"
-      title="Observable Plot Studio (34 Variations)"
+      title={`Observable Plot Studio (${PLOT_VARIATIONS.length} Variations)`}
       icon={<FolderIconRenderer icon={plotCustomIcon} color={plotCustomColor} className="h-4 w-4" />}
       initialColSpan={initialColSpan}
       rowSpan={rowSpan}
@@ -377,7 +327,7 @@ export function ObservablePlotStudioBox({
         {/* Category Filter Pills */}
         <div className="flex items-center justify-between gap-1.5 pb-1 border-b border-border/50 text-xs">
           <div className="flex items-center gap-1 overflow-x-auto mk-scroll">
-            {["All", "Bars", "Points", "Trends", "Areas", "Matrix", "Special"].map((cat) => (
+            {["All", "Bars", "Points", "Trends", "Areas", "Matrix", "Hierarchy"].map((cat) => (
               <button
                 key={cat}
                 type="button"
@@ -436,16 +386,24 @@ export function ObservablePlotStudioBox({
             </label>
             <select
               value={plotDimension}
-              onChange={(e) => setPlotDimension(e.target.value)}
+              onChange={(e) => setPlotDimension(e.target.value as PlotDimension)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer font-medium"
             >
               <option value="domain">Web Domain</option>
-              <option value="folder_top">Top Collection</option>
-              <option value="folder_leaf">Subfolder</option>
-              <option value="is_favorite">Starred Status</option>
-              <option value="status">Health Status</option>
-              <option value="created_month">Created Month</option>
+              <option value="folder">Folder Collection</option>
               <option value="tag">Primary Tag</option>
+              <option value="status">Health Status</option>
+              <option value="favorite">Starred Status</option>
+              <option value="month">Month Added</option>
+              <option value="week">Week of Year</option>
+              <option value="dayOfWeek">Day of Week</option>
+              <option value="year">Year Created</option>
+              <option value="recency">Activity Recency</option>
+              <option value="visitBucket">Visit Volume Tier</option>
+              <option value="protocol">HTTPS Protocol</option>
+              <option value="tld">Top-Level Domain</option>
+              <option value="urlDepth">URL Path Depth</option>
+              <option value="hasNotes">Notes Presence</option>
             </select>
           </div>
 
@@ -456,13 +414,17 @@ export function ObservablePlotStudioBox({
             </label>
             <select
               value={plotMeasure}
-              onChange={(e) => setPlotMeasure(e.target.value)}
+              onChange={(e) => setPlotMeasure(e.target.value as PlotMeasure)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer font-medium"
             >
               <option value="count">Bookmark Count</option>
               <option value="sum_visits">Sum Total Visits</option>
-              <option value="avg_depth">Average Depth</option>
-              <option value="days_since_created">Days Since Ingestion</option>
+              <option value="avg_visits">Average Visits</option>
+              <option value="max_visits">Max Visits</option>
+              <option value="median_visits">Median Visits</option>
+              <option value="stale_days">Avg Inactive Days</option>
+              <option value="tag_count">Avg Tag Count</option>
+              <option value="title_length">Avg Title Length</option>
             </select>
           </div>
 
@@ -477,10 +439,12 @@ export function ObservablePlotStudioBox({
               className="w-full h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer font-medium"
             >
               <option value="none">None (Single Series)</option>
-              <option value="is_favorite">By Starred Status</option>
-              <option value="status">By Link Health</option>
               <option value="folder">By Folder Collection</option>
-              <option value="created_month">By Ingestion Month</option>
+              <option value="favorite">By Starred Status</option>
+              <option value="status">By Health Status</option>
+              <option value="recency">By Activity Recency</option>
+              <option value="protocol">By Protocol (HTTPS/HTTP)</option>
+              <option value="tld">By TLD (.com, .org...)</option>
             </select>
           </div>
 
@@ -515,6 +479,7 @@ export function ObservablePlotStudioBox({
                 <option value="desc">Desc</option>
                 <option value="asc">Asc</option>
                 <option value="alpha">A-Z</option>
+                <option value="chrono">Chrono</option>
               </select>
               <select
                 value={String(plotLimit)}

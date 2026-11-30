@@ -33,6 +33,7 @@ import {
   Folders,
   BarChart3,
   AlertCircle,
+  Activity,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -1459,11 +1460,48 @@ export function WorkspaceHome({
       // Filter sites if siteCfg exists
       let customSiteItems = bookmarks.filter((b) => !b.isArchived);
       if (siteCfg) {
-        if (siteCfg.source === "favorites") customSiteItems = customSiteItems.filter((b) => b.isFavorite);
-        else if (siteCfg.source === "recent") customSiteItems = [...customSiteItems].sort((a, b) => (b.lastVisitedAt || b.createdAt || 0) - (a.lastVisitedAt || a.createdAt || 0));
-        else if (siteCfg.source === "unsorted") customSiteItems = customSiteItems.filter((b) => !b.folderId);
-        else if (siteCfg.source === "folder" && siteCfg.folderId) customSiteItems = customSiteItems.filter((b) => b.folderId === siteCfg.folderId);
-        else if (siteCfg.source === "tag" && siteCfg.tag) customSiteItems = customSiteItems.filter((b) => (b.tags || []).some((t: any) => (typeof t === "string" ? t : t.name).toLowerCase() === siteCfg.tag.toLowerCase()));
+        if (siteCfg.source === "favorites") {
+          customSiteItems = customSiteItems.filter((b) => b.isFavorite);
+        } else if (siteCfg.source === "recent") {
+          customSiteItems = [...customSiteItems].sort((a, b) => (b.lastVisitedAt || b.createdAt || 0) - (a.lastVisitedAt || a.createdAt || 0));
+        } else if (siteCfg.source === "unsorted") {
+          customSiteItems = customSiteItems.filter((b) => !b.folderId);
+        } else if (siteCfg.source === "folder") {
+          if (!siteCfg.folderId) {
+            customSiteItems = [];
+          } else {
+            const folderIds = new Set<string>([siteCfg.folderId]);
+            if (siteCfg.includeSubfolders) {
+              const addChildren = (parentId: string) => {
+                for (const f of folders) {
+                  if (f.parentId === parentId) {
+                    folderIds.add(f.id);
+                    addChildren(f.id);
+                  }
+                }
+              };
+              addChildren(siteCfg.folderId);
+            }
+            customSiteItems = customSiteItems.filter((b) => b.folderId && folderIds.has(b.folderId));
+          }
+        } else if (siteCfg.source === "tag") {
+          if (!siteCfg.tag) {
+            customSiteItems = [];
+          } else {
+            customSiteItems = customSiteItems.filter((b) => (b.tags || []).some((t: any) => (typeof t === "string" ? t : t.name).toLowerCase() === siteCfg.tag.toLowerCase()));
+          }
+        }
+
+        const sort = siteCfg.sort || siteCfg.sortBy || "recent";
+        if (sort === "recent") {
+          customSiteItems.sort((a, b) => (b.lastVisitedAt || b.createdAt || 0) - (a.lastVisitedAt || a.createdAt || 0));
+        } else if (sort === "created") {
+          customSiteItems.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        } else if (sort === "visits") {
+          customSiteItems.sort((a, b) => (b.visitCount || 0) - (a.visitCount || 0));
+        } else if (sort === "alpha" || sort === "title") {
+          customSiteItems.sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+        }
       }
 
       const activeView = widgetViews[widget.id] || siteCfg?.viewMode || "grid";
@@ -1481,6 +1519,10 @@ export function WorkspaceHome({
               <Layers className="h-4 w-4 text-muted-foreground" />
             ) : vKind === "tags" ? (
               <Tag className="h-4 w-4 text-muted-foreground" />
+            ) : vKind === "heatmap" || intelCfg?.type === "heatmap" ? (
+              <Activity className="h-4 w-4 text-emerald-500" />
+            ) : vKind === "engagement" || intelCfg?.type === "engagement" ? (
+              <TrendingUp className="h-4 w-4 text-blue-500" />
             ) : vKind === "wall" ? (
               <Bookmark className="h-4 w-4 text-muted-foreground" />
             ) : (
@@ -1512,6 +1554,43 @@ export function WorkspaceHome({
                   onToggleArchive={onToggleArchive}
                   onDeleteBookmark={onDeleteBookmark}
                 />
+              </div>
+            ) : vKind === "heatmap" || intelCfg?.type === "heatmap" ? (
+              <div className="w-full flex-1 min-h-[220px]">
+                <ActivityHeatmap365 bookmarks={bookmarks} onOpenPreview={onOpenPreview} bare={true} />
+              </div>
+            ) : vKind === "engagement" || intelCfg?.type === "engagement" ? (
+              <div className="space-y-3 flex-1">
+                <p className="text-2xs text-muted-foreground">
+                  Workspace visit intensity segmentation across 4 non-overlapping engagement tiers.
+                </p>
+                {(() => {
+                  let f = 0, a = 0, o = 0, d = 0;
+                  for (const bm of bookmarks) {
+                    const v = bm.visitCount || 0;
+                    if (v >= 21) f++;
+                    else if (v >= 6) a++;
+                    else if (v >= 1) o++;
+                    else d++;
+                  }
+                  const tiers = [
+                    { label: "Frequent (21+)", count: f, color: "text-blue-500", bg: "bg-blue-500/10 border-blue-500/30" },
+                    { label: "Active (6–20)", count: a, color: "text-emerald-500", bg: "bg-emerald-500/10 border-emerald-500/30" },
+                    { label: "Occasional (1–5)", count: o, color: "text-amber-500", bg: "bg-amber-500/10 border-amber-500/30" },
+                    { label: "Dormant (0)", count: d, color: "text-slate-500", bg: "bg-slate-500/10 border-slate-500/30" },
+                  ];
+                  return (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {tiers.map((t) => (
+                        <div key={t.label} className={`p-2.5 rounded-lg border ${t.bg} text-center`}>
+                          <span className={`text-xs font-mono font-bold block ${t.color}`}>{t.label}</span>
+                          <span className="text-lg font-bold font-mono text-foreground">{t.count}</span>
+                          <span className="text-3xs text-muted-foreground block">sites</span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
             ) : vKind === "graph" || intelCfg?.type === "graph" ? (
               <div className="w-full h-full min-h-[380px] flex-1 rounded-lg overflow-hidden border border-border">
@@ -1554,18 +1633,43 @@ export function WorkspaceHome({
                 }}
               />
             ) : vKind === "wall" || intelCfg?.type === "wall" ? (
-              <div className="grid grid-cols-6 sm:grid-cols-10 gap-1.5 max-h-48 overflow-y-auto p-1 bg-secondary/15 rounded-lg border border-border/40">
-                {bookmarks.map((bm) => (
-                  <div
-                    key={bm.id}
-                    onClick={() => onOpenPreview?.(bm)}
-                    className="p-1 rounded bg-card border border-border flex items-center justify-center cursor-pointer hover:border-primary transition-colors"
-                    title={bm.title}
-                  >
-                    <BookmarkIcon src={bm.iconUrl} alt={bm.title} domain={bm.domain} className="h-4 w-4 object-contain" />
+              (() => {
+                let wallItems = bookmarks;
+                if (intelCfg?.excludeArchived !== false) wallItems = wallItems.filter((b) => !b.isArchived);
+                if (intelCfg?.onlyFavorites) wallItems = wallItems.filter((b) => b.isFavorite);
+                if (intelCfg?.onlyAlive) wallItems = wallItems.filter((b) => b.status === "alive");
+
+                const sort = intelCfg?.wallSort || "visits";
+                if (sort === "visits") wallItems = [...wallItems].sort((a, b) => (b.visitCount || 0) - (a.visitCount || 0));
+                else if (sort === "alpha") wallItems = [...wallItems].sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+                else if (sort === "domain") wallItems = [...wallItems].sort((a, b) => (a.domain || "").localeCompare(b.domain || ""));
+                else if (sort === "recent") wallItems = [...wallItems].sort((a, b) => (b.lastVisitedAt || b.createdAt || 0) - (a.lastVisitedAt || a.createdAt || 0));
+
+                const wallLimit = intelCfg?.wallLimit || 40;
+                wallItems = wallItems.slice(0, wallLimit);
+
+                const densityClass =
+                  intelCfg?.wallDensity === "compact"
+                    ? "grid-cols-8 sm:grid-cols-12 gap-1"
+                    : intelCfg?.wallDensity === "loose"
+                      ? "grid-cols-4 sm:grid-cols-6 gap-2"
+                      : "grid-cols-6 sm:grid-cols-10 gap-1.5";
+
+                return (
+                  <div className={`grid ${densityClass} max-h-52 overflow-y-auto p-1.5 bg-secondary/15 rounded-lg border border-border/40`}>
+                    {wallItems.map((bm) => (
+                      <div
+                        key={bm.id}
+                        onClick={() => onOpenPreview?.(bm)}
+                        className="p-1 rounded bg-card border border-border flex items-center justify-center cursor-pointer hover:border-primary transition-colors"
+                        title={`${bm.title} (${bm.domain})`}
+                      >
+                        <BookmarkIcon src={bm.iconUrl} alt={bm.title} domain={bm.domain} className="h-4 w-4 object-contain" />
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                );
+              })()
             ) : vKind === "tags" || intelCfg?.type === "tags" ? (
               <div className="flex flex-wrap gap-1.5 p-2 bg-secondary/15 rounded-lg border border-border/40">
                 {topTags.map((tag) => (

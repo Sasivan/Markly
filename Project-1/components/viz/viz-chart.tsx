@@ -336,7 +336,9 @@ export function VizChart({
             {config.title}
           </span>
           <span className="text-4xl font-bold font-mono tracking-tight text-foreground tabular-nums">
+            {config.displayOptions?.valuePrefix || ""}
             {queryResult.grandTotalMeasure.toLocaleString("en-US")}
+            {config.displayOptions?.valueSuffix || ""}
             {config.displayOptions?.unitLabel ? ` ${config.displayOptions.unitLabel}` : ""}
           </span>
           <span className="text-xs text-muted-foreground font-mono">

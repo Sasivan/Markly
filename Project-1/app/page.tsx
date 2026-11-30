@@ -26,10 +26,24 @@ export default async function HomePage() {
   };
 
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const hasAuthCookie = cookieStore.getAll().some(
+      (c) => c.name.includes("-auth-token") || c.name.startsWith("sb-")
+    );
+
+    let user: any = null;
+    if (hasAuthCookie) {
+      try {
+        const supabase = await createClient();
+        const userRes = await Promise.race([
+          supabase.auth.getUser(),
+          new Promise<any>((_, reject) => setTimeout(() => reject(new Error("Auth timeout")), 2500)),
+        ]);
+        user = userRes?.data?.user || null;
+      } catch (e) {
+        console.warn("SSR getUser notice (offline or unauthenticated):", e);
+        user = null;
+      }
+    }
 
     if (!user) {
       // Unauthenticated / Guest explorer mode: clean starter library (3 folders, 6 bookmarks)
@@ -104,12 +118,18 @@ export default async function HomePage() {
     );
   } catch (error) {
     console.error("HomePage SSR error (handled):", error);
+    BookmarkRepository.ensureDefaultUser();
+    const demoUserId = DEFAULT_USER_ID;
+    const folderTree = BookmarkRepository.getFolderTree(demoUserId) || [];
+    const allFolders = BookmarkRepository.getAllFolders(demoUserId) || [];
+    const bookmarks = BookmarkRepository.getBookmarks({ view: "all", includeArchived: true, userId: demoUserId }) || [];
+    const stats = BookmarkRepository.getDashboardStats(demoUserId) || emptyStats;
     return (
       <MarklyWorkspace
-        initialFolderTree={[]}
-        initialFolders={[]}
-        initialBookmarks={[]}
-        initialStats={emptyStats}
+        initialFolderTree={folderTree}
+        initialFolders={allFolders}
+        initialBookmarks={bookmarks}
+        initialStats={stats}
         initialView={initialView}
         initialFolderId={initialFolderId}
         initialSidebarCollapsed={initialSidebarCollapsed}

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Sparkles, Loader2, Check, AlertCircle, Plus, Trash2, Columns2, Rows2, Eye, RotateCcw } from "lucide-react";
+import { Sparkles, Loader2, Check, AlertCircle, Plus, Trash2, Eye } from "lucide-react";
 import {
   Dialog,
   DialogContent,

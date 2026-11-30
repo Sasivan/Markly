@@ -38,9 +38,6 @@ import {
   Hash,
   Globe,
   ShieldCheck,
-  RotateCcw,
-  Columns2,
-  Rows2,
 } from "lucide-react";
 import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
 import { ModalFormatControls } from "@/components/ui/modal-format-controls";

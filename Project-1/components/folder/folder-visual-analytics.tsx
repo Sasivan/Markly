@@ -341,15 +341,7 @@ export function FolderVisualAnalytics({
   };
 
   // Scope: Universal (Synced across folders) vs Folder Custom
-  const [isCustomScope, setIsCustomScope] = React.useState<boolean>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem(`markly_folder_viz_is_custom_${folderId}`);
-        return stored === "true";
-      } catch { }
-    }
-    return false;
-  });
+  const [isCustomScope, setIsCustomScope] = React.useState<boolean>(false);
 
   const toggleVisualScope = () => {
     setIsCustomScope((prev) => {
@@ -366,14 +358,20 @@ export function FolderVisualAnalytics({
 
   // Multi-Tab Visual System
   const [tabs, setTabs] = React.useState<Tab[]>(() => {
-    const custom = typeof window !== "undefined" && localStorage.getItem(`markly_folder_viz_is_custom_${folderId}`) === "true";
-    return loadTabs(folderId, makeDefaultVisuals(folderId, custom), custom);
+    return loadTabs(folderId, makeDefaultVisuals(folderId, false), false);
   });
   const [activeTabId, setActiveTabId] = React.useState<string>(() => tabs[0]?.id ?? "tab_default");
   const [renamingTabId, setRenamingTabId] = React.useState<string | null>(null);
   const [renameValue, setRenameValue] = React.useState("");
 
   React.useEffect(() => {
+    try {
+      const stored = localStorage.getItem(`markly_folder_viz_is_custom_${folderId}`);
+      if (stored === "true" && !isCustomScope) {
+        setIsCustomScope(true);
+        return;
+      }
+    } catch { }
     const loaded = loadTabs(folderId, makeDefaultVisuals(folderId, isCustomScope), isCustomScope);
     setTabs(loaded);
     setActiveTabId(loaded[0]?.id ?? "tab_default");

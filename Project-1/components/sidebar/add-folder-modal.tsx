@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { UniversalIconPicker } from "@/components/ui/universal-icon-picker";
 import { UniversalColorPicker } from "@/components/ui/universal-color-picker";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
-import { Columns2, Rows2, RotateCcw } from "lucide-react";
 import type { Folder } from "@/server/db/schema";
 import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
 import { ModalFormatControls } from "@/components/ui/modal-format-controls";

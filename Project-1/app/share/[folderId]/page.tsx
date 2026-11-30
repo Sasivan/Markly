@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import {
   Folder as FolderIcon,
@@ -227,13 +228,13 @@ export default function PublicSharePage() {
             </button>
           )}
 
-          <a
+          <Link
             href="/"
             className="h-8 px-3 rounded-lg border border-border bg-card hover:bg-secondary text-foreground font-medium text-xs flex items-center gap-1.5 transition-colors"
           >
             <span>Open App</span>
             <ArrowRight className="h-3 w-3" />
-          </a>
+          </Link>
         </div>
       </header>
 
@@ -254,9 +255,9 @@ export default function PublicSharePage() {
               {loadError}
             </p>
             <div className="pt-2">
-              <a href="/" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium">
+              <Link href="/" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium">
                 Go to Markly Home
-              </a>
+              </Link>
             </div>
           </div>
         ) : isExpired ? (
@@ -269,9 +270,9 @@ export default function PublicSharePage() {
               The owner of this collection configured this share link to expire. Please request an updated share link from the author.
             </p>
             <div className="pt-2">
-              <a href="/" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium">
+              <Link href="/" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium">
                 Go to Markly Home
-              </a>
+              </Link>
             </div>
           </div>
         ) : isPasswordRequired ? (

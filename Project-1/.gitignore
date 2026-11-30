@@ -5,3 +5,5 @@ dist
 test-results
 *.log
 *.db*
+*.tsbuildinfo
+.DS_Store

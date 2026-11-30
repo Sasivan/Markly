@@ -4,6 +4,9 @@ dist
 .env*.local
 test-results
 *.log
+*.db*
+*.tsbuildinfo
+.DS_Store
 DG-ARAD
 How
 Obsidian

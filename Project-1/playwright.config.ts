@@ -2,8 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests",
-  testMatch: "**/*.test.ts",
-  testIgnore: ["**/scraper.test.ts", "**/import-export.test.ts"], // handled by vitest
+  testMatch: "**/e2e.test.ts",
   timeout: 30000,
   use: {
     baseURL: "http://localhost:3000",

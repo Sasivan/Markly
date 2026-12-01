@@ -289,6 +289,8 @@ export function FolderTreeStudioBox({
               <button
                 type="button"
                 onClick={(e) => toggleExpand(node.id, e)}
+                aria-label={isExpanded ? `Collapse ${node.name}` : `Expand ${node.name}`}
+                aria-expanded={isExpanded}
                 className="h-4 w-4 rounded flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0 cursor-pointer"
               >
                 {isExpanded ? (

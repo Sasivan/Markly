@@ -1111,6 +1111,8 @@ export function VisualsPageView({
                 <Button
                   size="sm"
                   variant="outline"
+                  title="Pin Tag Frequency & Cloud to Dashboard Home"
+                  aria-label="Pin Tag Frequency & Cloud to Dashboard Home"
                   onClick={() =>
                     handlePinAnyVisual({
                       id: `tags_${Date.now()}`,
@@ -1125,6 +1127,8 @@ export function VisualsPageView({
                 <Button
                   size="sm"
                   variant="outline"
+                  title="Export Tag Frequency & Cloud to folder or page tab"
+                  aria-label="Export Tag Frequency & Cloud to folder or page tab"
                   onClick={() =>
                     setExportTargetVisual({
                       id: `tags_${Date.now()}`,
@@ -1174,6 +1178,8 @@ export function VisualsPageView({
                 <Button
                   size="sm"
                   variant="outline"
+                  title="Pin Engagement Spectrum to Dashboard Home"
+                  aria-label="Pin Engagement Spectrum to Dashboard Home"
                   onClick={() =>
                     handlePinAnyVisual({
                       id: `eng_${Date.now()}`,
@@ -1188,6 +1194,8 @@ export function VisualsPageView({
                 <Button
                   size="sm"
                   variant="outline"
+                  title="Export Engagement Spectrum to folder or page tab"
+                  aria-label="Export Engagement Spectrum to folder or page tab"
                   onClick={() =>
                     setExportTargetVisual({
                       id: `eng_${Date.now()}`,
@@ -1234,6 +1242,8 @@ export function VisualsPageView({
                 <Button
                   size="sm"
                   variant="outline"
+                  title="Pin Visual Favicon Wall to Dashboard Home"
+                  aria-label="Pin Visual Favicon Wall to Dashboard Home"
                   onClick={() =>
                     handlePinAnyVisual({
                       id: `wall_${Date.now()}`,
@@ -1248,6 +1258,8 @@ export function VisualsPageView({
                 <Button
                   size="sm"
                   variant="outline"
+                  title="Export Visual Favicon Wall to folder or page tab"
+                  aria-label="Export Visual Favicon Wall to folder or page tab"
                   onClick={() =>
                     setExportTargetVisual({
                       id: `wall_${Date.now()}`,
@@ -1565,6 +1577,8 @@ export function VisualsPageView({
                   <Button
                     size="sm"
                     variant="outline"
+                    title={`Pin ${viz.title} to Dashboard Home`}
+                    aria-label={`Pin ${viz.title} to Dashboard Home`}
                     onClick={() =>
                       handlePinAnyVisual({
                         id: viz.id,
@@ -1580,6 +1594,8 @@ export function VisualsPageView({
                   <Button
                     size="sm"
                     variant="outline"
+                    title={`Export ${viz.title} to folder or page tab`}
+                    aria-label={`Export ${viz.title} to folder or page tab`}
                     onClick={() =>
                       setExportTargetVisual({
                         id: viz.id,

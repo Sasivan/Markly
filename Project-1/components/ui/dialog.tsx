@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -11,68 +12,41 @@ interface DialogProps {
 }
 
 export function Dialog({ open, onOpenChange, children }: DialogProps) {
-  const returnFocusRef = React.useRef<HTMLElement | null>(null);
-
-  React.useEffect(() => {
-    if (!open) return;
-
-    returnFocusRef.current = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onOpenChange(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-      returnFocusRef.current?.focus?.();
-    };
-  }, [open, onOpenChange]);
-
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Flat scrim: dims the workspace without blurring content. */}
-      <div
-        className="fixed inset-0 bg-black/55 motion-safe:animate-[mk-fade-in_140ms_ease-out]"
-        onClick={() => onOpenChange(false)}
-        aria-hidden="true"
-      />
-      <div className="relative z-50 flex items-center justify-center max-w-[94vw] max-h-[88vh] pointer-events-auto">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-export function DialogContent({
-  className,
-  children,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className={cn(
-        "relative w-full rounded-xl border border-border bg-card text-card-foreground shadow-overlay",
-        "p-5 max-w-[94vw] max-h-[88vh] overflow-y-auto mk-scroll",
-        "mk-fade-in",
-        className
-      )}
-      {...props}
-    >
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       {children}
-    </div>
+    </DialogPrimitive.Root>
   );
 }
+
+export const DialogTrigger = DialogPrimitive.Trigger;
+
+export const DialogContent = React.forwardRef<
+  HTMLDivElement,
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Popup>
+>(({ className, children, ...props }, ref) => (
+  <DialogPrimitive.Portal>
+    <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/55 transition-opacity duration-150 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+      <DialogPrimitive.Popup
+        ref={ref}
+        className={cn(
+          "pointer-events-auto relative w-full rounded-xl border border-border bg-card text-card-foreground shadow-overlay",
+          "p-5 max-w-[94vw] max-h-[88vh] overflow-y-auto mk-scroll",
+          "transition-[transform,opacity] duration-150 ease-out",
+          "data-[starting-style]:scale-[0.985] data-[starting-style]:opacity-0",
+          "data-[ending-style]:scale-[0.985] data-[ending-style]:opacity-0",
+          "outline-none",
+          className
+        )}
+        {...props}
+      >
+        {children}
+      </DialogPrimitive.Popup>
+    </div>
+  </DialogPrimitive.Portal>
+));
+DialogContent.displayName = "DialogContent";
 
 export function DialogHeader({
   className,
@@ -89,14 +63,14 @@ export function DialogHeader({
   );
 }
 
-export function DialogTitle({
+export function DialogFooter({
   className,
   ...props
-}: React.HTMLAttributes<HTMLHeadingElement>) {
+}: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <h2
+    <div
       className={cn(
-        "text-sm font-semibold leading-5 tracking-[-0.01em] text-foreground",
+        "flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 mt-4 border-t border-border",
         className
       )}
       {...props}
@@ -104,35 +78,49 @@ export function DialogTitle({
   );
 }
 
-export function DialogDescription({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLParagraphElement>) {
-  return (
-    <p
-      className={cn("text-xs leading-5 text-muted-foreground", className)}
-      {...props}
-    />
-  );
-}
+export const DialogTitle = React.forwardRef<
+  HTMLHeadingElement,
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
+>(({ className, ...props }, ref) => (
+  <DialogPrimitive.Title
+    ref={ref}
+    className={cn(
+      "text-sm font-semibold leading-5 tracking-[-0.01em] text-foreground",
+      className
+    )}
+    {...props}
+  />
+));
+DialogTitle.displayName = "DialogTitle";
 
-export function DialogClose({
-  className,
-  ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      type="button"
-      aria-label="Close dialog"
-      className={cn(
-        "absolute right-3 top-3 h-7 w-7 inline-flex items-center justify-center rounded-md",
-        "text-muted-foreground hover:bg-accent hover:text-foreground",
-        "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
-        className
-      )}
-      {...props}
-    >
-      <X className="h-3.5 w-3.5" />
-    </button>
-  );
-}
+export const DialogDescription = React.forwardRef<
+  HTMLParagraphElement,
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
+>(({ className, ...props }, ref) => (
+  <DialogPrimitive.Description
+    ref={ref}
+    className={cn("text-xs leading-5 text-muted-foreground", className)}
+    {...props}
+  />
+));
+DialogDescription.displayName = "DialogDescription";
+
+export const DialogClose = React.forwardRef<
+  HTMLButtonElement,
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Close>
+>(({ className, children, ...props }, ref) => (
+  <DialogPrimitive.Close
+    ref={ref}
+    aria-label="Close dialog"
+    className={cn(
+      "absolute right-3 top-3 h-7 w-7 inline-flex items-center justify-center rounded-md cursor-pointer",
+      "text-muted-foreground hover:bg-accent hover:text-foreground",
+      "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+      className
+    )}
+    {...props}
+  >
+    {children || <X className="h-3.5 w-3.5" />}
+  </DialogPrimitive.Close>
+));
+DialogClose.displayName = "DialogClose";

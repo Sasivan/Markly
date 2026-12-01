@@ -29,3 +29,21 @@
 ### Icons & Decorators
 - Use Lucide vector icons with consistent stroke widths (`strokeWidth={1.85}`).
 - Do not use raw emoji characters in UI labels, column headers, or navigation items.
+
+---
+
+## 3. Standardized Tokens & Shared UI Primitives
+
+### Semantic & Control Tokens (`app/globals.css`)
+- **Surfaces**: `--background`, `--card`, `--popover`, `--secondary`, `--muted`, `--accent`, `--surface-raised`, `--surface-sunken`, `--sidebar-bg`, `--sidebar-border`.
+- **Semantic States**: `--success`, `--warning`, `--destructive`, `--info` (with matching `*-foreground` tokens for light and dark themes).
+- **Elevation**: `--shadow-surface`, `--shadow-raised`, `--shadow-overlay`.
+- **Control Heights**: `--control-h-sm` (`1.75rem`), `--control-h-md` (`2rem`), `--control-h-lg` (`2.25rem`).
+- **Transitions**: `--ease-out-soft`, `--duration-fast` (`120ms`), `--duration-normal` (`160ms`).
+
+### Shared Primitives (`components/ui/` & `components/shared/`)
+- **Actions**: `Button` (`default`, `destructive`, `outline`, `secondary`, `ghost`, `link`, `tactile`, `cinder`, plus `loading` prop).
+- **Forms**: `Input`, `Textarea`, `Select`, `Label`, `Checkbox`, `Switch`.
+- **Containers & Navigation**: `Card` (`CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`), `Dialog`, `Tabs` (`TabsList`, `TabsTrigger`, `TabsContent`), `Separator`.
+- **Feedback & States**: `Badge` (`default`, `secondary`, `destructive`, `outline`, `success`, `warning`, `info`), `Skeleton`, `EmptyState`, `ErrorState`, `LoadingState`.
+- **Layout Patterns**: `PageHeader`, `SectionHeader` (`components/shared/page-header.tsx`).

@@ -18,6 +18,7 @@ import {
   Layers,
   ShieldCheck,
   SlidersHorizontal,
+  Search,
 } from "lucide-react";
 import { UniversalPresetHub } from "@/components/presets/universal-preset-hub";
 import { Button } from "@/components/ui/button";
@@ -174,7 +175,7 @@ export function AppHeader({
   const currentLabel = activeFolder ? activeFolder.name : (viewLabels[activeView] || activeView);
 
   return (
-    <header className="h-12 flex-shrink-0 border-b border-border bg-background relative z-40">
+    <header className="h-12 flex-shrink-0 border-b border-border bg-card/85 backdrop-blur-[2px] relative z-40">
       <div className="flex h-full items-center justify-between gap-3 px-3 sm:px-4">
         {/* Left: mobile navigation toggle + current location. */}
         <div className="flex items-center gap-2 min-w-0">
@@ -195,17 +196,32 @@ export function AppHeader({
           <div className="hidden sm:flex items-center gap-1.5 min-w-0 pl-0.5">
             <span className="mk-eyebrow">Markly</span>
             <span className="text-border-strong" aria-hidden="true">/</span>
-            <span className="truncate text-xs font-medium text-foreground">{currentLabel}</span>
+            <span className="truncate text-xs font-semibold text-foreground">{currentLabel}</span>
           </div>
         </div>
 
         {/* Right: actions, grouped by purpose. */}
         <div className="flex items-center gap-1">
+          {onOpenSearch && (
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              title="Quick search (Ctrl+K)"
+              className="hidden md:inline-flex h-8 items-center gap-2 rounded-md border border-border bg-background/80 px-2.5 text-xs text-muted-foreground hover:border-border-strong hover:text-foreground transition-colors cursor-pointer mr-1"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>Search...</span>
+              <kbd className="ml-1 rounded bg-secondary px-1 py-0.5 font-mono text-3xs text-muted-foreground border border-border/60">
+                ⌘K
+              </kbd>
+            </button>
+          )}
+
           <Button
             size="sm"
             variant="default"
             onClick={onOpenAddModal}
-            className="h-8 px-2 sm:px-3 mr-1 rounded-md shadow-surface"
+            className="h-8 px-2.5 sm:px-3 mr-1 rounded-md shadow-surface font-medium"
             title="Add bookmark (N)"
           >
             <Plus className="h-3.5 w-3.5" />

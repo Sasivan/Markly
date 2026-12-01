@@ -2114,7 +2114,7 @@ export function BookmarkTable({
 
       {/* Main View Display */}
       {viewMode === "table" ? (
-        <div className="rounded-xl border border-border bg-card overflow-hidden">
+        <div className="rounded-xl border border-border bg-card shadow-surface overflow-hidden">
           <div className="overflow-x-auto mk-scroll-x mk-scroll max-h-[75vh]">
             <table className="w-full min-w-[720px] table-fixed text-left text-xs border-collapse lg:min-w-0">
               <thead className="sticky top-0 z-20 bg-card border-b border-border">

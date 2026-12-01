@@ -55,7 +55,7 @@ export function Breadcrumbs({
   return (
     <nav
       aria-label="Breadcrumb"
-      className="flex items-center justify-between gap-3 px-3 sm:px-4 h-9 border-b border-border bg-background/60 text-xs flex-shrink-0"
+      className="flex items-center justify-between gap-3 px-3 sm:px-4 h-9 border-b border-border bg-background/75 text-xs flex-shrink-0"
     >
       {/* Left: ancestry trail */}
       <div className="flex min-w-0 items-center gap-1 overflow-x-auto mk-scroll-x text-muted-foreground">

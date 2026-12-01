@@ -47,6 +47,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { BulkActionBar } from "./bulk-action-bar";
 import { EditBookmarkModal } from "./edit-bookmark-modal";
 import { CopyBookmarkModal } from "@/components/modals/copy-bookmark-modal";
@@ -436,38 +445,9 @@ export function BookmarkTable({
   const [copyingBookmark, setCopyingBookmark] = React.useState<BookmarkWithDetails | null>(null);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
 
-  // Column, Filter, Sort & View Mode popover menus
-  const [colMenuOpen, setColMenuOpen] = React.useState(false);
+  // Filter & View Mode popover states (controlled for Done/mode-select close)
   const [filterMenuOpen, setFilterMenuOpen] = React.useState(false);
-  const [sortMenuOpen, setSortMenuOpen] = React.useState(false);
   const [viewMenuOpen, setViewMenuOpen] = React.useState(false);
-
-  const filterMenuRef = React.useRef<HTMLDivElement>(null);
-  const sortMenuRef = React.useRef<HTMLDivElement>(null);
-  const colMenuRef = React.useRef<HTMLDivElement>(null);
-  const viewMenuRef = React.useRef<HTMLDivElement>(null);
-
-  // Close menus on outside click
-  React.useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (filterMenuRef.current && !filterMenuRef.current.contains(event.target as Node)) {
-        setFilterMenuOpen(false);
-      }
-      if (sortMenuRef.current && !sortMenuRef.current.contains(event.target as Node)) {
-        setSortMenuOpen(false);
-      }
-      if (colMenuRef.current && !colMenuRef.current.contains(event.target as Node)) {
-        setColMenuOpen(false);
-      }
-      if (viewMenuRef.current && !viewMenuRef.current.contains(event.target as Node)) {
-        setViewMenuOpen(false);
-      }
-    }
-    if (filterMenuOpen || sortMenuOpen || colMenuOpen || viewMenuOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => document.removeEventListener("mousedown", handleClickOutside);
-    }
-  }, [filterMenuOpen, sortMenuOpen, colMenuOpen, viewMenuOpen]);
 
   // 5.3: Typo-Tolerant & Subsequence Fuzzy Matching
   function fuzzyMatch(text: string, query: string): boolean {
@@ -1508,27 +1488,26 @@ export function BookmarkTable({
           </div>
 
           {/* Notion-Style Multi-Column Filter Menu */}
-          <div className="relative" ref={filterMenuRef}>
-            <Button
-              size="sm"
-              variant={columnFilters.length > 0 || statusFilter !== "all" ? "default" : "outline"}
-              onClick={() => {
-                setFilterMenuOpen(!filterMenuOpen);
-                setSortMenuOpen(false);
-                setColMenuOpen(false);
-              }}
-              className="text-xs h-8 gap-1.5 px-3 cursor-pointer"
-              title="Filter by any column property"
-            >
-              <Filter className="h-3.5 w-3.5" />
-              <span>Filter</span>
-              {(columnFilters.length > 0 || statusFilter !== "all") && (
-                <span className="h-2 w-2 rounded-full bg-amber-400 ml-0.5" />
-              )}
-            </Button>
+          <Popover open={filterMenuOpen} onOpenChange={setFilterMenuOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                size="sm"
+                variant={columnFilters.length > 0 || statusFilter !== "all" ? "default" : "outline"}
+                className="text-xs h-8 gap-1.5 px-3 cursor-pointer"
+                title="Filter by any column property"
+              >
+                <Filter className="h-3.5 w-3.5" />
+                <span>Filter</span>
+                {(columnFilters.length > 0 || statusFilter !== "all") && (
+                  <span className="h-2 w-2 rounded-full bg-amber-400 ml-0.5" />
+                )}
+              </Button>
+            </PopoverTrigger>
 
-            {filterMenuOpen && (
-              <div className="absolute left-0 top-full mt-1.5 w-80 sm:w-96 mk-menu z-50 text-xs space-y-3 max-h-[75vh] overflow-y-auto mk-scroll">
+            <PopoverContent
+              align="start"
+              className="w-80 sm:w-96 p-3 text-xs space-y-3 max-h-[75vh] overflow-y-auto mk-scroll"
+            >
                 <div className="flex items-center justify-between border-b border-border pb-2">
                   <div className="flex items-center gap-1.5">
                     <Filter className="h-3.5 w-3.5 text-primary" />
@@ -1765,64 +1744,57 @@ export function BookmarkTable({
                     Done
                   </Button>
                 </div>
-              </div>
-            )}
-          </div>
+            </PopoverContent>
+          </Popover>
 
           {/* Notion-Style Sort Menu */}
-          <div className="relative" ref={sortMenuRef}>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setSortMenuOpen(!sortMenuOpen);
-                setFilterMenuOpen(false);
-                setColMenuOpen(false);
-              }}
-              className="text-xs h-8 gap-1.5 px-3 cursor-pointer"
-              title="Notion Sort Menu"
-            >
-              <ArrowUpDown className="h-3.5 w-3.5" />
-              <span>Sort</span>
-            </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-xs h-8 gap-1.5 px-3 cursor-pointer"
+                title="Notion Sort Menu"
+              >
+                <ArrowUpDown className="h-3.5 w-3.5" />
+                <span>Sort</span>
+              </Button>
+            </DropdownMenuTrigger>
 
-            {sortMenuOpen && (
-              <div className="absolute left-0 top-full mt-1.5 w-52 mk-menu z-50 text-xs space-y-1.5">
-                <div className="font-semibold text-xs text-foreground border-b border-border pb-1">
-                  Sort By
-                </div>
-                {[
-                  { id: "createdAt", label: "Date Added" },
-                  { id: "title", label: "Title (A-Z)" },
-                  { id: "domain", label: "Domain (A-Z)" },
-                  { id: "visitCount", label: "Visit Count" },
-                  { id: "lastVisitedAt", label: "Last Visited" },
-                ].map((opt) => {
-                  const currentSort = sorting[0];
-                  const isSelected = currentSort?.id === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => {
-                        const desc = isSelected ? !currentSort.desc : true;
-                        handleSortingChange([{ id: opt.id, desc }]);
-                      }}
-                      className={`w-full flex items-center justify-between px-2 py-1.5 rounded cursor-pointer transition-colors text-xs ${isSelected ? "bg-accent text-accent-foreground font-semibold" : "hover:bg-secondary text-foreground"
-                        }`}
-                    >
-                      <span>{opt.label}</span>
-                      {isSelected && (
-                        <span className="text-3xs font-mono text-primary">
-                          {currentSort.desc ? "↓ Desc" : "↑ Asc"}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+            <DropdownMenuContent align="start" className="w-52">
+              <DropdownMenuLabel className="text-xs">Sort By</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {[
+                { id: "createdAt", label: "Date Added" },
+                { id: "title", label: "Title (A-Z)" },
+                { id: "domain", label: "Domain (A-Z)" },
+                { id: "visitCount", label: "Visit Count" },
+                { id: "lastVisitedAt", label: "Last Visited" },
+              ].map((opt) => {
+                const currentSort = sorting[0];
+                const isSelected = currentSort?.id === opt.id;
+                return (
+                  <DropdownMenuItem
+                    key={opt.id}
+                    onClick={() => {
+                      const desc = isSelected ? !currentSort.desc : true;
+                      handleSortingChange([{ id: opt.id, desc }]);
+                    }}
+                    className={`justify-between text-xs ${
+                      isSelected ? "bg-accent text-accent-foreground font-semibold" : ""
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    {isSelected && (
+                      <span className="text-3xs font-mono text-primary">
+                        {currentSort.desc ? "↓ Desc" : "↑ Asc"}
+                      </span>
+                    )}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         {/* Right: View Toggles & Columns */}
@@ -1857,30 +1829,25 @@ export function BookmarkTable({
           </Button>
 
           {/* View Mode Dropdown Popover (Compact single button replacing 5 horizontal buttons) */}
-          <div className="relative" ref={viewMenuRef}>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setViewMenuOpen(!viewMenuOpen);
-                setColMenuOpen(false);
-                setFilterMenuOpen(false);
-                setSortMenuOpen(false);
-              }}
-              className="text-xs h-8 gap-1.5 px-2.5 cursor-pointer"
-              title="Select view mode and customize layout properties"
-            >
-              {viewMode === "table" && <TableIcon className="h-3.5 w-3.5 text-primary" />}
-              {viewMode === "board" && <Kanban className="h-3.5 w-3.5 text-primary" />}
-              {viewMode === "cards" && <LayoutGrid className="h-3.5 w-3.5 text-primary" />}
-              {viewMode === "list" && <List className="h-3.5 w-3.5 text-primary" />}
-              {viewMode === "compact" && <Rows3 className="h-3.5 w-3.5 text-primary" />}
-              <span className="capitalize font-medium">{viewMode}</span>
-              <ChevronDown className="h-3 w-3 text-muted-foreground ml-0.5" />
-            </Button>
+          <Popover open={viewMenuOpen} onOpenChange={setViewMenuOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-xs h-8 gap-1.5 px-2.5 cursor-pointer"
+                title="Select view mode and customize layout properties"
+              >
+                {viewMode === "table" && <TableIcon className="h-3.5 w-3.5 text-primary" />}
+                {viewMode === "board" && <Kanban className="h-3.5 w-3.5 text-primary" />}
+                {viewMode === "cards" && <LayoutGrid className="h-3.5 w-3.5 text-primary" />}
+                {viewMode === "list" && <List className="h-3.5 w-3.5 text-primary" />}
+                {viewMode === "compact" && <Rows3 className="h-3.5 w-3.5 text-primary" />}
+                <span className="capitalize font-medium">{viewMode}</span>
+                <ChevronDown className="h-3 w-3 text-muted-foreground ml-0.5" />
+              </Button>
+            </PopoverTrigger>
 
-            {viewMenuOpen && (
-              <div className="absolute right-0 top-full mt-1.5 w-64 mk-menu z-50 text-xs space-y-1.5">
+            <PopoverContent align="end" className="w-64 p-2 text-xs space-y-1.5">
                 <div className="px-2 py-1 text-2xs font-semibold text-muted-foreground flex items-center justify-between border-b border-border pb-1.5">
                   <span>Layout View Mode</span>
                   <span className="text-3xs font-mono px-1.5 py-0.5 rounded bg-secondary text-primary font-medium">
@@ -2004,53 +1971,47 @@ export function BookmarkTable({
                     </div>
                   )}
                 </div>
-              </div>
-            )}
-          </div>
+            </PopoverContent>
+          </Popover>
 
           {/* Column Visibility Menu (Persisted across refreshes) */}
-          <div className="relative" ref={colMenuRef}>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setColMenuOpen(!colMenuOpen);
-                setFilterMenuOpen(false);
-                setSortMenuOpen(false);
-              }}
-              className="text-xs h-8 gap-1.5 px-3 cursor-pointer"
-              title="Choose visible table columns"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span>Columns</span>
-            </Button>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-xs h-8 gap-1.5 px-3 cursor-pointer"
+                title="Choose visible table columns"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span>Columns</span>
+              </Button>
+            </PopoverTrigger>
 
-            {colMenuOpen && (
-              <div className="absolute right-0 top-full mt-1.5 w-52 mk-menu z-50 text-xs space-y-1">
-                <div className="font-semibold px-2 py-1 text-xs text-foreground border-b border-border mb-1 flex items-center justify-between">
-                  <span>Toggle Columns</span>
-                  <span className="text-3xs text-muted-foreground font-mono">Persisted</span>
-                </div>
-                {TABLE_COLUMN_OPTIONS.map((col) => {
-                  const isVisible = columnVisibility[col.id] !== false;
-                  return (
-                    <label
-                      key={col.id}
-                      className="flex items-center justify-between rounded-sm px-2 py-1.5 cursor-pointer text-xs transition-colors hover:bg-accent"
-                    >
-                      <span className="text-foreground">{col.label}</span>
-                      <input
-                        type="checkbox"
-                        checked={isVisible}
-                        onChange={(e) => handleToggleColumn(col.id, e.target.checked)}
-                        className="rounded text-primary h-3.5 w-3.5 accent-primary cursor-pointer"
-                      />
-                    </label>
-                  );
-                })}
+            <PopoverContent align="end" className="w-52 p-2 text-xs space-y-1">
+              <div className="font-semibold px-2 py-1 text-xs text-foreground border-b border-border mb-1 flex items-center justify-between">
+                <span>Toggle Columns</span>
+                <span className="text-3xs text-muted-foreground font-mono">Persisted</span>
               </div>
-            )}
-          </div>
+              {TABLE_COLUMN_OPTIONS.map((col) => {
+                const isVisible = columnVisibility[col.id] !== false;
+                return (
+                  <label
+                    key={col.id}
+                    className="flex items-center justify-between rounded-sm px-2 py-1.5 cursor-pointer text-xs transition-colors hover:bg-accent"
+                  >
+                    <span className="text-foreground">{col.label}</span>
+                    <input
+                      type="checkbox"
+                      checked={isVisible}
+                      onChange={(e) => handleToggleColumn(col.id, e.target.checked)}
+                      className="rounded text-primary h-3.5 w-3.5 accent-primary cursor-pointer"
+                    />
+                  </label>
+                );
+              })}
+            </PopoverContent>
+          </Popover>
         </div>
       </div>
 

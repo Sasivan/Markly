@@ -4,6 +4,16 @@ import * as React from "react";
 import { Folder as FolderIcon, X, Search, Check, FolderInput, Home, ChevronRight, ChevronDown } from "lucide-react";
 import type { Folder, FolderTreeNode } from "@/server/db/schema";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface MoveFolderModalProps {
   folder: FolderTreeNode | Folder | null;
@@ -45,16 +55,7 @@ export function MoveFolderModal({
     }
   }, [folder, folderTree, isOpen]);
 
-  React.useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen || !folder) return null;
+  if (!folder) return null;
 
   // Collect all descendant IDs of the current folder so they cannot be selected (prevents cyclic graphs)
   const forbiddenIds = new Set<string>();
@@ -167,49 +168,37 @@ export function MoveFolderModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Move folder"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 motion-safe:animate-[mk-fade-in_140ms_ease-out]"
-    >
-      <div className="relative w-full max-w-md rounded-xl border border-border bg-card shadow-raised p-5 text-foreground mk-fade-in">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent showCloseButton className="max-w-md p-5">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-border/60">
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-secondary text-foreground flex items-center justify-center">
+        <DialogHeader className="pb-3 mb-0">
+          <div className="flex items-center gap-2.5 pr-7">
+            <div className="h-8 w-8 rounded-lg bg-secondary text-foreground flex items-center justify-center shrink-0">
               <FolderInput className="h-4 w-4 text-muted-foreground" />
             </div>
             <div>
-              <h3 className="font-medium text-sm text-foreground">Move folder</h3>
-              <p className="text-xs text-muted-foreground">
+              <DialogTitle className="font-medium text-sm text-foreground">Move folder</DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
                 Select where to place <span className="font-medium text-foreground">&quot;{folder.name}&quot;</span>
-              </p>
+              </DialogDescription>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-7 w-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        </DialogHeader>
 
         {/* Search */}
         <div className="mt-3 relative">
-          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-          <input
+          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+          <Input
             type="text"
             placeholder="Search destination folders..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-border bg-background text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            className="pl-9 pr-3 bg-background"
           />
         </div>
 
         {/* Target Options List */}
-        <div className="mt-3 max-h-60 overflow-y-auto space-y-1 pr-1 border border-border rounded-xl p-2 bg-muted/20">
+        <div className="mt-3 max-h-60 overflow-y-auto space-y-1 pr-1 border border-border rounded-xl p-2 bg-muted/20 mk-scroll">
           {/* Root Level Option */}
           <div
             onClick={() => setSelectedParentId(null)}
@@ -238,25 +227,26 @@ export function MoveFolderModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="mt-4 flex items-center justify-end gap-2 pt-3 border-t border-border">
-          <button
+        <DialogFooter className="mt-4 pt-3">
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={onClose}
             disabled={isSubmitting}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:bg-accent transition-colors"
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            size="sm"
+            loading={isSubmitting}
             onClick={handleConfirm}
-            disabled={isSubmitting}
-            className="px-4 py-1.5 rounded-lg text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-1.5 disabled:opacity-50"
           >
             {isSubmitting ? "Moving..." : "Move folder"}
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

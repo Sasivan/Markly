@@ -6,6 +6,14 @@ import type { Folder, FolderTreeNode } from "@/server/db/schema";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface CopyFolderModalProps {
   folder: FolderTreeNode | Folder | null;
@@ -48,16 +56,7 @@ export function CopyFolderModal({
     }
   }, [folder, folderTree, isOpen]);
 
-  React.useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen || !folder) return null;
+  if (!folder) return null;
 
   // Forbidden IDs: cannot copy into self or its descendants
   const forbiddenIds = new Set<string>();
@@ -166,38 +165,26 @@ export function CopyFolderModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Copy folder"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 motion-safe:animate-[mk-fade-in_140ms_ease-out]"
-    >
-      <div className="relative w-full max-w-md rounded-xl border border-border bg-card shadow-raised overflow-hidden flex flex-col max-h-[85vh]">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent showCloseButton className="max-w-md p-0 overflow-hidden flex flex-col max-h-[85vh]">
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border/60">
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-secondary text-foreground flex items-center justify-center">
+        <DialogHeader className="px-5 py-4 mb-0">
+          <div className="flex items-center gap-2.5 pr-7">
+            <div className="h-8 w-8 rounded-lg bg-secondary text-foreground flex items-center justify-center shrink-0">
               <Copy className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-foreground">Copy folder</h2>
-              <p className="text-xs text-muted-foreground">
+              <DialogTitle className="text-sm font-semibold text-foreground">Copy folder</DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
                 Duplicate folder, subfolders, and bookmarks
-              </p>
+              </DialogDescription>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        </DialogHeader>
 
         {/* Name input */}
         <div className="p-4 border-b border-border/60 bg-muted/30 space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">New folder name</label>
+          <label className="text-xs font-medium text-muted-foreground block">New folder name</label>
           <Input
             value={folderName}
             onChange={(e) => setFolderName(e.target.value)}
@@ -209,7 +196,7 @@ export function CopyFolderModal({
         {/* Search destination */}
         <div className="p-3 border-b border-border/60">
           <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
             <Input
               type="text"
               placeholder="Search destination folders..."
@@ -221,7 +208,7 @@ export function CopyFolderModal({
         </div>
 
         {/* Destination tree list */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-1">
+        <div className="flex-1 overflow-y-auto p-3 space-y-1 mk-scroll">
           {/* Root option */}
           <button
             type="button"
@@ -246,7 +233,7 @@ export function CopyFolderModal({
         </div>
 
         {/* Footer info & buttons */}
-        <div className="p-4 border-t border-border/60 bg-muted/20 flex items-center justify-between gap-3">
+        <DialogFooter className="mt-0 p-4 bg-muted/20 sm:justify-between items-center gap-3">
           <p className="text-xs text-muted-foreground">
             Duplicates all nested items and tags
           </p>
@@ -265,26 +252,18 @@ export function CopyFolderModal({
               type="button"
               variant="default"
               size="sm"
+              loading={isSubmitting}
               onClick={handleConfirm}
               disabled={isSubmitting || !folderName.trim()}
               className="h-8 text-xs gap-1.5"
             >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Copying...</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>Copy folder</span>
-                </>
-              )}
+              {!isSubmitting && <Copy className="h-3.5 w-3.5" />}
+              <span>{isSubmitting ? "Copying..." : "Copy folder"}</span>
             </Button>
           </div>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

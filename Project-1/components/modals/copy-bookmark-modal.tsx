@@ -6,6 +6,14 @@ import type { BookmarkWithDetails, Folder, FolderTreeNode } from "@/server/db/sc
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface CopyBookmarkModalProps {
   bookmark: BookmarkWithDetails | null;
@@ -66,16 +74,7 @@ export function CopyBookmarkModal({
     }
   }, [bookmark, folderTree, isOpen]);
 
-  React.useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen || !bookmark) return null;
+  if (!bookmark) return null;
 
   const handleCopy = async () => {
     setIsSubmitting(true);
@@ -166,38 +165,26 @@ export function CopyBookmarkModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Copy site to folder"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 motion-safe:animate-[mk-fade-in_140ms_ease-out]"
-    >
-      <div className="w-full max-w-md rounded-lg bg-card border border-border shadow-raised p-5 flex flex-col space-y-4 text-foreground">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent showCloseButton className="max-w-md space-y-4 p-5">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-border/60">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-md bg-secondary text-primary flex items-center justify-center">
+        <DialogHeader className="pb-3 mb-0">
+          <div className="flex items-center gap-2.5 pr-7">
+            <div className="h-8 w-8 rounded-md bg-secondary text-primary flex items-center justify-center shrink-0">
               <Copy className="h-4 w-4" />
             </div>
-            <div>
-              <h2 className="text-sm font-semibold">Copy Site to Folder</h2>
-              <p className="text-xs text-muted-foreground truncate max-w-70">
+            <div className="min-w-0">
+              <DialogTitle className="text-sm font-semibold">Copy Site to Folder</DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground truncate max-w-70">
                 {bookmark.title}
-              </p>
+              </DialogDescription>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        </DialogHeader>
 
         {/* Copy Title Input */}
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-foreground">
+          <label className="text-xs font-medium text-foreground block">
             Copy Title
           </label>
           <Input
@@ -210,18 +197,18 @@ export function CopyBookmarkModal({
 
         {/* Destination Folder Selector */}
         <div className="space-y-2">
-          <label className="text-xs font-medium text-foreground">
+          <label className="text-xs font-medium text-foreground block">
             Select Destination Folder
           </label>
 
           <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <input
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+            <Input
               type="text"
               placeholder="Search destination folders..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-7 py-1.5 text-xs rounded-md bg-secondary border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              className="pl-8 pr-7 bg-secondary"
             />
             {searchQuery && (
               <button
@@ -234,7 +221,7 @@ export function CopyBookmarkModal({
             )}
           </div>
 
-          <div className="max-h-52 overflow-y-auto rounded-md border border-border p-1.5 space-y-0.5">
+          <div className="max-h-52 overflow-y-auto rounded-md border border-border p-1.5 space-y-0.5 mk-scroll">
             {/* Unsorted Option */}
             <div
               onClick={() => setSelectedFolderId(null)}
@@ -259,7 +246,7 @@ export function CopyBookmarkModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/60">
+        <DialogFooter className="mt-0 pt-3">
           <Button
             type="button"
             variant="outline"
@@ -273,19 +260,15 @@ export function CopyBookmarkModal({
           <Button
             type="button"
             size="sm"
+            loading={isSubmitting}
             onClick={handleCopy}
-            disabled={isSubmitting}
-            className="text-xs h-8 bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer gap-1.5"
+            className="text-xs h-8 cursor-pointer gap-1.5"
           >
-            {isSubmitting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Copy className="h-3.5 w-3.5" />
-            )}
+            {!isSubmitting && <Copy className="h-3.5 w-3.5" />}
             <span>Copy Bookmark</span>
           </Button>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

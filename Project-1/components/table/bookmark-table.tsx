@@ -43,6 +43,7 @@ import {
   X,
   Camera,
   Sparkles,
+  Eye,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -51,11 +52,20 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { BulkActionBar } from "./bulk-action-bar";
 import { EditBookmarkModal } from "./edit-bookmark-modal";
 import { CopyBookmarkModal } from "@/components/modals/copy-bookmark-modal";
@@ -912,6 +922,71 @@ export function BookmarkTable({
     }
   };
 
+  const renderBookmarkMenuItems = (
+    bm: BookmarkWithDetails,
+    GroupComp: typeof DropdownMenuGroup | typeof ContextMenuGroup,
+    ItemComp: typeof DropdownMenuItem | typeof ContextMenuItem,
+    SepComp: typeof DropdownMenuSeparator | typeof ContextMenuSeparator
+  ) => (
+    <>
+      <GroupComp>
+        <ItemComp onClick={() => window.open(bm.url, "_blank", "noopener,noreferrer")}>
+          <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
+          <span>Open in new tab</span>
+        </ItemComp>
+        {onOpenPreview && (
+          <ItemComp onClick={() => onOpenPreview(bm)}>
+            <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+            <span>Preview &amp; details</span>
+          </ItemComp>
+        )}
+        <ItemComp onClick={() => handleCopyLink(bm.url, bm.id)}>
+          {copiedId === bm.id ? (
+            <Check className="h-3.5 w-3.5 text-emerald-600" />
+          ) : (
+            <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+          )}
+          <span>{copiedId === bm.id ? "Copied URL" : "Copy URL"}</span>
+        </ItemComp>
+      </GroupComp>
+      <SepComp />
+      <GroupComp>
+        <ItemComp onClick={() => handleToggleFavorite(bm)}>
+          <Star className={`h-3.5 w-3.5 ${bm.isFavorite ? "fill-amber-400 text-amber-500" : "text-muted-foreground"}`} />
+          <span>{bm.isFavorite ? "Remove from favorites" : "Add to favorites"}</span>
+        </ItemComp>
+        <ItemComp onClick={() => setEditingBookmark(bm)}>
+          <Edit2 className="h-3.5 w-3.5 text-muted-foreground" />
+          <span>Edit bookmark</span>
+        </ItemComp>
+        <ItemComp onClick={() => setCopyingBookmark(bm)}>
+          <FolderPlus className="h-3.5 w-3.5 text-muted-foreground" />
+          <span>Copy to folder...</span>
+        </ItemComp>
+        <ItemComp onClick={() => handleToggleArchive(bm)}>
+          {bm.isArchived ? (
+            <>
+              <ArchiveRestore className="h-3.5 w-3.5 text-primary" />
+              <span>Unarchive site</span>
+            </>
+          ) : (
+            <>
+              <Archive className="h-3.5 w-3.5 text-muted-foreground" />
+              <span>Archive site</span>
+            </>
+          )}
+        </ItemComp>
+      </GroupComp>
+      <SepComp />
+      <GroupComp>
+        <ItemComp variant="destructive" onClick={() => handleDelete(bm.id, bm.title)}>
+          <Trash2 className="h-3.5 w-3.5" />
+          <span>Delete bookmark</span>
+        </ItemComp>
+      </GroupComp>
+    </>
+  );
+
   const handleBulkCopy = async (targetFolderId: string | null) => {
     const ids = [...selectedIds];
     setRowSelection({});
@@ -1319,41 +1394,21 @@ export function BookmarkTable({
               >
                 <Edit2 className="h-3 w-3" />
               </button>
-              <button
-                type="button"
-                onClick={() => setCopyingBookmark(bm)}
-                className="h-6 w-6 rounded flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
-                title="Copy to Folder..."
-              >
-                <FolderPlus className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-              </button>
-              {bm.isArchived ? (
-                <button
-                  type="button"
-                  onClick={() => handleToggleArchive(bm)}
-                  className="h-6 w-6 rounded flex items-center justify-center hover:bg-secondary text-primary hover:text-primary cursor-pointer"
-                  title={`Unarchive back to ${getParentFolderInfo(bm).name}`}
-                >
-                  <ArchiveRestore className="h-3.5 w-3.5" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => handleToggleArchive(bm)}
-                  className="h-6 w-6 rounded flex items-center justify-center hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"
-                  title="Archive site"
-                >
-                  <Archive className="h-3.5 w-3.5" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => handleDelete(bm.id, bm.title)}
-                className="h-6 w-6 rounded flex items-center justify-center hover:bg-destructive/10 text-muted-foreground hover:text-destructive cursor-pointer"
-                title="Delete"
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`Actions for ${bm.title}`}
+                    title="More bookmark actions"
+                    className="h-6 w-6 rounded flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    <MoreHorizontal className="h-3.5 w-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" sideOffset={4} className="w-48">
+                  {renderBookmarkMenuItems(bm, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator)}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           );
         },
@@ -2107,36 +2162,44 @@ export function BookmarkTable({
                   </tr>
                 ) : (
                   table.getRowModel().rows.map((row, index) => (
-                    <tr
-                      key={row.id}
-                      data-bookmark-index={index}
-                      draggable={true}
-                      onDragStart={(e) => handleBookmarkDragStart(e, row.original.id)}
-                      onClick={() => {
-                        setFocusedIndex(index);
-                        onOpenPreview?.(row.original);
-                      }}
-                      className={`hover:bg-accent/45 transition-colors group cursor-pointer ${row.getIsSelected() ? "bg-primary/5" : ""
-                        } ${focusedIndex === index ? "bg-accent/50 shadow-[inset_2px_0_0_var(--primary)]" : ""}`}
-                    >
-                      {row.getVisibleCells().map((cell) => {
-                        const isInteractiveCell =
-                          cell.column.id === "select" ||
-                          cell.column.id === "favorite" ||
-                          cell.column.id === "actions";
-                        return (
-                          <td
-                            key={cell.id}
-                            className="overflow-hidden py-2 px-1.5 align-middle xl:px-2.5"
-                            onClick={(e) => {
-                              if (isInteractiveCell) e.stopPropagation();
+                    <ContextMenu key={row.id}>
+                      <ContextMenuTrigger
+                        render={
+                          <tr
+                            data-bookmark-index={index}
+                            draggable={true}
+                            onDragStart={(e) => handleBookmarkDragStart(e, row.original.id)}
+                            onClick={() => {
+                              setFocusedIndex(index);
+                              onOpenPreview?.(row.original);
                             }}
-                          >
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                          </td>
-                        );
-                      })}
-                    </tr>
+                            className={`hover:bg-accent/45 transition-colors group cursor-pointer ${row.getIsSelected() ? "bg-primary/5" : ""
+                              } ${focusedIndex === index ? "bg-accent/50 shadow-[inset_2px_0_0_var(--primary)]" : ""}`}
+                          />
+                        }
+                      >
+                        {row.getVisibleCells().map((cell) => {
+                          const isInteractiveCell =
+                            cell.column.id === "select" ||
+                            cell.column.id === "favorite" ||
+                            cell.column.id === "actions";
+                          return (
+                            <td
+                              key={cell.id}
+                              className="overflow-hidden py-2 px-1.5 align-middle xl:px-2.5"
+                              onClick={(e) => {
+                                if (isInteractiveCell) e.stopPropagation();
+                              }}
+                            >
+                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                            </td>
+                          );
+                        })}
+                      </ContextMenuTrigger>
+                      <ContextMenuContent className="w-48">
+                        {renderBookmarkMenuItems(row.original, ContextMenuGroup, ContextMenuItem, ContextMenuSeparator)}
+                      </ContextMenuContent>
+                    </ContextMenu>
                   ))
                 )}
               </tbody>

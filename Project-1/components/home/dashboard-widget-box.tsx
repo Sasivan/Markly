@@ -39,9 +39,18 @@ import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import {
+  ContextMenu,
+  ContextMenuTrigger,
+  ContextMenuContent,
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuSeparator,
+} from "@/components/ui/context-menu";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import type { BookmarkWithDetails } from "@/server/db/schema";
 import type { WidgetColSpan } from "./home-layout-modal";
@@ -722,24 +731,140 @@ export function DashboardWidgetBox({
     }
   }, [resolvedTabRef]);
 
+  const renderBoxMenuItems = (
+    GroupComp: typeof DropdownMenuGroup | typeof ContextMenuGroup,
+    ItemComp: typeof DropdownMenuItem | typeof ContextMenuItem,
+    SepComp: typeof DropdownMenuSeparator | typeof ContextMenuSeparator
+  ) => (
+    <>
+      <GroupComp>
+        <ItemComp
+          onClick={() => {
+            const baseConfig = widgetConfig || {};
+            window.dispatchEvent(
+              new CustomEvent("markly-open-save-preset-dialog", {
+                detail: {
+                  name: title,
+                  category: "box",
+                  sourceLocation: `Visual Box: ${title}`,
+                  data: {
+                    ...baseConfig,
+                    id,
+                    title,
+                    colSpan: colSpanState,
+                    rowSpan: rowSpanState,
+                    boxHeight,
+                    itemLimit: activeLimit,
+                    viewMode: viewMode || baseConfig.viewMode,
+                    cardCoverStyle: boxCoverStyle,
+                    category: baseConfig.category || baseConfig.kind || "chart_studio",
+                    kind: baseConfig.kind || baseConfig.category || "custom",
+                    siteConfig: baseConfig.siteConfig,
+                    plotConfig: baseConfig.plotConfig,
+                    chartConfig: baseConfig.chartConfig || baseConfig.vizConfig,
+                    intelConfig: baseConfig.intelConfig,
+                  },
+                },
+              })
+            );
+          }}
+        >
+          <Box className="h-3.5 w-3.5 text-primary" />
+          <span>Save as Preset Box...</span>
+        </ItemComp>
+
+        <ItemComp onClick={(e) => handleTogglePin(e)}>
+          <Pin className={`h-3.5 w-3.5 ${isPinned ? "fill-amber-500 text-amber-500" : "text-muted-foreground"}`} />
+          <span>{isPinned ? "Unpin Box" : "Pin Box (Lock Size)"}</span>
+        </ItemComp>
+      </GroupComp>
+
+      <SepComp />
+
+      <GroupComp>
+        <ItemComp onClick={toggleRowSpan}>
+          <Columns3 className="h-3.5 w-3.5 text-muted-foreground" />
+          <span>{rowSpanState === 2 ? "Standard 1x Height" : "Bento 2x Tall (1:2)"}</span>
+        </ItemComp>
+
+        <ItemComp onClick={handleSetCustomDefault}>
+          <BookmarkCheck className="h-3.5 w-3.5 text-primary" />
+          <span>Set as custom default</span>
+        </ItemComp>
+
+        {hasCustomDefault && (
+          <ItemComp onClick={handleResetBoxDimensions} className="text-primary">
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Reset to custom default</span>
+          </ItemComp>
+        )}
+
+        {hasCustomDefault && (
+          <ItemComp variant="destructive" onClick={handleClearCustomDefault}>
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>Clear custom default</span>
+          </ItemComp>
+        )}
+
+        {!hasCustomDefault && hasCustomDimensions && (
+          <ItemComp onClick={handleResetBoxDimensions} className="text-primary">
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Reset default size</span>
+          </ItemComp>
+        )}
+      </GroupComp>
+
+      {(onEditWidget || onDuplicateWidget || onDeleteWidget) && (
+        <>
+          <SepComp />
+          <GroupComp>
+            {onEditWidget && (
+              <ItemComp onClick={onEditWidget}>
+                <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+                <span>Edit visual</span>
+              </ItemComp>
+            )}
+            {onDuplicateWidget && (
+              <ItemComp onClick={onDuplicateWidget}>
+                <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                <span>Duplicate visual</span>
+              </ItemComp>
+            )}
+            {onDeleteWidget && (
+              <ItemComp variant="destructive" onClick={onDeleteWidget}>
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Delete visual</span>
+              </ItemComp>
+            )}
+          </GroupComp>
+        </>
+      )}
+    </>
+  );
+
   return (
-    <div
-      ref={boxRef}
-      id={id}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      style={{
-        gridColumn: typeof window !== "undefined" && window.innerWidth >= 768 ? `span ${colSpanState} / span ${colSpanState}` : undefined,
-        gridRow: typeof window !== "undefined" && window.innerWidth >= 768 && rowSpanState === 2 ? "span 2" : undefined,
-        height: isCollapsed ? "auto" : boxHeight ? `${boxHeight}px` : undefined,
-        minHeight: isCollapsed ? undefined : boxHeight ? `${boxHeight}px` : minHeight ? `${minHeight}px` : rowSpanState === 2 ? "440px" : "auto",
-      }}
-      className={`min-w-0 rounded-xl border border-border bg-card shadow-surface flex flex-col transition-[border-color,background-color] duration-150 group/box relative ${colSpanClass} ${
-        rowSpanState === 2 ? "lg:row-span-2" : "lg:row-span-1"
-      } ${
-        isResizing ? "ring-2 ring-primary/40 select-none" : ""
-      }`}
-    >
+    <ContextMenu>
+      <ContextMenuTrigger
+        render={
+          <div
+            ref={boxRef}
+            id={id}
+            onDragOver={onDragOver}
+            onDrop={onDrop}
+            style={{
+              gridColumn: typeof window !== "undefined" && window.innerWidth >= 768 ? `span ${colSpanState} / span ${colSpanState}` : undefined,
+              gridRow: typeof window !== "undefined" && window.innerWidth >= 768 && rowSpanState === 2 ? "span 2" : undefined,
+              height: isCollapsed ? "auto" : boxHeight ? `${boxHeight}px` : undefined,
+              minHeight: isCollapsed ? undefined : boxHeight ? `${boxHeight}px` : minHeight ? `${minHeight}px` : rowSpanState === 2 ? "440px" : "auto",
+            }}
+            className={`min-w-0 rounded-xl border border-border bg-card shadow-surface flex flex-col transition-[border-color,background-color] duration-150 group/box relative ${colSpanClass} ${
+              rowSpanState === 2 ? "lg:row-span-2" : "lg:row-span-1"
+            } ${
+              isResizing ? "ring-2 ring-primary/40 select-none" : ""
+            }`}
+          />
+        }
+      >
       {/* Box Header Toolbar */}
       <div className="px-3 py-2 border-b border-border bg-card/90 flex flex-wrap items-center justify-between gap-2 select-none">
         {/* Left: Notion Chevron Collapse/Expand, Drag Handle, Icon Badge, Title, Item Count */}
@@ -1211,102 +1336,7 @@ export function DashboardWidgetBox({
               </DropdownMenuTrigger>
 
               <DropdownMenuContent align="end" sideOffset={6} className="w-48">
-                <DropdownMenuItem
-                  onClick={() => {
-                    const baseConfig = widgetConfig || {};
-                    window.dispatchEvent(
-                      new CustomEvent("markly-open-save-preset-dialog", {
-                        detail: {
-                          name: title,
-                          category: "box",
-                          sourceLocation: `Visual Box: ${title}`,
-                          data: {
-                            ...baseConfig,
-                            id,
-                            title,
-                            colSpan: colSpanState,
-                            rowSpan: rowSpanState,
-                            boxHeight,
-                            itemLimit: activeLimit,
-                            viewMode: viewMode || baseConfig.viewMode,
-                            cardCoverStyle: boxCoverStyle,
-                            category: baseConfig.category || baseConfig.kind || "chart_studio",
-                            kind: baseConfig.kind || baseConfig.category || "custom",
-                            siteConfig: baseConfig.siteConfig,
-                            plotConfig: baseConfig.plotConfig,
-                            chartConfig: baseConfig.chartConfig || baseConfig.vizConfig,
-                            intelConfig: baseConfig.intelConfig,
-                          },
-                        },
-                      })
-                    );
-                  }}
-                >
-                  <Box className="h-3.5 w-3.5 text-primary" />
-                  <span>Save as Preset Box...</span>
-                </DropdownMenuItem>
-
-                <DropdownMenuItem onClick={(e) => handleTogglePin(e)}>
-                  <Pin className={`h-3.5 w-3.5 ${isPinned ? "fill-amber-500 text-amber-500" : "text-muted-foreground"}`} />
-                  <span>{isPinned ? "Unpin Box" : "Pin Box (Lock Size)"}</span>
-                </DropdownMenuItem>
-
-                <DropdownMenuSeparator />
-
-                <DropdownMenuItem onClick={toggleRowSpan}>
-                  <Columns3 className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span>{rowSpanState === 2 ? "Standard 1x Height" : "Bento 2x Tall (1:2)"}</span>
-                </DropdownMenuItem>
-
-                <DropdownMenuItem onClick={handleSetCustomDefault}>
-                  <BookmarkCheck className="h-3.5 w-3.5 text-primary" />
-                  <span>Set as custom default</span>
-                </DropdownMenuItem>
-
-                {hasCustomDefault && (
-                  <DropdownMenuItem onClick={handleResetBoxDimensions} className="text-primary">
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>Reset to custom default</span>
-                  </DropdownMenuItem>
-                )}
-
-                {hasCustomDefault && (
-                  <DropdownMenuItem variant="destructive" onClick={handleClearCustomDefault}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span>Clear custom default</span>
-                  </DropdownMenuItem>
-                )}
-
-                {!hasCustomDefault && hasCustomDimensions && (
-                  <DropdownMenuItem onClick={handleResetBoxDimensions} className="text-primary">
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>Reset default size</span>
-                  </DropdownMenuItem>
-                )}
-
-                {(onEditWidget || onDuplicateWidget || onDeleteWidget) && (
-                  <>
-                    <DropdownMenuSeparator />
-                    {onEditWidget && (
-                      <DropdownMenuItem onClick={onEditWidget}>
-                        <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-                        <span>Edit visual</span>
-                      </DropdownMenuItem>
-                    )}
-                    {onDuplicateWidget && (
-                      <DropdownMenuItem onClick={onDuplicateWidget}>
-                        <Copy className="h-3.5 w-3.5 text-muted-foreground" />
-                        <span>Duplicate visual</span>
-                      </DropdownMenuItem>
-                    )}
-                    {onDeleteWidget && (
-                      <DropdownMenuItem variant="destructive" onClick={onDeleteWidget}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>Delete visual</span>
-                      </DropdownMenuItem>
-                    )}
-                  </>
-                )}
+                {renderBoxMenuItems(DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator)}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -1508,7 +1538,11 @@ export function DashboardWidgetBox({
           )}
         </>
       )}
-    </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-48">
+        {renderBoxMenuItems(ContextMenuGroup, ContextMenuItem, ContextMenuSeparator)}
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 

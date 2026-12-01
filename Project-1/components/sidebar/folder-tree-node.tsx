@@ -8,9 +8,18 @@ import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import {
+  ContextMenu,
+  ContextMenuTrigger,
+  ContextMenuContent,
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuSeparator,
+} from "@/components/ui/context-menu";
 
 interface FolderTreeNodeProps {
   node: FolderTreeNode;
@@ -56,7 +65,6 @@ export function FolderTreeNodeComponent({
   }, [forceExpanded]);
   const [isEditing, setIsEditing] = React.useState(false);
   const [editName, setEditName] = React.useState(node.name);
-  const [menuOpen, setMenuOpen] = React.useState(false);
   const [dropIndicator, setDropIndicator] = React.useState<"inside" | "before" | "after" | null>(null);
 
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -161,34 +169,91 @@ export function FolderTreeNodeComponent({
   const isActive = activeFolderId === node.id;
   const hasChildren = node.children && node.children.length > 0;
 
+  const renderFolderMenu = (
+    GroupComp: typeof DropdownMenuGroup | typeof ContextMenuGroup,
+    ItemComp: typeof DropdownMenuItem | typeof ContextMenuItem,
+    SepComp: typeof DropdownMenuSeparator | typeof ContextMenuSeparator
+  ) => (
+    <>
+      <GroupComp>
+        {onAddBookmarkToFolder && (
+          <ItemComp onClick={() => onAddBookmarkToFolder(node.id)}>
+            <Plus className="h-4 w-4 text-muted-foreground" />
+            <span>Add bookmark</span>
+          </ItemComp>
+        )}
+        <ItemComp onClick={() => onNewSubfolder(node.id)}>
+          <Plus className="h-4 w-4 text-muted-foreground" />
+          <span>New subfolder</span>
+        </ItemComp>
+        <ItemComp onClick={() => setIsEditing(true)}>
+          <Edit2 className="h-4 w-4 text-muted-foreground" />
+          <span>Rename</span>
+        </ItemComp>
+        <ItemComp onClick={() => onMove?.(node)}>
+          <FolderInput className="h-4 w-4 text-muted-foreground" />
+          <span>Move folder</span>
+        </ItemComp>
+        {onCopy && (
+          <ItemComp onClick={() => onCopy(node)}>
+            <Copy className="h-4 w-4 text-muted-foreground" />
+            <span>Copy to...</span>
+          </ItemComp>
+        )}
+        <ItemComp onClick={() => onCustomize(node)}>
+          <Palette className="h-4 w-4 text-muted-foreground" />
+          <span>Change icon &amp; color</span>
+        </ItemComp>
+        <ItemComp onClick={() => onDuplicate(node.id)}>
+          <Copy className="h-4 w-4 text-muted-foreground" />
+          <span>Duplicate folder</span>
+        </ItemComp>
+        {onShare && (
+          <ItemComp onClick={() => onShare(node)}>
+            <Share2 className="h-4 w-4 text-primary" />
+            <span>Share Public Collection</span>
+          </ItemComp>
+        )}
+      </GroupComp>
+      <SepComp />
+      <GroupComp>
+        <ItemComp variant="destructive" onClick={() => onDelete(node)}>
+          <Trash2 className="h-4 w-4" />
+          <span>Delete folder</span>
+        </ItemComp>
+      </GroupComp>
+    </>
+  );
+
   return (
     <div className="space-y-0.5 select-none">
-      <div
-        draggable={!isEditing}
-        onDragStart={handleDragStart}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          setMenuOpen(true);
-        }}
-        onClick={() => !isEditing && onSelect(node.id, hasChildren)}
-        style={{ paddingLeft: `${depth * 14 + 6}px` }}
-        className={`group relative flex items-center gap-1.5 py-1 pr-2 rounded-md cursor-pointer transition-colors duration-150 ease-out text-xs ${
-          isActive
-            ? "bg-accent font-medium text-accent-foreground"
-            : "hover:bg-accent/70 text-muted-foreground hover:text-foreground"
-        } ${
-          dropIndicator === "inside"
-            ? "ring-1 ring-primary bg-primary/10"
-            : dropIndicator === "before"
-            ? "border-t border-primary"
-            : dropIndicator === "after"
-            ? "border-b border-primary"
-            : ""
-        }`}
-      >
+      <ContextMenu>
+        <ContextMenuTrigger
+          render={
+            <div
+              draggable={!isEditing}
+              onDragStart={handleDragStart}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => !isEditing && onSelect(node.id, hasChildren)}
+              style={{ paddingLeft: `${depth * 14 + 6}px` }}
+              className={`group relative flex items-center gap-1.5 py-1 pr-2 rounded-md cursor-pointer transition-colors duration-150 ease-out text-xs ${
+                isActive
+                  ? "bg-accent font-medium text-accent-foreground"
+                  : "hover:bg-accent/70 text-muted-foreground hover:text-foreground"
+              } ${
+                dropIndicator === "inside"
+                  ? "ring-1 ring-primary bg-primary/10"
+                  : dropIndicator === "before"
+                  ? "border-t border-primary"
+                  : dropIndicator === "after"
+                  ? "border-b border-primary"
+                  : ""
+              }`}
+            />
+          }
+        >
         {/* Expand / Collapse Chevron */}
         <button
           type="button"
@@ -263,7 +328,7 @@ export function FolderTreeNodeComponent({
                 <Plus className="h-3.5 w-3.5" />
               </button>
             )}
-            <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+            <DropdownMenu>
               <DropdownMenuTrigger
                 asChild
                 onClick={(e) => e.stopPropagation()}
@@ -283,54 +348,16 @@ export function FolderTreeNodeComponent({
                 className="w-52"
                 onClick={(e) => e.stopPropagation()}
               >
-                {onAddBookmarkToFolder && (
-                  <DropdownMenuItem onClick={() => onAddBookmarkToFolder(node.id)}>
-                    <Plus className="h-4 w-4 text-muted-foreground" />
-                    <span>Add bookmark</span>
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onClick={() => onNewSubfolder(node.id)}>
-                  <Plus className="h-4 w-4 text-muted-foreground" />
-                  <span>New subfolder</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setIsEditing(true)}>
-                  <Edit2 className="h-4 w-4 text-muted-foreground" />
-                  <span>Rename</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onMove?.(node)}>
-                  <FolderInput className="h-4 w-4 text-muted-foreground" />
-                  <span>Move folder</span>
-                </DropdownMenuItem>
-                {onCopy && (
-                  <DropdownMenuItem onClick={() => onCopy(node)}>
-                    <Copy className="h-4 w-4 text-muted-foreground" />
-                    <span>Copy to...</span>
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onClick={() => onCustomize(node)}>
-                  <Palette className="h-4 w-4 text-muted-foreground" />
-                  <span>Change icon &amp; color</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onDuplicate(node.id)}>
-                  <Copy className="h-4 w-4 text-muted-foreground" />
-                  <span>Duplicate folder</span>
-                </DropdownMenuItem>
-                {onShare && (
-                  <DropdownMenuItem onClick={() => onShare(node)}>
-                    <Share2 className="h-4 w-4 text-primary" />
-                    <span>Share Public Collection</span>
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onClick={() => onDelete(node)}>
-                  <Trash2 className="h-4 w-4" />
-                  <span>Delete folder</span>
-                </DropdownMenuItem>
+                {renderFolderMenu(DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator)}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         )}
-      </div>
+        </ContextMenuTrigger>
+        <ContextMenuContent className="w-52" onClick={(e) => e.stopPropagation()}>
+          {renderFolderMenu(ContextMenuGroup, ContextMenuItem, ContextMenuSeparator)}
+        </ContextMenuContent>
+      </ContextMenu>
 
       {/* Nested Subfolders Render */}
       {hasChildren && expanded && (

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Folder, Star, Archive, ArchiveRestore, Trash2, Download, X, Search, ChevronRight, ChevronDown, Copy, Inbox } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import type { Folder as FolderType } from "@/server/db/schema";
 
@@ -36,28 +37,6 @@ export function BulkActionBar({
   const [folderSearch, setFolderSearch] = React.useState("");
   const [copyFolderSearch, setCopyFolderSearch] = React.useState("");
   const [expandedFolderIds, setExpandedFolderIds] = React.useState<Set<string>>(new Set());
-  const dropdownRef = React.useRef<HTMLDivElement>(null);
-  const copyDropdownRef = React.useRef<HTMLDivElement>(null);
-  const searchInputRef = React.useRef<HTMLInputElement>(null);
-  const copySearchInputRef = React.useRef<HTMLInputElement>(null);
-
-  // Close on outside click
-  React.useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setMoveDropdownOpen(false);
-      }
-      if (copyDropdownRef.current && !copyDropdownRef.current.contains(e.target as Node)) {
-        setCopyDropdownOpen(false);
-      }
-    }
-    if (moveDropdownOpen || copyDropdownOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      if (moveDropdownOpen) setTimeout(() => searchInputRef.current?.focus(), 50);
-      if (copyDropdownOpen) setTimeout(() => copySearchInputRef.current?.focus(), 50);
-    }
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [moveDropdownOpen, copyDropdownOpen]);
 
   // Hierarchical folder tree
   const folderTree = React.useMemo(() => {
@@ -159,53 +138,114 @@ export function BulkActionBar({
       </div>
 
       <div className="flex items-center gap-1.5">
-        {/* Move to folder thread dropdown */}
-        <div className="relative" ref={dropdownRef}>
-          <Button
-            size="sm"
-            variant="outline"
-            className="text-xs h-7 gap-1"
-            onClick={() => {
-              setMoveDropdownOpen(!moveDropdownOpen);
-              setCopyDropdownOpen(false);
-            }}
-          >
-            <Folder className="h-3 w-3 text-muted-foreground" />
-            <span>Move to...</span>
-          </Button>
+        {/* Move to folder thread popover */}
+        <Popover open={moveDropdownOpen} onOpenChange={setMoveDropdownOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-xs h-7 gap-1"
+            >
+              <Folder className="h-3 w-3 text-muted-foreground" />
+              <span>Move to...</span>
+            </Button>
+          </PopoverTrigger>
 
-          {moveDropdownOpen && (
-            <div className="absolute bottom-full left-0 z-50 mb-2 flex w-64 flex-col gap-2 mk-menu text-xs">
-              {/* Search Bar */}
+          <PopoverContent side="top" align="start" sideOffset={8} className="w-64 p-2 text-xs flex flex-col gap-2">
+            {/* Search Bar */}
+            <div className="relative">
+              <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <input
+                type="text"
+                autoFocus
+                placeholder="Search destination folder..."
+                value={folderSearch}
+                onChange={(e) => setFolderSearch(e.target.value)}
+                className="w-full pl-7 pr-6 py-1 text-xs rounded-md bg-secondary border-none text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+              {folderSearch && (
+                <button
+                  type="button"
+                  onClick={() => setFolderSearch("")}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+
+            {/* Scrollable Tree Container */}
+            <div className="overflow-y-auto max-h-56 space-y-0.5 pr-1">
+              {/* Unsorted (Inbox) Option */}
+              <button
+                type="button"
+                onClick={() => {
+                  setMoveDropdownOpen(false);
+                  onBulkMove(null);
+                }}
+                className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-muted text-left cursor-pointer transition-colors"
+              >
+                <Inbox className="h-4 w-4 text-muted-foreground" />
+                <span className="font-medium text-foreground">
+                  Unsorted (Inbox)
+                </span>
+              </button>
+
+              <div className="h-px bg-border my-1" />
+
+              {/* Folder Thread Nodes */}
+              {folderTree.map((root) =>
+                renderFolderItem(root, 0, (folderId) => {
+                  setMoveDropdownOpen(false);
+                  onBulkMove(folderId);
+                }, folderSearch)
+              )}
+            </div>
+          </PopoverContent>
+        </Popover>
+
+        {/* Copy to folder thread popover */}
+        {onBulkCopy && (
+          <Popover open={copyDropdownOpen} onOpenChange={setCopyDropdownOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-xs h-7 gap-1"
+              >
+                <Copy className="h-3 w-3 text-muted-foreground" />
+                <span>Copy to...</span>
+              </Button>
+            </PopoverTrigger>
+
+            <PopoverContent side="top" align="start" sideOffset={8} className="w-64 p-2 text-xs flex flex-col gap-2">
               <div className="relative">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                 <input
-                  ref={searchInputRef}
                   type="text"
-                  placeholder="Search destination folder..."
-                  value={folderSearch}
-                  onChange={(e) => setFolderSearch(e.target.value)}
+                  autoFocus
+                  placeholder="Copy to destination folder..."
+                  value={copyFolderSearch}
+                  onChange={(e) => setCopyFolderSearch(e.target.value)}
                   className="w-full pl-7 pr-6 py-1 text-xs rounded-md bg-secondary border-none text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                 />
-                {folderSearch && (
+                {copyFolderSearch && (
                   <button
                     type="button"
-                    onClick={() => setFolderSearch("")}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    onClick={() => setCopyFolderSearch("")}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     <X className="h-3 w-3" />
                   </button>
                 )}
               </div>
 
-              {/* Scrollable Tree Container */}
               <div className="overflow-y-auto max-h-56 space-y-0.5 pr-1">
-                {/* Unsorted (Inbox) Option */}
                 <button
                   type="button"
                   onClick={() => {
-                    setMoveDropdownOpen(false);
-                    onBulkMove(null);
+                    setCopyDropdownOpen(false);
+                    onBulkCopy(null);
                   }}
                   className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-muted text-left cursor-pointer transition-colors"
                 >
@@ -217,84 +257,15 @@ export function BulkActionBar({
 
                 <div className="h-px bg-border my-1" />
 
-                {/* Folder Thread Nodes */}
                 {folderTree.map((root) =>
                   renderFolderItem(root, 0, (folderId) => {
-                    setMoveDropdownOpen(false);
-                    onBulkMove(folderId);
-                  }, folderSearch)
+                    setCopyDropdownOpen(false);
+                    onBulkCopy(folderId);
+                  }, copyFolderSearch)
                 )}
               </div>
-            </div>
-          )}
-        </div>
-
-        {/* Copy to folder thread dropdown */}
-        {onBulkCopy && (
-          <div className="relative" ref={copyDropdownRef}>
-            <Button
-              size="sm"
-              variant="outline"
-              className="text-xs h-7 gap-1"
-              onClick={() => {
-                setCopyDropdownOpen(!copyDropdownOpen);
-                setMoveDropdownOpen(false);
-              }}
-            >
-              <Copy className="h-3 w-3 text-muted-foreground" />
-              <span>Copy to...</span>
-            </Button>
-
-            {copyDropdownOpen && (
-              <div className="absolute bottom-full left-0 z-50 mb-2 flex w-64 flex-col gap-2 mk-menu text-xs">
-                <div className="relative">
-                  <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                  <input
-                    ref={copySearchInputRef}
-                    type="text"
-                    placeholder="Copy to destination folder..."
-                    value={copyFolderSearch}
-                    onChange={(e) => setCopyFolderSearch(e.target.value)}
-                    className="w-full pl-7 pr-6 py-1 text-xs rounded-md bg-secondary border-none text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                  />
-                  {copyFolderSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setCopyFolderSearch("")}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-
-                <div className="overflow-y-auto max-h-56 space-y-0.5 pr-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCopyDropdownOpen(false);
-                      onBulkCopy(null);
-                    }}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-muted text-left cursor-pointer transition-colors"
-                  >
-                    <Inbox className="h-4 w-4 text-muted-foreground" />
-                    <span className="font-medium text-foreground">
-                      Unsorted (Inbox)
-                    </span>
-                  </button>
-
-                  <div className="h-px bg-border my-1" />
-
-                  {folderTree.map((root) =>
-                    renderFolderItem(root, 0, (folderId) => {
-                      setCopyDropdownOpen(false);
-                      onBulkCopy(folderId);
-                    }, copyFolderSearch)
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
+            </PopoverContent>
+          </Popover>
         )}
 
         {/* Favorite */}

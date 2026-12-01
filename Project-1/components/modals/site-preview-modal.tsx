@@ -10,6 +10,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   ExternalLink,
   Star,
   Copy,
@@ -159,9 +168,7 @@ export function SitePreviewModal({
   const [tagsSaving, setTagsSaving] = React.useState(false);
 
   // 2.4: 1-Click Formatted Citations & Markdown Copy state
-  const [copyMenuOpen, setCopyMenuOpen] = React.useState(false);
   const [copiedFormat, setCopiedFormat] = React.useState<string | null>(null);
-  const copyMenuRef = React.useRef<HTMLDivElement>(null);
 
   // Advanced Feature States: Tabs, Notes, and Wayback Healer
   const [activeModalTab, setActiveModalTab] = React.useState<"overview" | "notes">("overview");
@@ -204,18 +211,6 @@ export function SitePreviewModal({
   const [isHealing, setIsHealing] = React.useState(false);
   const [healSuccess, setHealSuccess] = React.useState(false);
 
-  React.useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (copyMenuRef.current && !copyMenuRef.current.contains(e.target as Node)) {
-        setCopyMenuOpen(false);
-      }
-    }
-    if (copyMenuOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => document.removeEventListener("mousedown", handleClickOutside);
-    }
-  }, [copyMenuOpen]);
-
   // Sync state whenever bookmark changes
   React.useEffect(() => {
     if (bookmark) {
@@ -228,7 +223,6 @@ export function SitePreviewModal({
       setSnapshotError(false);
       setIsAddingTag(false);
       setNewTagInput("");
-      setCopyMenuOpen(false);
       setCopiedFormat(null);
       setPersonalNotes((bookmark as any).notes || "");
       setIsEditingNotes(false);
@@ -433,7 +427,6 @@ export function SitePreviewModal({
       await navigator.clipboard.writeText(text);
       setCopiedFormat(type);
       setTimeout(() => setCopiedFormat(null), 2000);
-      setCopyMenuOpen(false);
     } catch (e) {
       console.error("Copy error:", e);
     }
@@ -672,69 +665,53 @@ export function SitePreviewModal({
               </Button>
 
               {/* 2.4: 1-Click Formatted Citations & Markdown Copy */}
-              <div ref={copyMenuRef} className="relative">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCopyMenuOpen((prev) => !prev)}
-                  className="h-8 px-2 sm:px-2.5 text-xs gap-1 cursor-pointer border-border hover:bg-secondary"
-                  title="Copy citation or formatted link (Markdown, HTML, BibTeX, URL)"
-                >
-                  {copiedFormat ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
-                      <span className="text-emerald-600 font-medium">Copied {copiedFormat}!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      <span className="hidden md:inline">Copy</span>
-                      <ChevronDown className="h-3 w-3 text-muted-foreground" />
-                    </>
-                  )}
-                </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 px-2 sm:px-2.5 text-xs gap-1 cursor-pointer border-border hover:bg-secondary"
+                    title="Copy citation or formatted link (Markdown, HTML, BibTeX, URL)"
+                  >
+                    {copiedFormat ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        <span className="text-emerald-600 font-medium">Copied {copiedFormat}!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span className="hidden md:inline">Copy</span>
+                        <ChevronDown className="h-3 w-3 text-muted-foreground" />
+                      </>
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
 
-                {copyMenuOpen && (
-                  <div className="absolute right-0 top-full z-50 mt-1.5 w-52 mk-menu text-xs">
-                    <div className="px-2 py-1 text-2xs font-medium text-muted-foreground border-b border-border/50 mb-1">
-                      Copy Link / Citation
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyCitation("url")}
-                      className="w-full text-left px-2 py-1.5 rounded hover:bg-secondary cursor-pointer flex items-center justify-between"
-                    >
-                      <span className="font-medium text-foreground">Plain URL</span>
+                <DropdownMenuContent align="end" sideOffset={6} className="w-56">
+                  <DropdownMenuLabel className="text-2xs">Copy Link / Citation</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem onClick={() => handleCopyCitation("url")} className="justify-between">
+                      <span className="font-medium">Plain URL</span>
                       <span className="font-mono text-3xs text-muted-foreground">https://...</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyCitation("markdown")}
-                      className="w-full text-left px-2 py-1.5 rounded hover:bg-secondary cursor-pointer flex items-center justify-between"
-                    >
-                      <span className="font-medium text-foreground">Markdown Link</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleCopyCitation("markdown")} className="justify-between">
+                      <span className="font-medium">Markdown Link</span>
                       <span className="font-mono text-3xs text-muted-foreground">[Title](url)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyCitation("html")}
-                      className="w-full text-left px-2 py-1.5 rounded hover:bg-secondary cursor-pointer flex items-center justify-between"
-                    >
-                      <span className="font-medium text-foreground">HTML Link</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleCopyCitation("html")} className="justify-between">
+                      <span className="font-medium">HTML Link</span>
                       <span className="font-mono text-3xs text-muted-foreground">&lt;a&gt;...&lt;/a&gt;</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyCitation("bibtex")}
-                      className="w-full text-left px-2 py-1.5 rounded hover:bg-secondary cursor-pointer flex items-center justify-between"
-                    >
-                      <span className="font-medium text-foreground">BibTeX Citation</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleCopyCitation("bibtex")} className="justify-between">
+                      <span className="font-medium">BibTeX Citation</span>
                       <span className="font-mono text-3xs text-muted-foreground">@misc</span>
-                    </button>
-                  </div>
-                )}
-              </div>
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               {/* Native Open External Link */}
               <a

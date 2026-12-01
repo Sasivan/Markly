@@ -23,8 +23,10 @@ export const DialogTrigger = DialogPrimitive.Trigger;
 
 export const DialogContent = React.forwardRef<
   HTMLDivElement,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Popup>
->(({ className, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Popup> & {
+    showCloseButton?: boolean;
+  }
+>(({ className, children, showCloseButton = false, ...props }, ref) => (
   <DialogPrimitive.Portal>
     <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/55 transition-opacity duration-150 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
@@ -42,6 +44,7 @@ export const DialogContent = React.forwardRef<
         {...props}
       >
         {children}
+        {showCloseButton && <DialogClose />}
       </DialogPrimitive.Popup>
     </div>
   </DialogPrimitive.Portal>

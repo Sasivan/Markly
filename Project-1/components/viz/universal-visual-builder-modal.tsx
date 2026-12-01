@@ -9,6 +9,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input, Select } from "@/components/ui/input";
 import {
   Compass,
   BarChart3,
@@ -1296,7 +1297,7 @@ export function UniversalVisualBuilderModal({
                   <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground block">
                     1. Content Source
                   </span>
-                  <select
+                  <Select
                     value={siteSource}
                     onChange={(e) => {
                       setT1PresetId(null);
@@ -1312,7 +1313,7 @@ export function UniversalVisualBuilderModal({
                         {s.label} — {s.desc}
                       </option>
                     ))}
-                  </select>
+                  </Select>
 
                   {siteSource === "folder" && (
                     <div className="space-y-2 pt-1">
@@ -1343,7 +1344,7 @@ export function UniversalVisualBuilderModal({
 
                   {siteSource === "tag" && (
                     <div className="pt-1">
-                      <select
+                      <Select
                         value={selectedTag}
                         onChange={(e) => {
                           setT1PresetId(null);
@@ -1357,7 +1358,7 @@ export function UniversalVisualBuilderModal({
                             #{t}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </div>
                   )}
                 </div>
@@ -1395,7 +1396,7 @@ export function UniversalVisualBuilderModal({
 
                   <div className="space-y-1 pt-1">
                     <label className="text-2xs font-medium text-foreground block">Sites to Show</label>
-                    <select
+                    <Select
                       value={String(siteLimit)}
                       onChange={(e) => {
                         setT1PresetId(null);
@@ -1409,7 +1410,7 @@ export function UniversalVisualBuilderModal({
                           {opt.label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                     <p className="text-3xs text-muted-foreground">
                       Auto-Fit dynamically adjusts the number of visible sites to fit the widget box dimensions.
                     </p>
@@ -1420,7 +1421,7 @@ export function UniversalVisualBuilderModal({
                   <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground block">
                     3. Sorting
                   </span>
-                  <select
+                  <Select
                     value={siteSortBy}
                     onChange={(e) => {
                       setT1PresetId(null);
@@ -1433,7 +1434,7 @@ export function UniversalVisualBuilderModal({
                         {opt.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
             )}
@@ -1477,7 +1478,7 @@ export function UniversalVisualBuilderModal({
                 <div className="space-y-3 p-3 rounded-xl border border-border/60 bg-secondary/10">
                   <div className="space-y-1">
                     <label className="text-2xs font-semibold text-foreground block">Plot Type</label>
-                    <select
+                    <Select
                       value={plotType}
                       onChange={(e) => handleSelectPlotType(e.target.value as CuratedPlotType)}
                       className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-xs font-medium text-foreground"
@@ -1487,7 +1488,7 @@ export function UniversalVisualBuilderModal({
                           {p.label} — {p.purpose}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1495,7 +1496,7 @@ export function UniversalVisualBuilderModal({
                       <label className="text-2xs font-semibold text-foreground block">
                         {plotMeta.requiresTemporal ? "Time Dimension (Required)" : "Primary Dimension"}
                       </label>
-                      <select
+                      <Select
                         value={plotDimension}
                         onChange={(e) => {
                           setT2PresetId(null);
@@ -1508,12 +1509,12 @@ export function UniversalVisualBuilderModal({
                             {d.label}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </div>
 
                     <div className="space-y-1">
                       <label className="text-2xs font-semibold text-foreground block">Measure</label>
-                      <select
+                      <Select
                         value={plotMeasure}
                         onChange={(e) => {
                           setT2PresetId(null);
@@ -1531,7 +1532,7 @@ export function UniversalVisualBuilderModal({
                             {m.label}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </div>
                   </div>
 
@@ -1540,7 +1541,7 @@ export function UniversalVisualBuilderModal({
                       <label className="text-2xs font-semibold text-foreground block">
                         Series Group (Required)
                       </label>
-                      <select
+                      <Select
                         value={plotGroup === "none" ? "" : plotGroup}
                         onChange={(e) => {
                           setT2PresetId(null);
@@ -1553,14 +1554,14 @@ export function UniversalVisualBuilderModal({
                             {g.label}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </div>
                   )}
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     <div className="space-y-1">
                       <label className="text-2xs font-medium text-foreground block">Transform</label>
-                      <select
+                      <Select
                         value={plotTransform}
                         onChange={(e) => {
                           setT2PresetId(null);
@@ -1583,12 +1584,12 @@ export function UniversalVisualBuilderModal({
                             </option>
                           );
                         })}
-                      </select>
+                      </Select>
                     </div>
 
                     <div className="space-y-1">
                       <label className="text-2xs font-medium text-foreground block">Sort Order</label>
-                      <select
+                      <Select
                         value={plotSortOrder}
                         onChange={(e) => {
                           setT2PresetId(null);
@@ -1608,13 +1609,13 @@ export function UniversalVisualBuilderModal({
                             <option value="alpha">Alphabetical</option>
                           </>
                         )}
-                      </select>
+                      </Select>
                     </div>
 
                     {plotMeta.supportsTopN && (
                       <div className="space-y-1">
                         <label className="text-2xs font-medium text-foreground block">Top N Limit</label>
-                        <select
+                        <Select
                           value={String(plotLimit)}
                           onChange={(e) => {
                             setT2PresetId(null);
@@ -1628,7 +1629,7 @@ export function UniversalVisualBuilderModal({
                           <option value="12">Top 12</option>
                           <option value="20">Top 20</option>
                           <option value="all">All Categories</option>
-                        </select>
+                        </Select>
                       </div>
                     )}
                   </div>
@@ -1656,7 +1657,7 @@ export function UniversalVisualBuilderModal({
                       allowRoot={true}
                       rootLabel="All Folders"
                     />
-                    <select
+                    <Select
                       value={filterProtocol}
                       onChange={(e) => {
                         setT2PresetId(null);
@@ -1667,7 +1668,7 @@ export function UniversalVisualBuilderModal({
                       <option value="all">All Protocols (HTTPS &amp; HTTP)</option>
                       <option value="https">HTTPS Only</option>
                       <option value="http">HTTP Only</option>
-                    </select>
+                    </Select>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-xs pt-1">
                     <label className="flex items-center gap-1.5 cursor-pointer">
@@ -1714,7 +1715,7 @@ export function UniversalVisualBuilderModal({
                     Appearance
                   </span>
                   <div className="grid grid-cols-2 gap-2">
-                    <select
+                    <Select
                       value={plotColorScheme}
                       onChange={(e) => {
                         setT2PresetId(null);
@@ -1727,10 +1728,10 @@ export function UniversalVisualBuilderModal({
                       <option value="paired">Paired</option>
                       <option value="set2">Pastel Set 2</option>
                       <option value="viridis">Viridis</option>
-                    </select>
+                    </Select>
 
                     {plotMeta.supportsCurve && (
-                      <select
+                      <Select
                         value={plotCurve}
                         onChange={(e) => {
                           setT2PresetId(null);
@@ -1742,7 +1743,7 @@ export function UniversalVisualBuilderModal({
                         <option value="monotone-x">Curve: Monotone</option>
                         <option value="linear">Curve: Linear</option>
                         <option value="step">Curve: Step</option>
-                      </select>
+                      </Select>
                     )}
                   </div>
 
@@ -1812,7 +1813,7 @@ export function UniversalVisualBuilderModal({
                 <div className="space-y-3 p-3 rounded-xl border border-border/60 bg-secondary/10">
                   <div className="space-y-1">
                     <label className="text-2xs font-semibold text-foreground block">Chart Format</label>
-                    <select
+                    <Select
                       value={chartType}
                       onChange={(e) => handleSelectChartType(e.target.value as VizChartType)}
                       className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-xs font-medium text-foreground"
@@ -1822,7 +1823,7 @@ export function UniversalVisualBuilderModal({
                           {c.label} — {c.desc}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1831,7 +1832,7 @@ export function UniversalVisualBuilderModal({
                         <label className="text-2xs font-semibold text-foreground block">
                           {chartMeta.requiresTimeDimension ? "Date Dimension (Required)" : "Category / Dimension"}
                         </label>
-                        <select
+                        <Select
                           value={chartDimension}
                           onChange={(e) => {
                             setT3PresetId(null);
@@ -1852,13 +1853,13 @@ export function UniversalVisualBuilderModal({
                               {d.label}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                     )}
 
                     <div className={`space-y-1 ${!chartMeta.supportsDimension ? "sm:col-span-2" : ""}`}>
                       <label className="text-2xs font-semibold text-foreground block">Measure</label>
-                      <select
+                      <Select
                         value={chartMeasure}
                         onChange={(e) => {
                           setT3PresetId(null);
@@ -1871,7 +1872,7 @@ export function UniversalVisualBuilderModal({
                             {m.label}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </div>
                   </div>
 
@@ -1887,7 +1888,7 @@ export function UniversalVisualBuilderModal({
                       <label className="text-2xs font-semibold text-foreground block">
                         Breakdown Dimension (Required)
                       </label>
-                      <select
+                      <Select
                         value={chartSplitBy === "none" ? "" : chartSplitBy}
                         onChange={(e) => {
                           setT3PresetId(null);
@@ -1900,7 +1901,7 @@ export function UniversalVisualBuilderModal({
                             {s.label}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </div>
                   )}
 
@@ -1908,7 +1909,7 @@ export function UniversalVisualBuilderModal({
                     <div className="grid grid-cols-3 gap-2 pt-1">
                       <div className="space-y-1">
                         <label className="text-3xs font-medium text-muted-foreground block">Prefix</label>
-                        <input
+                        <Input
                           type="text"
                           value={chartValuePrefix}
                           onChange={(e) => {
@@ -1916,12 +1917,12 @@ export function UniversalVisualBuilderModal({
                             setChartValuePrefix(e.target.value);
                           }}
                           placeholder="e.g. $"
-                          className="w-full h-8 px-2 rounded-lg border border-border bg-background text-xs"
+                          className="bg-background"
                         />
                       </div>
                       <div className="space-y-1">
                         <label className="text-3xs font-medium text-muted-foreground block">Suffix</label>
-                        <input
+                        <Input
                           type="text"
                           value={chartValueSuffix}
                           onChange={(e) => {
@@ -1929,12 +1930,12 @@ export function UniversalVisualBuilderModal({
                             setChartValueSuffix(e.target.value);
                           }}
                           placeholder="e.g. +"
-                          className="w-full h-8 px-2 rounded-lg border border-border bg-background text-xs"
+                          className="bg-background"
                         />
                       </div>
                       <div className="space-y-1">
                         <label className="text-3xs font-medium text-muted-foreground block">Unit Label</label>
-                        <input
+                        <Input
                           type="text"
                           value={chartUnitLabel}
                           onChange={(e) => {
@@ -1942,7 +1943,7 @@ export function UniversalVisualBuilderModal({
                             setChartUnitLabel(e.target.value);
                           }}
                           placeholder="e.g. Bookmarks"
-                          className="w-full h-8 px-2 rounded-lg border border-border bg-background text-xs"
+                          className="bg-background"
                         />
                       </div>
                     </div>
@@ -1953,7 +1954,7 @@ export function UniversalVisualBuilderModal({
                       {chartMeta.supportsSort && (
                         <div className="space-y-1">
                           <label className="text-2xs font-medium text-foreground block">Sort</label>
-                          <select
+                          <Select
                             value={`${chartSortBy}:${chartSortDir}`}
                             onChange={(e) => {
                               setT3PresetId(null);
@@ -1967,7 +1968,7 @@ export function UniversalVisualBuilderModal({
                             <option value="measure:asc">Value (Low → High)</option>
                             <option value="dimension:asc">Name (A → Z)</option>
                             <option value="dimension:desc">Name (Z → A)</option>
-                          </select>
+                          </Select>
                         </div>
                       )}
 
@@ -1976,7 +1977,7 @@ export function UniversalVisualBuilderModal({
                           <label className="text-2xs font-medium text-foreground block">
                             {chartMeta.supportsTableLimit ? "Rows to Display" : chartType === "donut" ? "Slice Limit" : "Top N Limit"}
                           </label>
-                          <select
+                          <Select
                             value={chartLimit}
                             onChange={(e) => {
                               setT3PresetId(null);
@@ -1989,7 +1990,7 @@ export function UniversalVisualBuilderModal({
                                 {chartMeta.supportsTableLimit ? `${n} rows` : `Top ${n}`}
                               </option>
                             ))}
-                          </select>
+                          </Select>
                         </div>
                       )}
                     </div>
@@ -2057,7 +2058,7 @@ export function UniversalVisualBuilderModal({
                       allowRoot={true}
                       rootLabel="All Folders"
                     />
-                    <select
+                    <Select
                       value={chartFilterStatus}
                       onChange={(e) => {
                         setT3PresetId(null);
@@ -2069,11 +2070,11 @@ export function UniversalVisualBuilderModal({
                       <option value="alive">Alive Only</option>
                       <option value="dead">Dead Only</option>
                       <option value="pending">Pending Check</option>
-                    </select>
+                    </Select>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <select
+                    <Select
                       value={chartFilterFavorite}
                       onChange={(e) => {
                         setT3PresetId(null);
@@ -2083,8 +2084,8 @@ export function UniversalVisualBuilderModal({
                     >
                       <option value="all">All Bookmarks</option>
                       <option value="favorites_only">Starred Favorites Only</option>
-                    </select>
-                    <select
+                    </Select>
+                    <Select
                       value={chartFilterDateRange}
                       onChange={(e) => {
                         setT3PresetId(null);
@@ -2098,7 +2099,7 @@ export function UniversalVisualBuilderModal({
                       <option value="30d">Past 30 Days</option>
                       <option value="90d">Past 90 Days</option>
                       <option value="1y">Past Year</option>
-                    </select>
+                    </Select>
                   </div>
 
                   <label className="flex items-center gap-1.5 text-xs cursor-pointer">
@@ -2174,7 +2175,7 @@ export function UniversalVisualBuilderModal({
                     <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/50">
                       <div className="space-y-1">
                         <label className="text-3xs font-medium text-muted-foreground block">Max Tags</label>
-                        <select
+                        <Select
                           value={intelTagLimit}
                           onChange={(e) => {
                             setT4PresetId(null);
@@ -2185,11 +2186,11 @@ export function UniversalVisualBuilderModal({
                           {[15, 30, 50, 100].map((n) => (
                             <option key={n} value={n}>{n} tags</option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                       <div className="space-y-1">
                         <label className="text-3xs font-medium text-muted-foreground block">Min Count</label>
-                        <select
+                        <Select
                           value={intelMinTagCount}
                           onChange={(e) => {
                             setT4PresetId(null);
@@ -2200,11 +2201,11 @@ export function UniversalVisualBuilderModal({
                           {[1, 2, 3, 5].map((n) => (
                             <option key={n} value={n}>{n}+ sites</option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                       <div className="space-y-1">
                         <label className="text-3xs font-medium text-muted-foreground block">Sort</label>
-                        <select
+                        <Select
                           value={intelTagSort}
                           onChange={(e) => {
                             setT4PresetId(null);
@@ -2214,7 +2215,7 @@ export function UniversalVisualBuilderModal({
                         >
                           <option value="count">Count</option>
                           <option value="alpha">Alphabetical</option>
-                        </select>
+                        </Select>
                       </div>
                     </div>
                   )}
@@ -2223,7 +2224,7 @@ export function UniversalVisualBuilderModal({
                     <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/50">
                       <div className="space-y-1">
                         <label className="text-3xs font-medium text-muted-foreground block">Max Sites</label>
-                        <select
+                        <Select
                           value={intelWallLimit}
                           onChange={(e) => {
                             setT4PresetId(null);
@@ -2234,11 +2235,11 @@ export function UniversalVisualBuilderModal({
                           {[24, 48, 72, 120].map((n) => (
                             <option key={n} value={n}>{n} sites</option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                       <div className="space-y-1">
                         <label className="text-3xs font-medium text-muted-foreground block">Sort</label>
-                        <select
+                        <Select
                           value={intelWallSort}
                           onChange={(e) => {
                             setT4PresetId(null);
@@ -2249,11 +2250,11 @@ export function UniversalVisualBuilderModal({
                           <option value="visits">Most Visits</option>
                           <option value="recent">Recently Added</option>
                           <option value="alpha">Alphabetical</option>
-                        </select>
+                        </Select>
                       </div>
                       <div className="space-y-1">
                         <label className="text-3xs font-medium text-muted-foreground block">Density</label>
-                        <select
+                        <Select
                           value={intelWallDensity}
                           onChange={(e) => {
                             setT4PresetId(null);
@@ -2264,7 +2265,7 @@ export function UniversalVisualBuilderModal({
                           <option value="compact">Compact</option>
                           <option value="standard">Standard</option>
                           <option value="cozy">Cozy</option>
-                        </select>
+                        </Select>
                       </div>
                     </div>
                   )}
@@ -2544,19 +2545,19 @@ export function UniversalVisualBuilderModal({
         <div className="p-3.5 sm:px-6 border-t border-border bg-secondary/30 flex items-center justify-between gap-3 flex-shrink-0 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="mk-eyebrow hidden sm:inline">Place In:</span>
-            <select
+            <Select
               value={targetDestination.startsWith("folder:") ? "folder" : targetDestination}
               onChange={(e) => {
                 if (e.target.value === "folder") setTargetDestination(`folder:${folders[0]?.id || ""}`);
                 else setTargetDestination(e.target.value);
               }}
-              className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs font-semibold text-foreground cursor-pointer shadow-surface"
+              className="w-auto px-2.5 bg-background font-semibold cursor-pointer shadow-surface"
             >
               <option value="home">Dashboard Home</option>
               <option value="visuals">Visuals Studio Page</option>
               <option value="universal_folders">All Folders (Universal Sync)</option>
               <option value="folder">Custom Tab (Folder Collection)...</option>
-            </select>
+            </Select>
 
             {targetDestination.startsWith("folder:") && (
               <div className="w-52">
@@ -2573,7 +2574,7 @@ export function UniversalVisualBuilderModal({
             {(targetDestination === "universal_folders" || targetDestination.startsWith("folder:")) && (
               <div className="flex items-center gap-1.5 bg-background/80 px-2 py-1 rounded-lg border border-border">
                 <span className="text-2xs text-muted-foreground font-semibold">Tab:</span>
-                <select
+                <Select
                   value={targetTabMode === "custom_new" ? "__NEW_CUSTOM_TAB__" : selectedTargetTabId}
                   onChange={(e) => {
                     if (e.target.value === "__NEW_CUSTOM_TAB__") {
@@ -2583,7 +2584,7 @@ export function UniversalVisualBuilderModal({
                       setSelectedTargetTabId(e.target.value);
                     }
                   }}
-                  className="h-6 px-1.5 rounded border border-border/60 bg-secondary/50 text-foreground text-xs cursor-pointer font-medium"
+                  className="w-auto h-6 px-1.5 border-border/60 bg-secondary/50 cursor-pointer font-medium"
                 >
                   {availableDestinationTabs.map((t: any) => (
                     <option key={t.id} value={t.id}>
@@ -2591,14 +2592,14 @@ export function UniversalVisualBuilderModal({
                     </option>
                   ))}
                   <option value="__NEW_CUSTOM_TAB__">+ Create Custom Tab</option>
-                </select>
+                </Select>
                 {targetTabMode === "custom_new" && (
-                  <input
+                  <Input
                     type="text"
                     value={customTabName}
                     onChange={(e) => setCustomTabName(e.target.value)}
                     placeholder="New Tab Name..."
-                    className="h-6 w-32 px-2 text-xs rounded border border-primary/50 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="h-6 w-32 px-2 border-primary/50 bg-background"
                     autoFocus
                   />
                 )}

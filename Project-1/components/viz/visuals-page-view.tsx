@@ -32,6 +32,8 @@ import {
 } from "lucide-react";
 import { UniversalPresetHub } from "@/components/presets/universal-preset-hub";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Input, Select } from "@/components/ui/input";
 import type { BookmarkWithDetails, Folder as FolderType } from "@/server/db/schema";
 import type { HomeWidgetConfig } from "@/components/home/home-layout-modal";
 import type { VizConfig, VizChartType, VizDimension, VizMeasure } from "@/lib/viz";
@@ -1608,33 +1610,27 @@ export function VisualsPageView({
       </section>
 
       {/* Export to Folder / Page Tab Modal */}
-      {exportTargetVisual && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Export visual to folder or page tabs"
-            className="w-full max-w-md space-y-4 rounded-xl border border-border bg-card p-5 shadow-overlay motion-safe:animate-[mk-fade-in_140ms_ease-out]"
-          >
-            <div className="flex items-center justify-between border-b border-border/60 pb-3">
-              <div className="flex items-center gap-2">
-                <FolderPlus className="h-4 w-4 text-primary" />
-                <h3 className="text-sm font-semibold text-foreground">
-                  Export Visual to Folder / Page Tabs
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setExportTargetVisual(null)}
-                className="text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                ✕
-              </button>
+      <Dialog
+        open={Boolean(exportTargetVisual)}
+        onOpenChange={(open) => {
+          if (!open) setExportTargetVisual(null);
+        }}
+      >
+        <DialogContent className="max-w-md space-y-4 p-5">
+          <DialogHeader className="border-b border-border/60 pb-3">
+            <div className="flex items-center gap-2">
+              <FolderPlus className="h-4 w-4 text-primary" />
+              <DialogTitle className="text-sm font-semibold">
+                Export Visual to Folder / Page Tabs
+              </DialogTitle>
             </div>
+            <DialogDescription className="text-xs">
+              Select where to allocate &ldquo;{exportTargetVisual?.title}&rdquo;. You can add it to an existing tab or create a new tab.
+            </DialogDescription>
+          </DialogHeader>
 
-            <p className="text-xs text-muted-foreground">
-              Select where to allocate &ldquo;{exportTargetVisual.title}&rdquo;. You can add it to an existing tab or create a new tab.
-            </p>
+          {exportTargetVisual && (
+            <>
 
             {/* Destination Mode */}
             <div className="space-y-1.5">
@@ -1698,16 +1694,16 @@ export function VisualsPageView({
                 <label className="mk-eyebrow block">
                   Select Page Section
                 </label>
-                <select
+                <Select
                   value={exportPageKey}
                   onChange={(e) => setExportPageKey(e.target.value)}
-                  className="w-full h-8 px-2.5 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer"
+                  className="cursor-pointer"
                 >
                   <option value="page_all">All Sites (Main Library)</option>
                   <option value="page_favorites">Starred Favorites</option>
                   <option value="page_recent">Recently Visited</option>
                   <option value="page_unsorted">Inbox / Unsorted</option>
-                </select>
+                </Select>
               </div>
             )}
 
@@ -1727,20 +1723,18 @@ export function VisualsPageView({
               </div>
 
               {isNewTab ? (
-                <input
+                <Input
                   type="text"
                   placeholder="New tab name (e.g. Traffic Trends, SEO)"
                   value={newTabInput}
                   onChange={(e) => setNewTabInput(e.target.value)}
-                  className="w-full h-8 px-2.5 rounded-lg border border-border bg-card text-foreground text-xs"
                 />
               ) : (
-                <input
+                <Input
                   type="text"
                   placeholder="Tab name (defaults to 'Overview')"
                   value={exportTabName}
                   onChange={(e) => setExportTabName(e.target.value)}
-                  className="w-full h-8 px-2.5 rounded-lg border border-border bg-card text-foreground text-xs"
                 />
               )}
             </div>
@@ -1763,9 +1757,10 @@ export function VisualsPageView({
                 Confirm Allocation
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Universal Visual Builder Modal */}
       <UniversalVisualBuilderModal

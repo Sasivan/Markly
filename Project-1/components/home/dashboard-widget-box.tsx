@@ -449,6 +449,16 @@ export function DashboardWidgetBox({
 
   const activeLimit = itemLimit ?? internalLimit;
 
+  const [isMdViewport, setIsMdViewport] = React.useState(false);
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(min-width: 768px)");
+    const sync = () => setIsMdViewport(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
   const handleSelectLimit = (lim: WidgetItemLimit, shouldClose = false) => {
     setInternalLimit(lim);
     try {
@@ -843,28 +853,25 @@ export function DashboardWidgetBox({
   );
 
   return (
-    <ContextMenu>
-      <ContextMenuTrigger
-        render={
-          <div
-            ref={boxRef}
-            id={id}
-            onDragOver={onDragOver}
-            onDrop={onDrop}
-            style={{
-              gridColumn: typeof window !== "undefined" && window.innerWidth >= 768 ? `span ${colSpanState} / span ${colSpanState}` : undefined,
-              gridRow: typeof window !== "undefined" && window.innerWidth >= 768 && rowSpanState === 2 ? "span 2" : undefined,
-              height: isCollapsed ? "auto" : boxHeight ? `${boxHeight}px` : undefined,
-              minHeight: isCollapsed ? undefined : boxHeight ? `${boxHeight}px` : minHeight ? `${minHeight}px` : rowSpanState === 2 ? "440px" : "auto",
-            }}
-            className={`min-w-0 rounded-xl border border-border bg-card shadow-surface flex flex-col transition-[border-color,background-color] duration-150 group/box relative ${colSpanClass} ${
-              rowSpanState === 2 ? "lg:row-span-2" : "lg:row-span-1"
-            } ${
-              isResizing ? "ring-2 ring-primary/40 select-none" : ""
-            }`}
-          />
-        }
-      >
+    <div
+      ref={boxRef}
+      id={id}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+      style={{
+        gridColumn: isMdViewport ? `span ${colSpanState} / span ${colSpanState}` : undefined,
+        gridRow: isMdViewport && rowSpanState === 2 ? "span 2" : undefined,
+        height: isCollapsed ? "auto" : boxHeight ? `${boxHeight}px` : undefined,
+        minHeight: isCollapsed ? undefined : boxHeight ? `${boxHeight}px` : minHeight ? `${minHeight}px` : rowSpanState === 2 ? "440px" : "auto",
+      }}
+      className={`min-w-0 rounded-xl border border-border bg-card shadow-surface flex flex-col transition-[border-color,background-color] duration-150 group/box relative ${colSpanClass} ${
+        rowSpanState === 2 ? "lg:row-span-2" : "lg:row-span-1"
+      } ${
+        isResizing ? "ring-2 ring-primary/40 select-none" : ""
+      }`}
+    >
+      <ContextMenu>
+        <ContextMenuTrigger className="flex flex-1 flex-col min-h-0 w-full">
       {/* Box Header Toolbar */}
       <div className="px-3 py-2 border-b border-border bg-card/90 flex flex-wrap items-center justify-between gap-2 select-none">
         {/* Left: Notion Chevron Collapse/Expand, Drag Handle, Icon Badge, Title, Item Count */}
@@ -1538,11 +1545,12 @@ export function DashboardWidgetBox({
           )}
         </>
       )}
-      </ContextMenuTrigger>
-      <ContextMenuContent className="w-48">
-        {renderBoxMenuItems(ContextMenuGroup, ContextMenuItem, ContextMenuSeparator)}
-      </ContextMenuContent>
-    </ContextMenu>
+        </ContextMenuTrigger>
+        <ContextMenuContent className="w-48">
+          {renderBoxMenuItems(ContextMenuGroup, ContextMenuItem, ContextMenuSeparator)}
+        </ContextMenuContent>
+      </ContextMenu>
+    </div>
   );
 }
 

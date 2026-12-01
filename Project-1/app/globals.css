@@ -23,6 +23,12 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
@@ -77,6 +83,11 @@
     0 18px 44px -16px rgba(20, 18, 14, 0.28), 0 36px 80px -40px rgba(20, 18, 14, 0.36);
 
   --ease-out-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --duration-fast: 120ms;
+  --duration-normal: 160ms;
+  --control-h-sm: 1.75rem;
+  --control-h-md: 2rem;
+  --control-h-lg: 2.25rem;
 }
 
 @layer base {
@@ -100,6 +111,12 @@
     --accent-foreground: #1b1a17;
     --destructive: #b3261e;
     --destructive-foreground: #ffffff;
+    --success: #0f7b4f;
+    --success-foreground: #ffffff;
+    --warning: #b45309;
+    --warning-foreground: #ffffff;
+    --info: #2563eb;
+    --info-foreground: #ffffff;
 
     --border: #e3e0d8;
     --border-strong: #d3cfc4;
@@ -147,6 +164,12 @@
     --accent-foreground: #f3f1ea;
     --destructive: #e5534b;
     --destructive-foreground: #ffffff;
+    --success: #34d399;
+    --success-foreground: #06110c;
+    --warning: #f5b545;
+    --warning-foreground: #17110a;
+    --info: #60a5fa;
+    --info-foreground: #08111f;
 
     --border: #262622;
     --border-strong: #35352f;

@@ -39,6 +39,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  PageHeader,
+  PageHeaderContent,
+  PageTitle,
+  PageDescription,
+  PageActions,
+} from "@/components/ui/page-layout";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import {
@@ -422,16 +429,14 @@ export function SearchResultsView({
     <div className="mk-fade-in space-y-5 pb-12">
       {/* Search masthead: identity, live count and the query field itself. */}
       <div className="space-y-4 border-b border-border pb-5">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div className="space-y-1.5 min-w-0">
+        <PageHeader bordered={false}>
+          <PageHeaderContent className="space-y-1.5">
             <div className="mk-eyebrow flex items-center gap-2">
               <Search className="h-3 w-3" />
               <span>Reference search</span>
             </div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
-                Search results
-              </h1>
+              <PageTitle>Search results</PageTitle>
               <span className="mk-meta rounded-sm border border-border bg-muted/60 px-1.5 py-0.5 text-2xs">
                 {filteredResults.length} {filteredResults.length === 1 ? "match" : "matches"}
               </span>
@@ -441,13 +446,13 @@ export function SearchResultsView({
                 </span>
               )}
             </div>
-            <p className="mk-lede">
+            <PageDescription>
               Searching titles, notes, folder taxonomy, tags and domain intelligence.
-            </p>
-          </div>
+            </PageDescription>
+          </PageHeaderContent>
 
           {/* Save Preset Button */}
-          <div className="flex shrink-0 items-center gap-2">
+          <PageActions>
             <Button
               type="button"
               size="sm"
@@ -462,8 +467,8 @@ export function SearchResultsView({
               <Bookmark className="h-3.5 w-3.5 text-primary" />
               <span>Save as Preset</span>
             </Button>
-          </div>
-        </div>
+          </PageActions>
+        </PageHeader>
 
         {/* Live Search Query Input Bar */}
         <div className="relative flex items-center">

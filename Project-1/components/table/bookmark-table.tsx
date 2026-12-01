@@ -48,6 +48,7 @@ import {
 import { Input, Select } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { FilterGroup, PageToolbar, SearchToolbar } from "@/components/ui/page-layout";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DropdownMenu,
@@ -1509,9 +1510,9 @@ export function BookmarkTable({
       />
 
       {/* Table Controls Header: Search, Notion Filter, Sort, View Toggles & Columns */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <PageToolbar>
         {/* Left: Search Bar, Notion Filter & Sort */}
-        <div className="flex items-center gap-2 flex-1 min-w-[280px] max-w-xl">
+        <SearchToolbar className="min-w-[280px] max-w-xl">
           {/* Global Fuzzy Search Bar */}
           <div className="relative flex-1">
             <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-2.5 pointer-events-none" />
@@ -1850,10 +1851,10 @@ export function BookmarkTable({
               })}
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
+        </SearchToolbar>
 
         {/* Right: View Toggles & Columns */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <FilterGroup>
           {/* Sync Mode Toggle Button: Universal vs Custom/Independent for this folder/view */}
           <Button
             type="button"
@@ -2067,8 +2068,8 @@ export function BookmarkTable({
               })}
             </PopoverContent>
           </Popover>
-        </div>
-      </div>
+        </FilterGroup>
+      </PageToolbar>
 
       {/* Active Notion Filter Pills */}
       {columnFilters.length > 0 && (

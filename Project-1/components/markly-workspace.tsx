@@ -14,6 +14,12 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  PageHeader,
+  PageHeaderContent,
+  PageTitle,
+  PageDescription,
+} from "@/components/ui/page-layout";
 import { AppHeader } from "@/components/app-header";
 import { AddBookmarkModal } from "@/components/add-bookmark-modal";
 import { CommandPalette } from "@/components/command-palette";
@@ -1528,14 +1534,14 @@ export function MarklyWorkspace({
           ) : activeView === "graph" && !activeFolderId ? (
             /* Dedicated Obsidian Knowledge Graph View (Global) */
             <div className="flex-1 flex flex-col h-full min-h-0 gap-4">
-              <div className="flex flex-wrap items-end justify-between gap-3 shrink-0">
-                <div className="space-y-1">
-                  <h1 className="mk-page-title">Knowledge graph</h1>
-                  <p className="mk-lede">
+              <PageHeader bordered={false}>
+                <PageHeaderContent>
+                  <PageTitle>Knowledge graph</PageTitle>
+                  <PageDescription>
                     A force-directed map of domains, collections, bookmarks and shared tags.
-                  </p>
-                </div>
-              </div>
+                  </PageDescription>
+                </PageHeaderContent>
+              </PageHeader>
               <div className="flex-1 w-full h-[calc(100vh-210px)] min-h-[550px]">
                 <KnowledgeGraph
                   mode="global"

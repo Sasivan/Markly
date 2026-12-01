@@ -19,6 +19,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import {
+  PageHeaderContent,
+  PageTitle,
+  PageDescription,
+} from "@/components/ui/page-layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
@@ -276,7 +281,7 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
       {/* Sticky page header */}
       <div className="sticky top-0 z-10 border-b border-border bg-background px-4 py-4 sm:px-6 sm:py-5">
         <div className="mx-auto flex max-w-5xl flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="space-y-1.5">
+          <PageHeaderContent className="space-y-1.5">
             <div className="mk-eyebrow flex items-center gap-2 text-rose-600/80 dark:text-rose-400/80">
               <Trash2 className="h-3 w-3" />
               <span>Deleted items</span>
@@ -285,11 +290,11 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
                 {items.length} item{items.length !== 1 ? "s" : ""}
               </span>
             </div>
-            <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">Recycle bin</h1>
-            <p className="mk-lede">
+            <PageTitle>Recycle bin</PageTitle>
+            <PageDescription>
               Inspect or restore deleted folders and sites, or let the retention policy purge them.
-            </p>
-          </div>
+            </PageDescription>
+          </PageHeaderContent>
 
           {/* Retention Options & Empty Actions */}
           <div className="flex items-center gap-2.5 shrink-0 flex-wrap sm:flex-nowrap">

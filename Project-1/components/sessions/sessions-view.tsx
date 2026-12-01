@@ -18,6 +18,13 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  PageHeader,
+  PageHeaderContent,
+  PageTitle,
+  PageDescription,
+  PageActions,
+} from "@/components/ui/page-layout";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
 import type { BookmarkWithDetails, Folder } from "@/server/db/schema";
@@ -150,8 +157,8 @@ export function SessionsView({
   return (
     <div className="mk-fade-in mx-auto max-w-6xl space-y-5 pb-12">
       {/* Masthead */}
-      <div className="flex flex-col justify-between gap-4 border-b border-border pb-5 sm:flex-row sm:items-end">
-        <div className="space-y-2 min-w-0">
+      <PageHeader className="pb-5">
+        <PageHeaderContent className="space-y-2">
           <div className="mk-eyebrow flex items-center gap-2">
             <Layers className="h-3 w-3" />
             <span>Window snapshots</span>
@@ -160,21 +167,23 @@ export function SessionsView({
               {sessionsData.length} {sessionsData.length === 1 ? "session" : "sessions"}
             </span>
           </div>
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">Tab sessions</h1>
-          <p className="mk-lede">
+          <PageTitle>Tab sessions</PageTitle>
+          <PageDescription>
             Snapshot open windows into restorable sessions, then reopen or export them in one click.
-          </p>
-        </div>
+          </PageDescription>
+        </PageHeaderContent>
 
-        <Button
-          size="sm"
-          onClick={onOpenStashModal}
-          className="h-8 shrink-0 gap-1.5 px-3 text-xs"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span>Stash open tabs</span>
-        </Button>
-      </div>
+        <PageActions>
+          <Button
+            size="sm"
+            onClick={onOpenStashModal}
+            className="h-8 shrink-0 gap-1.5 px-3 text-xs"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Stash open tabs</span>
+          </Button>
+        </PageActions>
+      </PageHeader>
 
       {/* Search Filter Bar */}
       <div className="flex items-center gap-3">

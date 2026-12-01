@@ -26,6 +26,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  PageHeader,
+  PageHeaderContent,
+  PageTitle,
+  PageDescription,
+} from "@/components/ui/page-layout";
 import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
 import { useAuth } from "@/components/auth/auth-context";
 import type { FeedbackWithReplies } from "@/server/db/schema";
@@ -594,8 +600,8 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
   return (
     <div className="mk-fade-in mx-auto max-w-4xl space-y-5 pb-12">
       {/* Masthead */}
-      <div className="flex flex-col justify-between gap-4 border-b border-border pb-5 sm:flex-row sm:items-end">
-        <div className="space-y-2 min-w-0">
+      <PageHeader className="pb-5">
+        <PageHeaderContent className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="mk-eyebrow flex items-center gap-1.5">
               <MessageSquarePlus className="h-3 w-3" />
@@ -608,13 +614,11 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
               </Badge>
             )}
           </div>
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
-            Feedback
-          </h1>
-          <p className="mk-lede">
+          <PageTitle>Feedback</PageTitle>
+          <PageDescription>
             Share an idea, report a bug or request a feature — submissions are reviewed by the team.
-          </p>
-        </div>
+          </PageDescription>
+        </PageHeaderContent>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
           {isAdmin && (
@@ -670,7 +674,7 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
             <span>Refresh</span>
           </Button>
         </div>
-      </div>
+      </PageHeader>
 
       {/* Submission Box */}
       {(!isAdmin || mainTab === "submit") && (

@@ -23,6 +23,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  PageHeader,
+  PageHeaderContent,
+  PageTitle,
+  PageDescription,
+} from "@/components/ui/page-layout";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { KnowledgeGraph } from "@/components/graph/knowledge-graph";
@@ -183,19 +189,17 @@ export function LibraryInsightsView({
   return (
     <div className="mk-fade-in space-y-5 pb-12">
       {/* Masthead */}
-      <div className="flex flex-col justify-between gap-4 border-b border-border pb-5 xl:flex-row xl:items-end">
-        <div className="space-y-2 min-w-0">
+      <PageHeader className="pb-5 xl:flex-row xl:items-end">
+        <PageHeaderContent className="space-y-2">
           <div className="mk-eyebrow flex items-center gap-2">
             <BarChart3 className="h-3 w-3" />
             <span>Intelligence hub</span>
           </div>
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
-            Library insights
-          </h1>
-          <p className="mk-lede">
+          <PageTitle>Library insights</PageTitle>
+          <PageDescription>
             An audit of your bookmarks, folder architecture, domain usage, link health and knowledge graph.
-          </p>
-        </div>
+          </PageDescription>
+        </PageHeaderContent>
 
         {/* 8 Restructured Tabs Bar */}
         <div className="flex flex-wrap items-center gap-1 self-start rounded-md border border-border bg-muted/70 p-1 text-xs xl:self-auto">
@@ -228,9 +232,7 @@ export function LibraryInsightsView({
             );
           })}
         </div>
-      </div>
-
-      {/* Tab 1: Overview */}
+      </PageHeader>
       {activeTab === "overview" && (
         <div className="space-y-6 mk-fade-in">
           {/* KPI Metrics */}

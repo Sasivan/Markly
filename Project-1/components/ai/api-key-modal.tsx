@@ -266,11 +266,10 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
           <div className="flex items-center justify-between p-3 rounded-xl border border-border bg-secondary text-xs">
             <div className="flex items-center gap-2">
               <span
-                className={`h-2.5 w-2.5 rounded-full ${
-                  isSaved
+                className={`h-2.5 w-2.5 rounded-full ${isSaved
                     ? "bg-emerald-500"
                     : "bg-amber-500"
-                }`}
+                  }`}
               />
               <span className="font-medium text-muted-foreground">
                 {isSaved
@@ -376,11 +375,10 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
           {/* Test Status Feedback Banner */}
           {testStatus && (
             <div
-              className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 mk-fade-in ${
-                testStatus.success
+              className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 mk-fade-in ${testStatus.success
                   ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300"
                   : "bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/50 text-rose-800 dark:text-rose-300"
-              }`}
+                }`}
             >
               {testStatus.success ? (
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 mt-0.5 flex-shrink-0" />

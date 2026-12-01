@@ -21,6 +21,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  PageHeader,
+  PageHeaderContent,
+  PageTitle,
+  PageDescription,
+  PageActions,
+  LoadingState,
+} from "@/components/ui/page-layout";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { CreateSmartCollectionModal } from "@/components/modals/create-smart-collection-modal";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
@@ -229,39 +237,38 @@ export function SmartCollectionsView({
       />
 
       {/* Masthead */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
-        <div className="space-y-2 min-w-0">
+      <PageHeader className="pb-5">
+        <PageHeaderContent className="space-y-2">
           <div className="mk-eyebrow flex items-center gap-2">
             <Sparkles className="h-3 w-3" />
             <span>Dynamic collections</span>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">Smart collections</h1>
+            <PageTitle>Smart collections</PageTitle>
             <span className="mk-meta rounded-sm border border-border bg-muted/60 px-1.5 py-0.5 text-2xs">
               {collections.length} {collections.length === 1 ? "collection" : "collections"}
             </span>
           </div>
-          <p className="mk-lede">
+          <PageDescription>
             Virtual folders that repopulate from multi-criteria rules — no duplicated links.
-          </p>
-        </div>
+          </PageDescription>
+        </PageHeaderContent>
 
-        <Button
-          size="sm"
-          onClick={() => setIsCreateOpen(true)}
-          className="h-8 gap-1.5 px-3 text-xs"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span>New smart collection</span>
-        </Button>
-      </div>
+        <PageActions>
+          <Button
+            size="sm"
+            onClick={() => setIsCreateOpen(true)}
+            className="h-8 gap-1.5 px-3 text-xs"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>New smart collection</span>
+          </Button>
+        </PageActions>
+      </PageHeader>
 
       {/* Main Grid & Master-Detail Area */}
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground space-y-2">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
-          <span className="text-xs">Loading smart collections...</span>
-        </div>
+        <LoadingState label="Loading smart collections..." className="py-20" />
       ) : collections.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border-strong bg-card/50 p-10 text-center space-y-3">
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-secondary text-muted-foreground">

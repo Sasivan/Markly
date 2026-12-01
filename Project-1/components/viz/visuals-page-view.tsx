@@ -34,6 +34,13 @@ import { UniversalPresetHub } from "@/components/presets/universal-preset-hub";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input, Select } from "@/components/ui/input";
+import {
+  PageHeader,
+  PageHeaderContent,
+  PageTitle,
+  PageDescription,
+  PageActions,
+} from "@/components/ui/page-layout";
 import type { BookmarkWithDetails, Folder as FolderType } from "@/server/db/schema";
 import type { HomeWidgetConfig } from "@/components/home/home-layout-modal";
 import type { VizConfig, VizChartType, VizDimension, VizMeasure } from "@/lib/viz";
@@ -814,72 +821,68 @@ export function VisualsPageView({
       )}
 
       {/* Masthead */}
-      <div className="border-b border-border pb-5">
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-          <div className="space-y-2 min-w-0">
-            <div className="mk-eyebrow flex flex-wrap items-center gap-2">
-              <Sparkles className="h-3 w-3" />
-              <span>Visual studio</span>
-              <span className="h-1 w-1 rounded-full bg-border-strong" aria-hidden="true" />
-              <span className="font-mono text-2xs normal-case tracking-normal">
-                Observable Plot · Recharts · knowledge graph
-              </span>
-            </div>
-            <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
-              Visuals & plot intelligence
-            </h1>
-            <p className="mk-lede">
-              Build layered plots, tag clouds and engagement spectrums, then place them on the home page or a folder tab. Every chart is resizable.
-            </p>
+      <PageHeader className="pb-5 lg:flex-row lg:items-end">
+        <PageHeaderContent className="space-y-2">
+          <div className="mk-eyebrow flex flex-wrap items-center gap-2">
+            <Sparkles className="h-3 w-3" />
+            <span>Visual studio</span>
+            <span className="h-1 w-1 rounded-full bg-border-strong" aria-hidden="true" />
+            <span className="font-mono text-2xs normal-case tracking-normal">
+              Observable Plot · Recharts · knowledge graph
+            </span>
           </div>
+          <PageTitle>Visuals &amp; plot intelligence</PageTitle>
+          <PageDescription>
+            Build layered plots, tag clouds and engagement spectrums, then place them on the home page or a folder tab. Every chart is resizable.
+          </PageDescription>
+        </PageHeaderContent>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {hiddenStudioUnits.length > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleRestoreStudioUnits}
-                className="text-xs h-8 cursor-pointer gap-1.5 text-muted-foreground hover:text-foreground"
-              >
-                <RotateCcw className="h-3 w-3" />
-                <span>Restore units ({hiddenStudioUnits.length})</span>
-              </Button>
-            )}
+        <PageActions>
+          {hiddenStudioUnits.length > 0 && (
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setPresetHubOpen(true)}
-              className="text-xs h-8 cursor-pointer gap-1.5 border-border hover:bg-secondary text-foreground"
-              title="Manage and switch between visual presets"
+              onClick={handleRestoreStudioUnits}
+              className="text-xs h-8 cursor-pointer gap-1.5 text-muted-foreground hover:text-foreground"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
-              <span>Presets &amp; Layouts</span>
+              <RotateCcw className="h-3 w-3" />
+              <span>Restore units ({hiddenStudioUnits.length})</span>
             </Button>
-            {onNavigateHome && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onNavigateHome}
-                className="text-xs h-8 cursor-pointer gap-1.5 text-muted-foreground hover:text-foreground"
-              >
-                <span>Dashboard Home</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            )}
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPresetHubOpen(true)}
+            className="text-xs h-8 cursor-pointer gap-1.5 border-border hover:bg-secondary text-foreground"
+            title="Manage and switch between visual presets"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
+            <span>Presets &amp; Layouts</span>
+          </Button>
+          {onNavigateHome && (
             <Button
+              variant="outline"
               size="sm"
-              onClick={() => {
-                setEditingConfig(null);
-                setBuilderOpen(true);
-              }}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs h-8 cursor-pointer gap-1.5"
+              onClick={onNavigateHome}
+              className="text-xs h-8 cursor-pointer gap-1.5 text-muted-foreground hover:text-foreground"
             >
-              <Plus className="h-3.5 w-3.5" />
-              <span>+ Add Visual</span>
+              <span>Dashboard Home</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </Button>
-          </div>
-        </div>
-      </div>
+          )}
+          <Button
+            size="sm"
+            onClick={() => {
+              setEditingConfig(null);
+              setBuilderOpen(true);
+            }}
+            className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs h-8 cursor-pointer gap-1.5"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>+ Add Visual</span>
+          </Button>
+        </PageActions>
+      </PageHeader>
 
       {/* Visual Studios Grid (12-Column Responsive Bento Layout with Parity to Homepage Resizing) */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 w-full items-start [grid-auto-flow:dense]">

@@ -23,6 +23,13 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  PageHeader,
+  PageHeaderContent,
+  PageTitle,
+  PageDescription,
+  PageActions,
+} from "@/components/ui/page-layout";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { KnowledgeGraph } from "@/components/graph/knowledge-graph";
 import { UniversalFolderSelect } from "@/components/ui/universal-folder-select";
@@ -200,12 +207,10 @@ export function DomainInsightsView({
             className="h-9 w-9 rounded-lg border border-border p-1 bg-card shadow-surface"
           />
 
-          <div className="space-y-1">
+          <PageHeaderContent className="space-y-1">
             <div className="mk-eyebrow">Domain insights</div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
-                {data.domain}
-              </h1>
+              <PageTitle>{data.domain}</PageTitle>
               <a
                 href={`https://${data.domain}`}
                 target="_blank"
@@ -216,49 +221,51 @@ export function DomainInsightsView({
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </div>
-            <p className="mk-lede">
+            <PageDescription>
               Complete website analytics across all library folders
-            </p>
-          </div>
+            </PageDescription>
+          </PageHeaderContent>
         </div>
 
         {/* Tab View Switcher */}
-        <div className="flex items-center gap-1 rounded-md border border-border bg-muted/70 p-1 text-xs">
-          <button
-            type="button"
-            onClick={() => setActiveTab("overview")}
-            className={`px-3 py-1.5 rounded-md font-medium cursor-pointer transition-colors ${
-              activeTab === "overview"
-                ? "bg-card text-foreground shadow-surface font-semibold"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Overview & Metrics
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("graph")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium cursor-pointer transition-colors ${
-              activeTab === "graph"
-                ? "bg-card text-foreground shadow-surface font-semibold"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5 text-primary" />
-            <span>Domain Graph</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("bookmarks")}
-            className={`px-3 py-1.5 rounded-md font-medium cursor-pointer transition-colors ${
-              activeTab === "bookmarks"
-                ? "bg-card text-foreground shadow-surface font-semibold"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Saved Pages ({data.totalBookmarks})
-          </button>
-        </div>
+        <PageActions>
+          <div className="flex items-center gap-1 rounded-md border border-border bg-muted/70 p-1 text-xs">
+            <button
+              type="button"
+              onClick={() => setActiveTab("overview")}
+              className={`px-3 py-1.5 rounded-md font-medium cursor-pointer transition-colors ${
+                activeTab === "overview"
+                  ? "bg-card text-foreground shadow-surface font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Overview & Metrics
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("graph")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium cursor-pointer transition-colors ${
+                activeTab === "graph"
+                  ? "bg-card text-foreground shadow-surface font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5 text-primary" />
+              <span>Domain Graph</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("bookmarks")}
+              className={`px-3 py-1.5 rounded-md font-medium cursor-pointer transition-colors ${
+                activeTab === "bookmarks"
+                  ? "bg-card text-foreground shadow-surface font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Saved Pages ({data.totalBookmarks})
+            </button>
+          </div>
+        </PageActions>
       </div>
 
       {/* KPI Overview Cards */}

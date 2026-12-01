@@ -20,6 +20,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
+  PageHeader,
+  PageHeaderContent,
+  PageTitle,
+  PageDescription,
+  PageActions,
+} from "@/components/ui/page-layout";
+import {
   Select,
   SelectContent,
   SelectGroup,
@@ -224,22 +231,20 @@ export function SharedLinksView({
   return (
     <div className="mk-fade-in mx-auto max-w-6xl space-y-5 pb-12">
       {/* Header Banner */}
-      <div className="flex flex-col justify-between gap-4 border-b border-border pb-5 sm:flex-row sm:items-end">
-        <div className="space-y-2">
+      <PageHeader className="pb-5">
+        <PageHeaderContent className="space-y-2">
           <div className="mk-eyebrow flex items-center gap-2">
             <Share2 className="h-3 w-3" />
             <span>Public access</span>
           </div>
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
-            Shared collections
-          </h1>
-          <p className="mk-lede">
+          <PageTitle>Shared collections</PageTitle>
+          <PageDescription>
             Inspect, preview and revoke the public links generated for your folders.
-          </p>
-        </div>
+          </PageDescription>
+        </PageHeaderContent>
 
         {/* Quick Share Folder Trigger */}
-        <div className="flex items-center gap-2">
+        <PageActions>
           <Select
             value={selectedFolderToShare || null}
             items={[
@@ -270,8 +275,8 @@ export function SharedLinksView({
             <Share2 className="h-3.5 w-3.5" />
             <span>Generate Share Link</span>
           </Button>
-        </div>
-      </div>
+        </PageActions>
+      </PageHeader>
 
       {/* KPI Stats Bar */}
       <div className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">

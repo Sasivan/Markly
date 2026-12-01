@@ -36,6 +36,13 @@ import {
   Activity,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  PageHeader,
+  PageHeaderContent,
+  PageTitle,
+  PageDescription,
+  PageActions,
+} from "@/components/ui/page-layout";
 import { Badge } from "@/components/ui/badge";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
@@ -2153,8 +2160,8 @@ export function WorkspaceHome({
     <div className="mk-fade-in space-y-5 pb-10">
       {/* Workspace masthead */}
       <div className="border-b border-border pb-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="space-y-2 min-w-0">
+        <PageHeader bordered={false} className="lg:flex-row lg:items-end">
+          <PageHeaderContent className="space-y-2">
             <div className="flex items-center gap-2 mk-eyebrow" suppressHydrationWarning>
               <Compass className="h-3 w-3" />
               <span>Workspace overview</span>
@@ -2163,15 +2170,13 @@ export function WorkspaceHome({
                 {new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
               </span>
             </div>
-            <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
-              Markly workspace
-            </h1>
-            <p className="mk-lede">
+            <PageTitle>Markly workspace</PageTitle>
+            <PageDescription>
               Your central research library — jump into collections, re-read recent discoveries, or file what is still unsorted.
-            </p>
-          </div>
+            </PageDescription>
+          </PageHeaderContent>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <PageActions>
             <Button
               onClick={onOpenAddModal}
               className="h-8 px-3 rounded-md text-xs"
@@ -2220,8 +2225,8 @@ export function WorkspaceHome({
               <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
               <span>Presets</span>
             </Button>
-          </div>
-        </div>
+          </PageActions>
+        </PageHeader>
 
         {/* Live Metrics Row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 mt-5 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card sm:divide-x sm:divide-y-0">

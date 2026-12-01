@@ -17,6 +17,13 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  PageHeader,
+  PageHeaderContent,
+  PageTitle,
+  PageDescription,
+  PageActions,
+} from "@/components/ui/page-layout";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { EditCollectionModal } from "./edit-collection-modal";
 import type { Folder, FolderTreeNode } from "@/server/db/schema";
@@ -239,23 +246,21 @@ export function FolderCollectionsView({
   return (
     <div className="mk-fade-in space-y-5 pb-12">
       {/* Header */}
-      <div className="flex flex-col justify-between gap-4 border-b border-border pb-5 sm:flex-row sm:items-end">
-        <div className="space-y-2">
+      <PageHeader className="pb-5">
+        <PageHeaderContent className="space-y-2">
           <div className="flex items-center gap-2 mk-eyebrow">
             <FolderIcon className="h-3 w-3" />
             <span>Collections directory</span>
             <span className="h-1 w-1 rounded-full bg-border-strong" aria-hidden="true" />
             <span className="font-mono text-2xs normal-case tracking-normal">{folderTree.length} root collections</span>
           </div>
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
-            Folder collections
-          </h1>
-          <p className="mk-lede">
+          <PageTitle>Folder collections</PageTitle>
+          <PageDescription>
             Browse and organize your bookmark folders and nested subfolder trees.
-          </p>
-        </div>
+          </PageDescription>
+        </PageHeaderContent>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <PageActions>
           {/* Multi-View Mode Switcher: Cards | Tree | Table | Compact */}
           <div className="flex items-center bg-secondary p-0.5 rounded-lg border border-border">
             <button
@@ -318,8 +323,8 @@ export function FolderCollectionsView({
               <span>New Collection</span>
             </Button>
           )}
-        </div>
-      </div>
+        </PageActions>
+      </PageHeader>
 
       {/* 1. Grid of Collection Cards (Default) */}
       {viewMode === "cards" && (

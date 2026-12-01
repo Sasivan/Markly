@@ -9,7 +9,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import {
   SlidersHorizontal,
   Home,
@@ -1169,7 +1169,7 @@ export function UniversalPresetHub({
                 </div>
 
                 {folderScope === "custom" && workspaceFolders.length > 0 && (
-                  <select
+                  <Select
                     value={selectedFolderIdState}
                     onChange={(e) => setSelectedFolderIdState(e.target.value)}
                     className="h-7 px-2 rounded-md border border-border bg-background text-foreground text-xs font-medium cursor-pointer"
@@ -1179,7 +1179,7 @@ export function UniversalPresetHub({
                         {f.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 )}
               </div>
 
@@ -1222,7 +1222,7 @@ export function UniversalPresetHub({
                 <span>Place Box Into:</span>
               </span>
               <div className="flex items-center gap-2 flex-wrap">
-                <select
+                <Select
                   value={boxTargetPlacement}
                   onChange={(e) => setBoxTargetPlacement(e.target.value)}
                   className="h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs font-medium cursor-pointer"
@@ -1231,10 +1231,10 @@ export function UniversalPresetHub({
                   <option value="universal_folders">Universal (All Folders)</option>
                   <option value="current_folder">Specific Folder</option>
                   <option value="visuals">Visuals Studio Page</option>
-                </select>
+                </Select>
 
                 {boxTargetPlacement === "current_folder" && workspaceFolders.length > 0 && (
-                  <select
+                  <Select
                     value={selectedFolderIdState}
                     onChange={(e) => setSelectedFolderIdState(e.target.value)}
                     className="h-8 px-2 rounded-lg border border-border bg-background text-foreground text-xs font-medium cursor-pointer"
@@ -1244,13 +1244,13 @@ export function UniversalPresetHub({
                         {f.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 )}
 
                 {(boxTargetPlacement === "universal_folders" || boxTargetPlacement === "current_folder") && (
                   <div className="flex items-center gap-1.5 bg-background px-2 py-1 rounded-lg border border-border">
                     <span className="text-2xs text-muted-foreground font-semibold">Tab:</span>
-                    <select
+                    <Select
                       value={targetFolderTabId}
                       onChange={(e) => setTargetFolderTabId(e.target.value)}
                       className="h-6 px-1.5 rounded border border-border/60 bg-secondary/50 text-foreground text-xs cursor-pointer font-medium"
@@ -1261,7 +1261,7 @@ export function UniversalPresetHub({
                         </option>
                       ))}
                       <option value="__NEW_TAB__">+ Create New Tab with Box</option>
-                    </select>
+                    </Select>
                   </div>
                 )}
 
@@ -1609,7 +1609,7 @@ export function UniversalPresetHub({
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="text-2xs text-muted-foreground block mb-1">Target Studio:</label>
-                    <select
+                    <Select
                       value={pendingPresetData?.tabRef || "T3"}
                       onChange={(e) => {
                         const nextTab = e.target.value as "T1" | "T2" | "T3" | "T4";
@@ -1625,12 +1625,12 @@ export function UniversalPresetHub({
                       <option value="T2">T2: ObservableHQ Plot</option>
                       <option value="T3">T3: Classic Charts Studio</option>
                       <option value="T4">T4: Intelligence Systems</option>
-                    </select>
+                    </Select>
                   </div>
 
                   <div>
                     <label className="text-2xs text-muted-foreground block mb-1">Default Width:</label>
-                    <select
+                    <Select
                       value={pendingPresetData?.colSpan || 12}
                       onChange={(e) => {
                         const span = Number(e.target.value);
@@ -1645,7 +1645,7 @@ export function UniversalPresetHub({
                       <option value={6}>6 cols - Half (50%)</option>
                       <option value={4}>4 cols - 1/3 width</option>
                       <option value={3}>3 cols - 1/4 width</option>
-                    </select>
+                    </Select>
                   </div>
                 </div>
 
@@ -1695,7 +1695,7 @@ export function UniversalPresetHub({
                   {(boxTargetPlacement === "universal_folders" || boxTargetPlacement === "current_folder") && (
                     <div className="flex items-center gap-2 pt-1">
                       <span className="text-2xs text-muted-foreground font-semibold">Target Tab:</span>
-                      <select
+                      <Select
                         value={targetFolderTabId}
                         onChange={(e) => setTargetFolderTabId(e.target.value)}
                         className="flex-1 h-7 px-2 rounded-md border border-border bg-background text-foreground text-xs cursor-pointer"
@@ -1706,7 +1706,7 @@ export function UniversalPresetHub({
                           </option>
                         ))}
                         <option value="__NEW_TAB__">+ Create New Custom Tab</option>
-                      </select>
+                      </Select>
                     </div>
                   )}
                 </div>

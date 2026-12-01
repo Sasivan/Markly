@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Activity, Pin, FolderPlus, BookmarkPlus, Check, SlidersHorizontal, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/input";
 import { DashboardWidgetBox } from "@/components/home/dashboard-widget-box";
 import { UniversalColorPicker } from "@/components/ui/universal-color-picker";
 import { UniversalIconPicker } from "@/components/ui/universal-icon-picker";
@@ -384,7 +385,7 @@ export function ObservablePlotStudioBox({
             <label className="mk-eyebrow block">
               Dimension
             </label>
-            <select
+            <Select
               value={plotDimension}
               onChange={(e) => setPlotDimension(e.target.value as PlotDimension)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer font-medium"
@@ -404,7 +405,7 @@ export function ObservablePlotStudioBox({
               <option value="tld">Top-Level Domain</option>
               <option value="urlDepth">URL Path Depth</option>
               <option value="hasNotes">Notes Presence</option>
-            </select>
+            </Select>
           </div>
 
           {/* Measure Value */}
@@ -412,7 +413,7 @@ export function ObservablePlotStudioBox({
             <label className="mk-eyebrow block">
               Measure Metric
             </label>
-            <select
+            <Select
               value={plotMeasure}
               onChange={(e) => setPlotMeasure(e.target.value as PlotMeasure)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer font-medium"
@@ -425,7 +426,7 @@ export function ObservablePlotStudioBox({
               <option value="stale_days">Avg Inactive Days</option>
               <option value="tag_count">Avg Tag Count</option>
               <option value="title_length">Avg Title Length</option>
-            </select>
+            </Select>
           </div>
 
           {/* Grouping */}
@@ -433,7 +434,7 @@ export function ObservablePlotStudioBox({
             <label className="mk-eyebrow block">
               Group / Series
             </label>
-            <select
+            <Select
               value={plotGroup}
               onChange={(e) => setPlotGroup(e.target.value)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer font-medium"
@@ -445,7 +446,7 @@ export function ObservablePlotStudioBox({
               <option value="recency">By Activity Recency</option>
               <option value="protocol">By Protocol (HTTPS/HTTP)</option>
               <option value="tld">By TLD (.com, .org...)</option>
-            </select>
+            </Select>
           </div>
 
           {/* Math Transform */}
@@ -453,7 +454,7 @@ export function ObservablePlotStudioBox({
             <label className="mk-eyebrow block">
               Transform
             </label>
-            <select
+            <Select
               value={plotTransform}
               onChange={(e) => setPlotTransform(e.target.value as PlotTransform)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer font-medium"
@@ -462,7 +463,7 @@ export function ObservablePlotStudioBox({
               <option value="percentage">Percentage (0-100%)</option>
               <option value="cumulative">Cumulative Running</option>
               <option value="log">Logarithmic (log10)</option>
-            </select>
+            </Select>
           </div>
 
           {/* Sort & Limit */}
@@ -471,7 +472,7 @@ export function ObservablePlotStudioBox({
               Sort & Limit
             </label>
             <div className="flex items-center gap-1">
-              <select
+              <Select
                 value={plotSortOrder}
                 onChange={(e) => setPlotSortOrder(e.target.value as PlotSortOrder)}
                 className="w-1/2 h-7 px-1.5 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer"
@@ -480,8 +481,8 @@ export function ObservablePlotStudioBox({
                 <option value="asc">Asc</option>
                 <option value="alpha">A-Z</option>
                 <option value="chrono">Chrono</option>
-              </select>
-              <select
+              </Select>
+              <Select
                 value={String(plotLimit)}
                 onChange={(e) => setPlotLimit(e.target.value === "all" ? "all" : Number(e.target.value))}
                 className="w-1/2 h-7 px-1.5 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer"
@@ -492,7 +493,7 @@ export function ObservablePlotStudioBox({
                 <option value="15">15</option>
                 <option value="20">20</option>
                 <option value="all">All</option>
-              </select>
+              </Select>
             </div>
           </div>
 
@@ -501,7 +502,7 @@ export function ObservablePlotStudioBox({
             <label className="mk-eyebrow block">
               Color Palette
             </label>
-            <select
+            <Select
               value={plotColorScheme}
               onChange={(e) => setPlotColorScheme(e.target.value)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer font-mono"
@@ -514,7 +515,7 @@ export function ObservablePlotStudioBox({
               <option value="spectral">Spectral</option>
               <option value="warm">Warm</option>
               <option value="cool">Cool</option>
-            </select>
+            </Select>
           </div>
 
           {/* Curve Style */}
@@ -522,7 +523,7 @@ export function ObservablePlotStudioBox({
             <label className="mk-eyebrow block">
               Curve Spline
             </label>
-            <select
+            <Select
               value={plotCurve}
               onChange={(e) => setPlotCurve(e.target.value as ObservableCurveType)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer"
@@ -532,7 +533,7 @@ export function ObservablePlotStudioBox({
               <option value="step">Step Discrete</option>
               <option value="basis">Basis Smooth</option>
               <option value="monotone-x">Monotone-X</option>
-            </select>
+            </Select>
           </div>
 
           {/* Scope Folder Filter */}

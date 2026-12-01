@@ -9,6 +9,15 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { GitBranch, Plus, Trash2, Check, Sparkles, Folder as FolderIcon, RotateCcw } from "lucide-react";
 import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
 import { ModalFormatControls } from "@/components/ui/modal-format-controls";
@@ -186,21 +195,31 @@ export function FolderRoutingModal({
         <form onSubmit={handleAddRule} className="pt-3 pb-2 space-y-2.5">
           <div className="text-xs font-semibold text-foreground">Add New Routing Rule</div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <select
+            <Select
               value={ruleType}
-              onChange={(e) => setRuleType(e.target.value as "domain" | "keyword")}
-              className="h-8 w-full px-2 rounded-md bg-secondary border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer sm:w-auto"
+              items={[
+                { value: "domain", label: "Domain" },
+                { value: "keyword", label: "Keyword" },
+              ]}
+              onValueChange={(v) => v && setRuleType(v as "domain" | "keyword")}
             >
-              <option value="domain">Domain</option>
-              <option value="keyword">Keyword</option>
-            </select>
+              <SelectTrigger className="h-8 w-full sm:w-28 bg-secondary text-xs cursor-pointer">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="start">
+                <SelectGroup>
+                  <SelectItem value="domain">Domain</SelectItem>
+                  <SelectItem value="keyword">Keyword</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
 
-            <input
+            <Input
               type="text"
               value={patternInput}
               onChange={(e) => setPatternInput(e.target.value)}
               placeholder={ruleType === "domain" ? "e.g. github.com" : "e.g. tutorial"}
-              className="h-8 w-full min-w-0 px-2.5 rounded-md bg-background border border-input text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring font-mono sm:flex-1"
+              className="w-full min-w-0 bg-background font-mono sm:flex-1"
             />
           </div>
 

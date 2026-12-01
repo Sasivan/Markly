@@ -10,6 +10,15 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   KeyRound,
   Sparkles,
@@ -326,24 +335,32 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
               <Cpu className="h-3.5 w-3.5 text-primary" />
               <span>Gemini Model</span>
             </label>
-            <select
+            <Select
               value={model}
-              onChange={(e) => {
-                setModel(e.target.value);
+              items={GEMINI_MODELS.map((m) => ({ value: m.id, label: m.label }))}
+              onValueChange={(v) => {
+                if (!v) return;
+                setModel(v);
                 setIsSaved(false);
                 setTestStatus(null);
               }}
-              className="w-full h-9 px-3 text-xs rounded-xl border border-border bg-background text-foreground cursor-pointer focus:ring-2 focus:ring-primary/30"
             >
-              {GEMINI_MODELS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger className="w-full h-9 px-3 text-xs rounded-xl bg-background cursor-pointer">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="start">
+                <SelectGroup>
+                  {GEMINI_MODELS.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
 
             {model === "custom" && (
-              <input
+              <Input
                 type="text"
                 placeholder="Enter custom Gemini model (e.g. gemini-2.0-flash)"
                 value={customModelInput}
@@ -351,7 +368,7 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
                   setCustomModelInput(e.target.value);
                   setIsSaved(false);
                 }}
-                className="w-full h-8 px-3 text-xs rounded-xl border border-border bg-background text-foreground font-mono mt-1.5"
+                className="px-3 rounded-xl bg-background font-mono mt-1.5"
               />
             )}
           </div>

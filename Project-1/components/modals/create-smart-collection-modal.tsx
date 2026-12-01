@@ -10,7 +10,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { UniversalColorPicker } from "@/components/ui/universal-color-picker";
 import { UniversalIconPicker } from "@/components/ui/universal-icon-picker";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
@@ -272,7 +272,7 @@ export function CreateSmartCollectionModal({
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
                       <label className="text-xs font-medium text-foreground">Filter Field</label>
-                      <select
+                      <Select
                         value={ruleField}
                         onChange={(e) => {
                           const val = e.target.value as any;
@@ -296,39 +296,39 @@ export function CreateSmartCollectionModal({
                         <option value="notes">Has Personal Notes</option>
                         <option value="visitCount">Visit Count / Engagement</option>
                         <option value="recency">Date Added Recency</option>
-                      </select>
+                      </Select>
                     </div>
 
                     <div className="space-y-1">
                       <label className="text-xs font-medium text-foreground">Rule Value</label>
                       {ruleField === "favorite" ? (
-                        <select
+                        <Select
                           value={ruleValue}
                           onChange={(e) => setRuleValue(e.target.value)}
                           className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                         >
                           <option value="starred">Starred Only</option>
                           <option value="unstarred">Unstarred Only</option>
-                        </select>
+                        </Select>
                       ) : ruleField === "status" ? (
-                        <select
+                        <Select
                           value={ruleValue}
                           onChange={(e) => setRuleValue(e.target.value)}
                           className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                         >
                           <option value="dead">Broken / Dead Links</option>
                           <option value="alive">Active / Healthy</option>
-                        </select>
+                        </Select>
                       ) : ruleField === "notes" ? (
-                        <select
+                        <Select
                           value={ruleValue}
                           onChange={(e) => setRuleValue(e.target.value)}
                           className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                         >
                           <option value="has_notes">Has Personal Notes</option>
-                        </select>
+                        </Select>
                       ) : ruleField === "visitCount" ? (
-                        <select
+                        <Select
                           value={ruleValue}
                           onChange={(e) => setRuleValue(e.target.value)}
                           className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -337,9 +337,9 @@ export function CreateSmartCollectionModal({
                           <option value="2">Active (≥2 visits)</option>
                           <option value="1">Visited At Least Once (≥1 visit)</option>
                           <option value="0">Unvisited / Dormant (0 visits)</option>
-                        </select>
+                        </Select>
                       ) : ruleField === "recency" ? (
-                        <select
+                        <Select
                           value={ruleValue}
                           onChange={(e) => setRuleValue(e.target.value)}
                           className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -348,7 +348,7 @@ export function CreateSmartCollectionModal({
                           <option value="7">Added in Past 7 Days</option>
                           <option value="30">Added in Past 30 Days</option>
                           <option value="90">Added in Past 90 Days</option>
-                        </select>
+                        </Select>
                       ) : (
                         <Input
                           value={ruleValue}
@@ -482,7 +482,7 @@ export function CreateSmartCollectionModal({
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-foreground">Filter Field</label>
-                    <select
+                    <Select
                       value={ruleField}
                       onChange={(e) => {
                         const val = e.target.value as any;
@@ -506,39 +506,39 @@ export function CreateSmartCollectionModal({
                       <option value="notes">Has Personal Notes</option>
                       <option value="visitCount">Visit Count / Engagement</option>
                       <option value="recency">Date Added Recency</option>
-                    </select>
+                    </Select>
                   </div>
 
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-foreground">Rule Value</label>
                     {ruleField === "favorite" ? (
-                      <select
+                      <Select
                         value={ruleValue}
                         onChange={(e) => setRuleValue(e.target.value)}
                         className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                       >
                         <option value="starred">Starred Only</option>
                         <option value="unstarred">Unstarred Only</option>
-                      </select>
+                      </Select>
                     ) : ruleField === "status" ? (
-                      <select
+                      <Select
                         value={ruleValue}
                         onChange={(e) => setRuleValue(e.target.value)}
                         className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                       >
                         <option value="dead">Broken / Dead Links</option>
                         <option value="alive">Active / Healthy</option>
-                      </select>
+                      </Select>
                     ) : ruleField === "notes" ? (
-                      <select
+                      <Select
                         value={ruleValue}
                         onChange={(e) => setRuleValue(e.target.value)}
                         className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                       >
                         <option value="has_notes">Has Personal Notes</option>
-                      </select>
+                      </Select>
                     ) : ruleField === "visitCount" ? (
-                      <select
+                      <Select
                         value={ruleValue}
                         onChange={(e) => setRuleValue(e.target.value)}
                         className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -547,9 +547,9 @@ export function CreateSmartCollectionModal({
                         <option value="2">Active (≥2 visits)</option>
                         <option value="1">Visited At Least Once (≥1 visit)</option>
                         <option value="0">Unvisited / Dormant (0 visits)</option>
-                      </select>
+                      </Select>
                     ) : ruleField === "recency" ? (
-                      <select
+                      <Select
                         value={ruleValue}
                         onChange={(e) => setRuleValue(e.target.value)}
                         className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -558,7 +558,7 @@ export function CreateSmartCollectionModal({
                         <option value="7">Added in Past 7 Days</option>
                         <option value="30">Added in Past 30 Days</option>
                         <option value="90">Added in Past 90 Days</option>
-                      </select>
+                      </Select>
                     ) : (
                       <Input
                         value={ruleValue}

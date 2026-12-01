@@ -30,6 +30,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
@@ -767,16 +775,26 @@ export function SearchResultsView({
         <div className="flex items-center gap-2 flex-wrap">
           {/* Card Cover Style Dropdown when in Cards Mode */}
           {viewMode === "cards" && (
-            <select
+            <Select
               value={coverStyle}
-              onChange={(e) => setCoverStyle(e.target.value as CardCoverStyle)}
-              className="h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs font-medium cursor-pointer"
-              title="Card Cover Style"
+              items={[
+                { value: "thumbnail", label: "Cover: Snapshot" },
+                { value: "monogram", label: "Cover: Gradient" },
+                { value: "icon", label: "Cover: Logo" },
+              ]}
+              onValueChange={(v) => v && setCoverStyle(v as CardCoverStyle)}
             >
-              <option value="thumbnail">Cover: Snapshot</option>
-              <option value="monogram">Cover: Gradient</option>
-              <option value="icon">Cover: Logo</option>
-            </select>
+              <SelectTrigger size="sm" className="h-7 bg-card text-xs font-medium cursor-pointer" title="Card Cover Style">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="end">
+                <SelectGroup>
+                  <SelectItem value="thumbnail">Cover: Snapshot</SelectItem>
+                  <SelectItem value="monogram">Cover: Gradient</SelectItem>
+                  <SelectItem value="icon">Cover: Logo</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           )}
 
           {/* 5 View Variations Switcher: Cards | Grid | List | Table | Compact */}
@@ -810,16 +828,28 @@ export function SearchResultsView({
           </div>
 
           {/* Sort Order */}
-          <select
+          <Select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as any)}
-            className="h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs font-medium cursor-pointer"
+            items={[
+              { value: "recent", label: "Recently Visited" },
+              { value: "created", label: "Recently Added" },
+              { value: "visits", label: "Most Visits" },
+              { value: "title", label: "Alphabetical (A-Z)" },
+            ]}
+            onValueChange={(v) => v && setSortBy(v as any)}
           >
-            <option value="recent">Recently Visited</option>
-            <option value="created">Recently Added</option>
-            <option value="visits">Most Visits</option>
-            <option value="title">Alphabetical (A-Z)</option>
-          </select>
+            <SelectTrigger size="sm" className="h-7 bg-card text-xs font-medium cursor-pointer" title="Sort search results">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end">
+              <SelectGroup>
+                <SelectItem value="recent">Recently Visited</SelectItem>
+                <SelectItem value="created">Recently Added</SelectItem>
+                <SelectItem value="visits">Most Visits</SelectItem>
+                <SelectItem value="title">Alphabetical (A-Z)</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 

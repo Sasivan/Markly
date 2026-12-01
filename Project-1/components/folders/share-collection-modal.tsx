@@ -9,6 +9,15 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Share2,
   Copy,
@@ -233,16 +242,28 @@ export function ShareCollectionModal({
               <Clock className="h-3 w-3 text-muted-foreground" />
               <span>Link Expiration</span>
             </label>
-            <select
+            <Select
               value={expiration}
-              onChange={(e) => setExpiration(e.target.value as any)}
-              className="w-full h-7.5 px-2 rounded-md border border-input bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer"
+              items={[
+                { value: "never", label: "Never Expires" },
+                { value: "24h", label: "Expires in 24 Hours" },
+                { value: "7d", label: "Expires in 7 Days" },
+                { value: "30d", label: "Expires in 30 Days" },
+              ]}
+              onValueChange={(v) => v && setExpiration(v as any)}
             >
-              <option value="never">Never Expires</option>
-              <option value="24h">Expires in 24 Hours</option>
-              <option value="7d">Expires in 7 Days</option>
-              <option value="30d">Expires in 30 Days</option>
-            </select>
+              <SelectTrigger size="sm" className="w-full h-8 text-xs bg-background cursor-pointer">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="start">
+                <SelectGroup>
+                  <SelectItem value="never">Never Expires</SelectItem>
+                  <SelectItem value="24h">Expires in 24 Hours</SelectItem>
+                  <SelectItem value="7d">Expires in 7 Days</SelectItem>
+                  <SelectItem value="30d">Expires in 30 Days</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1">
@@ -250,12 +271,12 @@ export function ShareCollectionModal({
               <Lock className="h-3 w-3 text-muted-foreground" />
               <span>Password (Optional)</span>
             </label>
-            <input
+            <Input
               type="text"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Leave empty for public"
-              className="w-full h-7.5 px-2 rounded-md border border-input bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              className="bg-background"
             />
           </div>
         </div>

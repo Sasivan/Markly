@@ -25,6 +25,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export interface GraphNode {
   id: string;
@@ -893,20 +901,30 @@ export function KnowledgeGraph({
               {/* Specific Folder Filter */}
               <div className="space-y-1 pt-1">
                 <label className="text-2xs font-medium text-muted-foreground">Filter to Folder:</label>
-                <select
+                <Select
                   value={selectedFolderFilter}
-                  onChange={(e) => setSelectedFolderFilter(e.target.value)}
-                  className="w-full h-7 text-xs rounded-md border border-input bg-background px-2 text-foreground"
+                  items={[
+                    { value: "all", label: "All Folders (Full Graph)" },
+                    ...nodes.filter((n) => n.type === "folder").map((f) => ({ value: f.id, label: f.label })),
+                  ]}
+                  onValueChange={(v) => v && setSelectedFolderFilter(v)}
                 >
-                  <option value="all">All Folders (Full Graph)</option>
-                  {nodes
-                    .filter((n) => n.type === "folder")
-                    .map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.label}
-                      </option>
-                    ))}
-                </select>
+                  <SelectTrigger size="sm" className="w-full h-7 text-xs bg-background cursor-pointer">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="start">
+                    <SelectGroup>
+                      <SelectItem value="all">All Folders (Full Graph)</SelectItem>
+                      {nodes
+                        .filter((n) => n.type === "folder")
+                        .map((f) => (
+                          <SelectItem key={f.id} value={f.id}>
+                            {f.label}
+                          </SelectItem>
+                        ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
@@ -922,16 +940,28 @@ export function KnowledgeGraph({
                   <span>Color Scheme:</span>
                   <span className="font-mono text-primary capitalize">{colorScheme}</span>
                 </div>
-                <select
+                <Select
                   value={colorScheme}
-                  onChange={(e) => setColorScheme(e.target.value as any)}
-                  className="w-full h-7 text-xs rounded-md border border-input bg-background px-2 text-foreground"
+                  items={[
+                    { value: "default", label: "Default Type Colors" },
+                    { value: "folder", label: "Inherit Folder Colors" },
+                    { value: "recency", label: "Activity / Recency Tiers" },
+                    { value: "status", label: "Link Health (Reachable vs Dead)" },
+                  ]}
+                  onValueChange={(v) => v && setColorScheme(v as any)}
                 >
-                  <option value="default">Default Type Colors</option>
-                  <option value="folder">Inherit Folder Colors</option>
-                  <option value="recency">Activity / Recency Tiers</option>
-                  <option value="status">Link Health (Reachable vs Dead)</option>
-                </select>
+                  <SelectTrigger size="sm" className="w-full h-7 text-xs bg-background cursor-pointer">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="start">
+                    <SelectGroup>
+                      <SelectItem value="default">Default Type Colors</SelectItem>
+                      <SelectItem value="folder">Inherit Folder Colors</SelectItem>
+                      <SelectItem value="recency">Activity / Recency Tiers</SelectItem>
+                      <SelectItem value="status">Link Health (Reachable vs Dead)</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
 
               {/* Shape / Dot Variation */}
@@ -940,17 +970,30 @@ export function KnowledgeGraph({
                   <span>Node Shapes / Dots:</span>
                   <span className="font-mono text-primary capitalize">{nodeShape}</span>
                 </div>
-                <select
+                <Select
                   value={nodeShape}
-                  onChange={(e) => setNodeShape(e.target.value as any)}
-                  className="w-full h-7 text-xs rounded-md border border-input bg-background px-2 text-foreground"
+                  items={[
+                    { value: "circle", label: "Circles (Classic Dots)" },
+                    { value: "square", label: "Rounded Squares" },
+                    { value: "diamond", label: "Obsidian Diamonds" },
+                    { value: "hexagon", label: "Tech Hexagons" },
+                    { value: "by-type", label: "Shape by Entity Type" },
+                  ]}
+                  onValueChange={(v) => v && setNodeShape(v as any)}
                 >
-                  <option value="circle">Circles (Classic Dots)</option>
-                  <option value="square">Rounded Squares</option>
-                  <option value="diamond">Obsidian Diamonds</option>
-                  <option value="hexagon">Tech Hexagons</option>
-                  <option value="by-type">Shape by Entity Type</option>
-                </select>
+                  <SelectTrigger size="sm" className="w-full h-7 text-xs bg-background cursor-pointer">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="start">
+                    <SelectGroup>
+                      <SelectItem value="circle">Circles (Classic Dots)</SelectItem>
+                      <SelectItem value="square">Rounded Squares</SelectItem>
+                      <SelectItem value="diamond">Obsidian Diamonds</SelectItem>
+                      <SelectItem value="hexagon">Tech Hexagons</SelectItem>
+                      <SelectItem value="by-type">Shape by Entity Type</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
 
               {/* Node Size Multiplier */}

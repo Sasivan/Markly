@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Layers, Pin, FolderPlus, BookmarkPlus, Check, Sparkles, Activity, Tag, Globe, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/input";
 import { DashboardWidgetBox } from "@/components/home/dashboard-widget-box";
 import { UniversalColorPicker } from "@/components/ui/universal-color-picker";
 import { UniversalIconPicker } from "@/components/ui/universal-icon-picker";
@@ -394,7 +395,7 @@ export function IntelligenceSystemsStudioBox({
         <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2 p-2.5 bg-secondary/30 rounded-xl border border-border text-xs">
           <div>
             <label className="mk-eyebrow block mb-1">Scope</label>
-            <select
+            <Select
               value={scope}
               onChange={(e) => setScope(e.target.value as any)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium"
@@ -402,7 +403,7 @@ export function IntelligenceSystemsStudioBox({
               <option value="all">All Bookmarks</option>
               <option value="favorites">Starred Favorites</option>
               <option value="recent">Recently Added</option>
-            </select>
+            </Select>
           </div>
 
           <div>
@@ -419,7 +420,7 @@ export function IntelligenceSystemsStudioBox({
           {intelType === "graph" && (
             <div>
               <label className="mk-eyebrow block mb-1">Graph Depth</label>
-              <select
+              <Select
                 value={graphDepth}
                 onChange={(e) => setGraphDepth(Number(e.target.value))}
                 className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium"
@@ -428,28 +429,28 @@ export function IntelligenceSystemsStudioBox({
                 <option value={2}>2 - Standard Neighbors</option>
                 <option value={3}>3 - Deep Exploration</option>
                 <option value={4}>4 - Entire Ecosystem</option>
-              </select>
+              </Select>
             </div>
           )}
 
           {intelType === "tags" && (
             <div>
               <label className="mk-eyebrow block mb-1">Tag Sort</label>
-              <select
+              <Select
                 value={tagSort}
                 onChange={(e) => setTagSort(e.target.value as any)}
                 className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium"
               >
                 <option value="count">Highest Count First</option>
                 <option value="alpha">Alphabetical (A - Z)</option>
-              </select>
+              </Select>
             </div>
           )}
 
           {intelType === "wall" && (
             <div>
               <label className="mk-eyebrow block mb-1">Wall Density</label>
-              <select
+              <Select
                 value={wallDensity}
                 onChange={(e) => setWallDensity(e.target.value as any)}
                 className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium"
@@ -457,7 +458,7 @@ export function IntelligenceSystemsStudioBox({
                 <option value="compact">Compact (Dense)</option>
                 <option value="standard">Standard (Bento)</option>
                 <option value="cozy">Cozy (Spacious)</option>
-              </select>
+              </Select>
             </div>
           )}
 

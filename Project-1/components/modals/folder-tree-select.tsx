@@ -54,7 +54,9 @@ export function FolderTreeSelect({
   const [isOpen, setIsOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [expandedFolderIds, setExpandedFolderIds] = React.useState<Set<string>>(new Set());
+  const [focusedItemId, setFocusedItemId] = React.useState<string | null>(null);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const treeListRef = React.useRef<HTMLDivElement>(null);
 
   // Normalize effective value
   const effectiveId = value !== undefined ? value : selectedFolderId;
@@ -214,19 +216,109 @@ export function FolderTreeSelect({
     return filterTree(computedTree, searchQuery);
   }, [computedTree, searchQuery]);
 
+  // Flatten currently visible items for hierarchical keyboard navigation
+  const visibleItems = React.useMemo(() => {
+    const items: Array<{ id: string; value: string | null; hasChildren: boolean; isExpanded: boolean; parentId: string | null }> = [];
+    if (allowAll) {
+      items.push({ id: "__ALL__", value: null, hasChildren: false, isExpanded: false, parentId: null });
+    }
+    if (showUnsorted) {
+      items.push({ id: "__UNSORTED__", value: unsortedFolder ? unsortedFolder.id : "", hasChildren: false, isExpanded: false, parentId: null });
+    }
+    const walk = (nodes: FolderTreeNode[], parentId: string | null) => {
+      for (const n of nodes) {
+        const hasChildren = Boolean(n.children && n.children.length > 0);
+        const isExpanded = expandedFolderIds.has(n.id) || searchQuery.trim().length > 0;
+        items.push({ id: n.id, value: n.id, hasChildren, isExpanded, parentId });
+        if (hasChildren && isExpanded) {
+          walk(n.children, n.id);
+        }
+      }
+    };
+    walk(displayTree, null);
+    return items;
+  }, [allowAll, showUnsorted, unsortedFolder, displayTree, expandedFolderIds, searchQuery]);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    setFocusedItemId(isAllSelected ? "__ALL__" : isUnsortedSelected ? "__UNSORTED__" : selectedFolder?.id ?? visibleItems[0]?.id ?? null);
+  }, [isOpen, isAllSelected, isUnsortedSelected, selectedFolder?.id]);
+
+  const handleTreeKeyDown = (e: React.KeyboardEvent) => {
+    if (visibleItems.length === 0) return;
+    const currentIndex = visibleItems.findIndex((item) => item.id === focusedItemId);
+    const current = currentIndex >= 0 ? visibleItems[currentIndex] : visibleItems[0];
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      const next = visibleItems[Math.min(visibleItems.length - 1, Math.max(0, currentIndex) + 1)] ?? visibleItems[0];
+      setFocusedItemId(next.id);
+      treeListRef.current?.querySelector<HTMLElement>(`[data-tree-id="${next.id}"]`)?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      const prev = visibleItems[Math.max(0, (currentIndex >= 0 ? currentIndex : visibleItems.length) - 1)] ?? visibleItems[0];
+      setFocusedItemId(prev.id);
+      treeListRef.current?.querySelector<HTMLElement>(`[data-tree-id="${prev.id}"]`)?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      const first = visibleItems[0];
+      if (first) {
+        setFocusedItemId(first.id);
+        treeListRef.current?.querySelector<HTMLElement>(`[data-tree-id="${first.id}"]`)?.scrollIntoView({ block: "nearest" });
+      }
+    } else if (e.key === "End") {
+      e.preventDefault();
+      const last = visibleItems[visibleItems.length - 1];
+      if (last) {
+        setFocusedItemId(last.id);
+        treeListRef.current?.querySelector<HTMLElement>(`[data-tree-id="${last.id}"]`)?.scrollIntoView({ block: "nearest" });
+      }
+    } else if (e.key === "ArrowRight" && current && current.hasChildren) {
+      e.preventDefault();
+      if (!current.isExpanded) {
+        setExpandedFolderIds((prev) => new Set(prev).add(current.id));
+      } else if (currentIndex + 1 < visibleItems.length) {
+        setFocusedItemId(visibleItems[currentIndex + 1].id);
+      }
+    } else if (e.key === "ArrowLeft" && current) {
+      if (current.hasChildren && current.isExpanded && searchQuery.trim().length === 0) {
+        e.preventDefault();
+        setExpandedFolderIds((prev) => {
+          const next = new Set(prev);
+          next.delete(current.id);
+          return next;
+        });
+      } else if (current.parentId) {
+        e.preventDefault();
+        setFocusedItemId(current.parentId);
+      }
+    } else if (e.key === "Enter" && current) {
+      e.preventDefault();
+      handleSelect(current.value);
+    }
+  };
+
   // Recursive tree node renderer
   const renderTreeNode = (node: FolderTreeNode, depth: number = 0) => {
     const hasChildren = node.children && node.children.length > 0;
     const isExpanded = expandedFolderIds.has(node.id) || searchQuery.trim().length > 0;
     const isSelected = effectiveId === node.id;
+    const isFocused = focusedItemId === node.id;
 
     return (
       <div key={node.id} className="select-none">
         <div
+          role="treeitem"
+          aria-selected={isSelected}
+          aria-expanded={hasChildren ? isExpanded : undefined}
+          data-tree-id={node.id}
           onClick={() => handleSelect(node.id)}
+          onMouseEnter={() => setFocusedItemId(node.id)}
           className={`group flex items-center justify-between gap-1.5 rounded-sm px-2 py-1.5 cursor-pointer transition-colors text-xs ${
             isSelected
               ? "bg-primary/15 text-primary font-semibold"
+              : isFocused
+              ? "bg-accent text-foreground"
               : "hover:bg-accent text-foreground"
           }`}
           style={{ paddingLeft: `${depth * 14 + 8}px` }}
@@ -351,6 +443,7 @@ export function FolderTreeSelect({
         <PopoverContent
           align="start"
           sideOffset={6}
+          onKeyDown={handleTreeKeyDown}
           className="flex max-h-80 w-[var(--anchor-width)] min-w-[280px] sm:min-w-[320px] max-w-[90vw] flex-col gap-2 overflow-hidden p-2"
         >
           {/* Search & Action Row */}
@@ -397,14 +490,25 @@ export function FolderTreeSelect({
           </div>
 
           {/* Scrollable Tree View List */}
-          <div className="overflow-y-auto overflow-x-hidden space-y-0.5 max-h-60 pr-1">
+          <div
+            ref={treeListRef}
+            role="tree"
+            aria-label="Folder selection"
+            className="overflow-y-auto overflow-x-hidden space-y-0.5 max-h-60 pr-1"
+          >
             {/* Optional: All Folders */}
             {allowAll && (
               <div
+                role="treeitem"
+                aria-selected={isAllSelected}
+                data-tree-id="__ALL__"
                 onClick={() => handleSelect(null)}
+                onMouseEnter={() => setFocusedItemId("__ALL__")}
                 className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-md cursor-pointer transition-colors text-xs ${
                   isAllSelected
                     ? "bg-primary/10 text-primary font-medium"
+                    : focusedItemId === "__ALL__"
+                    ? "bg-accent text-foreground"
                     : "hover:bg-secondary text-foreground"
                 }`}
               >
@@ -421,10 +525,16 @@ export function FolderTreeSelect({
             {/* Root Option: Unsorted (Inbox) */}
             {showUnsorted && (
               <div
+                role="treeitem"
+                aria-selected={isUnsortedSelected}
+                data-tree-id="__UNSORTED__"
                 onClick={() => handleSelect(unsortedFolder ? unsortedFolder.id : "")}
+                onMouseEnter={() => setFocusedItemId("__UNSORTED__")}
                 className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-md cursor-pointer transition-colors text-xs ${
                   isUnsortedSelected
                     ? "bg-primary/10 text-primary font-medium"
+                    : focusedItemId === "__UNSORTED__"
+                    ? "bg-accent text-foreground"
                     : "hover:bg-secondary text-foreground"
                 }`}
               >

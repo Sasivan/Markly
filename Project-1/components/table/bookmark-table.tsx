@@ -45,7 +45,7 @@ import {
   Sparkles,
   Eye,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -1610,7 +1610,7 @@ export function BookmarkTable({
 
                         <div className="grid grid-cols-2 gap-1.5">
                           {/* Field Selector */}
-                          <select
+                          <Select
                             value={rule.field}
                             onChange={(e) => {
                               const newField = e.target.value as ColumnFilterField;
@@ -1639,10 +1639,10 @@ export function BookmarkTable({
                             <option value="visitCount">Visit Count</option>
                             <option value="lastClicked">Last Clicked</option>
                             <option value="recency">Date Added</option>
-                          </select>
+                          </Select>
 
                           {/* Operator Selector */}
-                          <select
+                          <Select
                             value={rule.operator}
                             onChange={(e) => {
                               const newOp = e.target.value as ColumnFilterOperator;
@@ -1683,14 +1683,14 @@ export function BookmarkTable({
                             ) : (
                               <option value="equals">equals</option>
                             )}
-                          </select>
+                          </Select>
                         </div>
 
                         {/* Value Input */}
                         {rule.operator !== "is_empty" && rule.operator !== "is_not_empty" && rule.operator !== "is_starred" && rule.operator !== "is_not_starred" && (
                           <div className="pt-0.5">
                             {rule.field === "folder" ? (
-                              <select
+                              <Select
                                 value={rule.value}
                                 onChange={(e) => {
                                   const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, value: e.target.value } : r);
@@ -1706,9 +1706,9 @@ export function BookmarkTable({
                                       {f.name}
                                     </option>
                                   ))}
-                              </select>
+                              </Select>
                             ) : rule.field === "status" ? (
-                              <select
+                              <Select
                                 value={rule.value}
                                 onChange={(e) => {
                                   const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, value: e.target.value } : r);
@@ -1718,9 +1718,9 @@ export function BookmarkTable({
                               >
                                 <option value="alive">Reachable (200 OK)</option>
                                 <option value="dead">Dead / Broken</option>
-                              </select>
+                              </Select>
                             ) : rule.field === "lastClicked" ? (
-                              <select
+                              <Select
                                 value={rule.value}
                                 onChange={(e) => {
                                   const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, value: e.target.value } : r);
@@ -1732,9 +1732,9 @@ export function BookmarkTable({
                                 <option value="week">Clicked in Past 7 Days</option>
                                 <option value="month">Clicked in Past 30 Days</option>
                                 <option value="never">Never Clicked / Unvisited</option>
-                              </select>
+                              </Select>
                             ) : rule.field === "recency" ? (
-                              <select
+                              <Select
                                 value={rule.value}
                                 onChange={(e) => {
                                   const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, value: e.target.value } : r);
@@ -1745,7 +1745,7 @@ export function BookmarkTable({
                                 <option value="24h">Past 24 Hours</option>
                                 <option value="week">Past 7 Days</option>
                                 <option value="month">Past 30 Days</option>
-                              </select>
+                              </Select>
                             ) : (
                               <input
                                 type={rule.field === "visitCount" ? "number" : "text"}

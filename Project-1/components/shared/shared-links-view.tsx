@@ -19,6 +19,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import type { Folder, BookmarkWithDetails } from "@/server/db/schema";
 
@@ -232,18 +240,27 @@ export function SharedLinksView({
 
         {/* Quick Share Folder Trigger */}
         <div className="flex items-center gap-2">
-          <select
-            value={selectedFolderToShare}
-            onChange={(e) => setSelectedFolderToShare(e.target.value)}
-            className="h-8 rounded-md border border-input bg-card px-2 text-xs text-foreground transition-colors hover:border-border-strong focus:outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
+          <Select
+            value={selectedFolderToShare || null}
+            items={[
+              { value: "", label: "Select folder to share..." },
+              ...shareableFolders.map((f) => ({ value: f.id, label: f.name })),
+            ]}
+            onValueChange={(v) => setSelectedFolderToShare(v || "")}
           >
-            <option value="">Select folder to share...</option>
-            {shareableFolders.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger className="min-w-48 h-8 bg-card text-xs cursor-pointer">
+              <SelectValue placeholder="Select folder to share..." />
+            </SelectTrigger>
+            <SelectContent align="end">
+              <SelectGroup>
+                {shareableFolders.map((f) => (
+                  <SelectItem key={f.id} value={f.id}>
+                    {f.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
           <Button
             size="sm"
             disabled={!selectedFolderToShare}

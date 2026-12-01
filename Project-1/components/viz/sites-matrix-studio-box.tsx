@@ -3,6 +3,7 @@
 import * as React from "react";
 import { LayoutGrid, Pin, FolderPlus, BookmarkPlus, Check, Sparkles, Star, Clock, Inbox, Globe, List, Rows3, Table as TableIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/input";
 import { DashboardWidgetBox, BookmarkItemsView, type WidgetViewMode, type WidgetItemLimit } from "@/components/home/dashboard-widget-box";
 import { UniversalColorPicker } from "@/components/ui/universal-color-picker";
 import { UniversalIconPicker } from "@/components/ui/universal-icon-picker";
@@ -339,7 +340,7 @@ export function SitesMatrixStudioBox({
         <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2 p-2.5 bg-secondary/30 rounded-xl border border-border text-xs">
           <div>
             <label className="mk-eyebrow block mb-1">Source</label>
-            <select
+            <Select
               value={sourceFilter}
               onChange={(e) => setSourceFilter(e.target.value as any)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium"
@@ -350,12 +351,12 @@ export function SitesMatrixStudioBox({
               <option value="unsorted">Inbox / Unfiled</option>
               <option value="folder">Specific Folder</option>
               <option value="tag">Specific Tag</option>
-            </select>
+            </Select>
           </div>
 
           <div>
             <label className="mk-eyebrow block mb-1">Sort By</label>
-            <select
+            <Select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium"
@@ -364,7 +365,7 @@ export function SitesMatrixStudioBox({
               <option value="visits">Most Visited</option>
               <option value="alpha">Alphabetical (A - Z)</option>
               <option value="favorite">Starred First</option>
-            </select>
+            </Select>
           </div>
 
           {sourceFilter === "folder" ? (
@@ -381,7 +382,7 @@ export function SitesMatrixStudioBox({
           ) : sourceFilter === "tag" ? (
             <div>
               <label className="mk-eyebrow block mb-1">Tag</label>
-              <select
+              <Select
                 value={selectedTag}
                 onChange={(e) => setSelectedTag(e.target.value)}
                 className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium truncate"
@@ -392,7 +393,7 @@ export function SitesMatrixStudioBox({
                     #{t}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           ) : (
             <div>

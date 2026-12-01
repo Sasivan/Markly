@@ -3,6 +3,7 @@
 import * as React from "react";
 import { BarChart3, Pin, FolderPlus, BookmarkPlus, Check, Sparkles, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/input";
 import { DashboardWidgetBox } from "@/components/home/dashboard-widget-box";
 import { UniversalColorPicker } from "@/components/ui/universal-color-picker";
 import { UniversalIconPicker } from "@/components/ui/universal-icon-picker";
@@ -364,7 +365,7 @@ export function ClassicChartsStudioBox({
             <label className="mk-eyebrow block mb-1">
               Dimension
             </label>
-            <select
+            <Select
               value={dimension}
               onChange={(e) => setDimension(e.target.value as VizDimension)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs font-medium cursor-pointer"
@@ -375,14 +376,14 @@ export function ClassicChartsStudioBox({
               <option value="favorite">Starred Status</option>
               <option value="created_month">Created Month</option>
               <option value="visit_tier">Visit Tier</option>
-            </select>
+            </Select>
           </div>
 
           <div>
             <label className="mk-eyebrow block mb-1">
               Measure Metric
             </label>
-            <select
+            <Select
               value={measure}
               onChange={(e) => setMeasure(e.target.value as VizMeasure)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs font-medium cursor-pointer"
@@ -391,14 +392,14 @@ export function ClassicChartsStudioBox({
               <option value="sum_visits">Total Visits</option>
               <option value="avg_visits">Average Visits</option>
               <option value="avg_depth">Average Depth</option>
-            </select>
+            </Select>
           </div>
 
           <div>
             <label className="mk-eyebrow block mb-1">
               Split By / Group
             </label>
-            <select
+            <Select
               value={splitBy}
               onChange={(e) => setSplitBy(e.target.value)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs font-medium cursor-pointer"
@@ -407,7 +408,7 @@ export function ClassicChartsStudioBox({
               <option value="folder">By Folder</option>
               <option value="status">By Link Health</option>
               <option value="is_favorite">By Starred</option>
-            </select>
+            </Select>
           </div>
 
           <div>
@@ -415,15 +416,15 @@ export function ClassicChartsStudioBox({
               Sort & Limit
             </label>
             <div className="flex items-center gap-1">
-              <select
+              <Select
                 value={sortOrder}
                 onChange={(e) => setSortOrder(e.target.value as "desc" | "asc")}
                 className="w-1/2 h-7 px-1.5 rounded-lg border border-border bg-background text-xs cursor-pointer"
               >
                 <option value="desc">Desc</option>
                 <option value="asc">Asc</option>
-              </select>
-              <select
+              </Select>
+              <Select
                 value={String(limit)}
                 onChange={(e) => setLimit(Number(e.target.value))}
                 className="w-1/2 h-7 px-1.5 rounded-lg border border-border bg-background text-xs cursor-pointer"
@@ -433,7 +434,7 @@ export function ClassicChartsStudioBox({
                 <option value="12">12</option>
                 <option value="20">20</option>
                 <option value="50">50</option>
-              </select>
+              </Select>
             </div>
           </div>
 
@@ -441,7 +442,7 @@ export function ClassicChartsStudioBox({
             <label className="mk-eyebrow block mb-1">
               Color Palette Scale
             </label>
-            <select
+            <Select
               value={colorScheme}
               onChange={(e) => setColorScheme(e.target.value)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs font-medium cursor-pointer"
@@ -452,7 +453,7 @@ export function ClassicChartsStudioBox({
               <option value="blues">Blues</option>
               <option value="viridis">Viridis</option>
               <option value="spectral">Spectral</option>
-            </select>
+            </Select>
           </div>
 
           <div>

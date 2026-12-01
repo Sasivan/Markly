@@ -26,6 +26,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { UniversalFolderSelect } from "@/components/ui/universal-folder-select";
 import type { BookmarkWithDetails, Folder as FolderType } from "@/server/db/schema";
@@ -548,7 +549,7 @@ export function LibraryCleanupWizard({
                     <label className="text-2xs text-muted-foreground font-medium block">
                       Match Criteria
                     </label>
-                    <select
+                    <Select
                       value={duplicateMatchType}
                       onChange={(e) => setDuplicateMatchType(e.target.value as any)}
                       className="w-full h-8 px-2 rounded-lg border border-border bg-card text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -556,7 +557,7 @@ export function LibraryCleanupWizard({
                       <option value="exact">Exact Normalized URL</option>
                       <option value="strip_query">Ignore Query Params (?utm...)</option>
                       <option value="domain_title">Same Domain + Title</option>
-                    </select>
+                    </Select>
                   </div>
 
                   {/* Preservation Strategy */}
@@ -564,7 +565,7 @@ export function LibraryCleanupWizard({
                     <label className="text-2xs text-muted-foreground font-medium block">
                       Preserve Survivor Rule
                     </label>
-                    <select
+                    <Select
                       value={preserveStrategy}
                       onChange={(e) => setPreserveStrategy(e.target.value as any)}
                       className="w-full h-8 px-2 rounded-lg border border-border bg-card text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -573,7 +574,7 @@ export function LibraryCleanupWizard({
                       <option value="oldest">Keep Oldest (Original Bookmark)</option>
                       <option value="newest">Keep Newest (Latest Added)</option>
                       <option value="starred">Keep Starred / Favorites First</option>
-                    </select>
+                    </Select>
                   </div>
 
                   {/* Move Destination */}

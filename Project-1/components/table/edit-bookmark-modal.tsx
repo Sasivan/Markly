@@ -5,6 +5,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Star,
   Folder as FolderIcon,
   Tag as TagIcon,
@@ -433,14 +441,24 @@ export function EditBookmarkModal({
               <label className="font-semibold text-foreground flex items-center gap-1">
                 <Activity className="h-3 w-3 text-muted-foreground" /> Link Health Status
               </label>
-              <select
+              <Select
                 value={status}
-                onChange={(e) => setStatus(e.target.value as "alive" | "dead")}
-                className="w-full h-8 text-xs rounded-md border border-border bg-secondary px-2 text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                items={[
+                  { value: "alive", label: "Reachable" },
+                  { value: "dead", label: "Unreachable (Broken link)" },
+                ]}
+                onValueChange={(v) => v && setStatus(v as "alive" | "dead")}
               >
-                <option value="alive">Reachable</option>
-                <option value="dead">Unreachable (Broken link)</option>
-              </select>
+                <SelectTrigger className="w-full h-8 text-xs bg-secondary cursor-pointer">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="start">
+                  <SelectGroup>
+                    <SelectItem value="alive">Reachable</SelectItem>
+                    <SelectItem value="dead">Unreachable (Broken link)</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:pt-5">

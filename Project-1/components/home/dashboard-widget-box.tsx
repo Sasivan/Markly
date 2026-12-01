@@ -35,6 +35,14 @@ import {
 } from "lucide-react";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { saveUniversalPreset } from "@/components/presets/universal-preset-hub";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import type { BookmarkWithDetails } from "@/server/db/schema";
 import type { WidgetColSpan } from "./home-layout-modal";
 
@@ -413,14 +421,7 @@ export function DashboardWidgetBox({
   const [isResizing, setIsResizing] = React.useState<
     "width" | "height" | "both" | "e" | "w" | "s" | "n" | "se" | "sw" | "ne" | "nw" | null
   >(null);
-  const [colMenuOpen, setColMenuOpen] = React.useState(false);
-  const colMenuRef = React.useRef<HTMLDivElement>(null);
-
-  const [actionMenuOpen, setActionMenuOpen] = React.useState(false);
-  const actionMenuRef = React.useRef<HTMLDivElement>(null);
-
   const [limitMenuOpen, setLimitMenuOpen] = React.useState(false);
-  const limitMenuRef = React.useRef<HTMLDivElement>(null);
 
   const [internalLimit, setInternalLimit] = React.useState<WidgetItemLimit>(() => {
     if (typeof window !== "undefined") {
@@ -449,24 +450,6 @@ export function DashboardWidgetBox({
       setLimitMenuOpen(false);
     }
   };
-
-  React.useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (colMenuRef.current && !colMenuRef.current.contains(event.target as Node)) {
-        setColMenuOpen(false);
-      }
-      if (actionMenuRef.current && !actionMenuRef.current.contains(event.target as Node)) {
-        setActionMenuOpen(false);
-      }
-      if (limitMenuRef.current && !limitMenuRef.current.contains(event.target as Node)) {
-        setLimitMenuOpen(false);
-      }
-    }
-    if (colMenuOpen || actionMenuOpen || limitMenuOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => document.removeEventListener("mousedown", handleClickOutside);
-    }
-  }, [colMenuOpen, actionMenuOpen, limitMenuOpen]);
 
   const startResize = React.useCallback(
     (
@@ -599,19 +582,6 @@ export function DashboardWidgetBox({
   );
 
   const [viewBoxMenuOpen, setViewBoxMenuOpen] = React.useState(false);
-  const viewBoxMenuRef = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (viewBoxMenuRef.current && !viewBoxMenuRef.current.contains(event.target as Node)) {
-        setViewBoxMenuOpen(false);
-      }
-    }
-    if (viewBoxMenuOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => document.removeEventListener("mousedown", handleClickOutside);
-    }
-  }, [viewBoxMenuOpen]);
 
   const toggleCollapsed = (e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -980,30 +950,30 @@ export function DashboardWidgetBox({
         <div className="flex items-center gap-1 flex-shrink-0">
           {extraHeaderAction}
 
-          {/* Site Limit Selector (Auto-Fit, Stepper, Slider, Presets, All) */}
+          {/* Site Limit Selector (Base UI Popover) */}
           {(showItemLimitPicker || availableViews) && (
-            <div className="relative" ref={limitMenuRef}>
-              <button
-                type="button"
-                onClick={() => setLimitMenuOpen(!limitMenuOpen)}
-                className="h-6 px-2 rounded-md bg-secondary/80 hover:bg-secondary text-foreground border border-border/50 text-3xs font-mono flex items-center gap-1.5 cursor-pointer transition-colors shadow-surface"
-                title="Change number of sites displayed or enable auto-fitting"
-              >
-                {activeLimit === "auto" ? (
-                  <span className="flex items-center gap-1 text-primary font-semibold">
-                    <Sparkles className="h-2.5 w-2.5" />
-                    <span>Auto</span>
-                  </span>
-                ) : activeLimit === "all" ? (
-                  <span className="font-semibold">All sites</span>
-                ) : (
-                  <span>{activeLimit} sites</span>
-                )}
-                <ChevronDown className="h-2.5 w-2.5 text-muted-foreground" />
-              </button>
+            <Popover open={limitMenuOpen} onOpenChange={setLimitMenuOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="h-6 px-2 rounded-md bg-secondary/80 hover:bg-secondary text-foreground border border-border/50 text-3xs font-mono flex items-center gap-1.5 cursor-pointer transition-colors shadow-surface"
+                  title="Change number of sites displayed or enable auto-fitting"
+                >
+                  {activeLimit === "auto" ? (
+                    <span className="flex items-center gap-1 text-primary font-semibold">
+                      <Sparkles className="h-2.5 w-2.5" />
+                      <span>Auto</span>
+                    </span>
+                  ) : activeLimit === "all" ? (
+                    <span className="font-semibold">All sites</span>
+                  ) : (
+                    <span>{activeLimit} sites</span>
+                  )}
+                  <ChevronDown className="h-2.5 w-2.5 text-muted-foreground" />
+                </button>
+              </PopoverTrigger>
 
-              {limitMenuOpen && (
-                <div className="absolute right-0 top-full z-50 mt-1.5 w-60 space-y-2.5 mk-menu text-xs">
+              <PopoverContent align="end" sideOffset={6} className="w-60 space-y-2.5 p-2.5 text-xs">
                   {/* Header with Title and Current Mode */}
                   <div className="flex items-center justify-between border-b border-border/60 pb-1.5">
                     <span className="mk-eyebrow">
@@ -1125,30 +1095,29 @@ export function DashboardWidgetBox({
                       ))}
                     </div>
                   </div>
-                </div>
-              )}
-            </div>
+              </PopoverContent>
+            </Popover>
           )}
 
-          {/* Compact View Switcher Popover */}
+          {/* Compact View Switcher Popover (Base UI Popover) */}
           {availableViews && availableViews.length > 0 && onViewModeChange && viewMode && (
-            <div className="relative" ref={viewBoxMenuRef}>
-              <button
-                type="button"
-                onClick={() => setViewBoxMenuOpen(!viewBoxMenuOpen)}
-                className="h-6 px-1.5 rounded-md bg-secondary/80 hover:bg-secondary text-foreground border border-border/50 text-2xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
-                title="Switch widget view mode"
-              >
-                {viewMode === "grid" && <LayoutGrid className="h-3 w-3 text-primary" />}
-                {viewMode === "cards" && <LayoutGrid className="h-3 w-3 text-primary" />}
-                {viewMode === "list" && <List className="h-3 w-3 text-primary" />}
-                {viewMode === "table" && <TableIcon className="h-3 w-3 text-primary" />}
-                {viewMode === "compact" && <Rows3 className="h-3 w-3 text-primary" />}
-                <ChevronDown className="h-2.5 w-2.5 text-muted-foreground" />
-              </button>
+            <Popover open={viewBoxMenuOpen} onOpenChange={setViewBoxMenuOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="h-6 px-1.5 rounded-md bg-secondary/80 hover:bg-secondary text-foreground border border-border/50 text-2xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
+                  title="Switch widget view mode"
+                >
+                  {viewMode === "grid" && <LayoutGrid className="h-3 w-3 text-primary" />}
+                  {viewMode === "cards" && <LayoutGrid className="h-3 w-3 text-primary" />}
+                  {viewMode === "list" && <List className="h-3 w-3 text-primary" />}
+                  {viewMode === "table" && <TableIcon className="h-3 w-3 text-primary" />}
+                  {viewMode === "compact" && <Rows3 className="h-3 w-3 text-primary" />}
+                  <ChevronDown className="h-2.5 w-2.5 text-muted-foreground" />
+                </button>
+              </PopoverTrigger>
 
-              {viewBoxMenuOpen && (
-                <div className="absolute right-0 top-full z-50 mt-1 w-44 mk-menu text-xs">
+              <PopoverContent align="end" sideOffset={6} className="w-44 p-1.5 text-xs">
                   <div className="mk-eyebrow px-1">
                     View Mode
                   </div>
@@ -1223,195 +1192,123 @@ export function DashboardWidgetBox({
                         </div>
                       );
                     })}
-                </div>
-              )}
-            </div>
+              </PopoverContent>
+            </Popover>
           )}
 
-          {/* Custom Widget Menu: Edit, Duplicate, Delete, Dimensions (3-dots menu) */}
+          {/* Custom Widget Menu: Edit, Duplicate, Delete, Dimensions (Base UI DropdownMenu) */}
           {(onEditWidget || onDuplicateWidget || onDeleteWidget) && (
-            <div className="relative" ref={actionMenuRef}>
-              <button
-                type="button"
-                onClick={() => setActionMenuOpen(!actionMenuOpen)}
-                className="h-6 w-6 rounded border border-border/60 hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer transition-colors"
-                title="Visual widget options"
-              >
-                <MoreHorizontal className="h-3.5 w-3.5" />
-              </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="h-6 w-6 rounded border border-border/60 hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer transition-colors"
+                  title="Visual widget options"
+                  aria-label="Visual widget options"
+                >
+                  <MoreHorizontal className="h-3.5 w-3.5" />
+                </button>
+              </DropdownMenuTrigger>
 
-              {actionMenuOpen && (
-                <div className="absolute right-0 top-full z-50 mt-1 w-48 mk-menu text-xs">
-                  {/* Presets & Placement */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActionMenuOpen(false);
-                      const baseConfig = widgetConfig || {};
-                      window.dispatchEvent(
-                        new CustomEvent("markly-open-save-preset-dialog", {
-                          detail: {
-                            name: title,
-                            category: "box",
-                            sourceLocation: `Visual Box: ${title}`,
-                            data: {
-                              ...baseConfig,
-                              id,
-                              title,
-                              colSpan: colSpanState,
-                              rowSpan: rowSpanState,
-                              boxHeight,
-                              itemLimit: activeLimit,
-                              viewMode: viewMode || baseConfig.viewMode,
-                              cardCoverStyle: boxCoverStyle,
-                              category: baseConfig.category || baseConfig.kind || "chart_studio",
-                              kind: baseConfig.kind || baseConfig.category || "custom",
-                              siteConfig: baseConfig.siteConfig,
-                              plotConfig: baseConfig.plotConfig,
-                              chartConfig: baseConfig.chartConfig || baseConfig.vizConfig,
-                              intelConfig: baseConfig.intelConfig,
-                            },
+              <DropdownMenuContent align="end" sideOffset={6} className="w-48">
+                <DropdownMenuItem
+                  onClick={() => {
+                    const baseConfig = widgetConfig || {};
+                    window.dispatchEvent(
+                      new CustomEvent("markly-open-save-preset-dialog", {
+                        detail: {
+                          name: title,
+                          category: "box",
+                          sourceLocation: `Visual Box: ${title}`,
+                          data: {
+                            ...baseConfig,
+                            id,
+                            title,
+                            colSpan: colSpanState,
+                            rowSpan: rowSpanState,
+                            boxHeight,
+                            itemLimit: activeLimit,
+                            viewMode: viewMode || baseConfig.viewMode,
+                            cardCoverStyle: boxCoverStyle,
+                            category: baseConfig.category || baseConfig.kind || "chart_studio",
+                            kind: baseConfig.kind || baseConfig.category || "custom",
+                            siteConfig: baseConfig.siteConfig,
+                            plotConfig: baseConfig.plotConfig,
+                            chartConfig: baseConfig.chartConfig || baseConfig.vizConfig,
+                            intelConfig: baseConfig.intelConfig,
                           },
-                        })
-                      );
-                    }}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-foreground hover:bg-secondary transition-colors cursor-pointer text-2xs"
-                    title="Save this box into the Universal Preset Library with customizable name and placement"
-                  >
-                    <Box className="h-3.5 w-3.5 text-primary" />
-                    <span>Save as Preset Box...</span>
-                  </button>
+                        },
+                      })
+                    );
+                  }}
+                >
+                  <Box className="h-3.5 w-3.5 text-primary" />
+                  <span>Save as Preset Box...</span>
+                </DropdownMenuItem>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      setActionMenuOpen(false);
-                      handleTogglePin(e);
-                    }}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-foreground hover:bg-secondary transition-colors cursor-pointer text-2xs"
-                    title={isPinned ? "Unpin box: unlock resizing and format controls" : "Pin box: lock size and format controls"}
-                  >
-                    <Pin className={`h-3.5 w-3.5 ${isPinned ? "fill-amber-500 text-amber-500" : "text-muted-foreground"}`} />
-                    <span>{isPinned ? "Unpin Box" : "Pin Box (Lock Size)"}</span>
-                  </button>
+                <DropdownMenuItem onClick={(e) => handleTogglePin(e)}>
+                  <Pin className={`h-3.5 w-3.5 ${isPinned ? "fill-amber-500 text-amber-500" : "text-muted-foreground"}`} />
+                  <span>{isPinned ? "Unpin Box" : "Pin Box (Lock Size)"}</span>
+                </DropdownMenuItem>
 
-                  {/* Sizing & Dimensions */}
-                  <div className="border-t border-border/60 my-1 pt-1 space-y-0.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActionMenuOpen(false);
-                        toggleRowSpan();
-                      }}
-                      className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-foreground hover:bg-secondary transition-colors cursor-pointer text-2xs"
-                    >
-                      <Columns3 className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span>{rowSpanState === 2 ? "Standard 1x Height" : "Bento 2x Tall (1:2)"}</span>
-                    </button>
+                <DropdownMenuSeparator />
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActionMenuOpen(false);
-                        handleSetCustomDefault();
-                      }}
-                      className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-foreground hover:bg-secondary transition-colors cursor-pointer text-2xs"
-                      title="Remember this box's current width, height, and limits as your personal default"
-                    >
-                      <BookmarkCheck className="h-3.5 w-3.5 text-primary" />
-                      <span>Set as custom default</span>
-                    </button>
+                <DropdownMenuItem onClick={toggleRowSpan}>
+                  <Columns3 className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>{rowSpanState === 2 ? "Standard 1x Height" : "Bento 2x Tall (1:2)"}</span>
+                </DropdownMenuItem>
 
-                    {hasCustomDefault && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActionMenuOpen(false);
-                          handleResetBoxDimensions();
-                        }}
-                        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-primary hover:bg-primary/10 transition-colors cursor-pointer text-2xs"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        <span>Reset to custom default</span>
-                      </button>
+                <DropdownMenuItem onClick={handleSetCustomDefault}>
+                  <BookmarkCheck className="h-3.5 w-3.5 text-primary" />
+                  <span>Set as custom default</span>
+                </DropdownMenuItem>
+
+                {hasCustomDefault && (
+                  <DropdownMenuItem onClick={handleResetBoxDimensions} className="text-primary">
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Reset to custom default</span>
+                  </DropdownMenuItem>
+                )}
+
+                {hasCustomDefault && (
+                  <DropdownMenuItem variant="destructive" onClick={handleClearCustomDefault}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Clear custom default</span>
+                  </DropdownMenuItem>
+                )}
+
+                {!hasCustomDefault && hasCustomDimensions && (
+                  <DropdownMenuItem onClick={handleResetBoxDimensions} className="text-primary">
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Reset default size</span>
+                  </DropdownMenuItem>
+                )}
+
+                {(onEditWidget || onDuplicateWidget || onDeleteWidget) && (
+                  <>
+                    <DropdownMenuSeparator />
+                    {onEditWidget && (
+                      <DropdownMenuItem onClick={onEditWidget}>
+                        <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span>Edit visual</span>
+                      </DropdownMenuItem>
                     )}
-
-                    {hasCustomDefault && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActionMenuOpen(false);
-                          handleClearCustomDefault();
-                        }}
-                        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer text-2xs"
-                      >
+                    {onDuplicateWidget && (
+                      <DropdownMenuItem onClick={onDuplicateWidget}>
+                        <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span>Duplicate visual</span>
+                      </DropdownMenuItem>
+                    )}
+                    {onDeleteWidget && (
+                      <DropdownMenuItem variant="destructive" onClick={onDeleteWidget}>
                         <Trash2 className="h-3.5 w-3.5" />
-                        <span>Clear custom default</span>
-                      </button>
+                        <span>Delete visual</span>
+                      </DropdownMenuItem>
                     )}
-
-                    {!hasCustomDefault && hasCustomDimensions && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActionMenuOpen(false);
-                          handleResetBoxDimensions();
-                        }}
-                        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-primary hover:bg-primary/10 transition-colors cursor-pointer text-2xs"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        <span>Reset default size</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Widget Lifecycle Actions */}
-                  {(onEditWidget || onDuplicateWidget || onDeleteWidget) && (
-                    <div className="border-t border-border/60 my-1 pt-1 space-y-0.5">
-                      {onEditWidget && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActionMenuOpen(false);
-                            onEditWidget();
-                          }}
-                          className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-foreground hover:bg-secondary transition-colors cursor-pointer text-2xs"
-                        >
-                          <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-                          <span>Edit visual</span>
-                        </button>
-                      )}
-                      {onDuplicateWidget && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActionMenuOpen(false);
-                            onDuplicateWidget();
-                          }}
-                          className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-foreground hover:bg-secondary transition-colors cursor-pointer text-2xs"
-                        >
-                          <Copy className="h-3.5 w-3.5 text-muted-foreground" />
-                          <span>Duplicate visual</span>
-                        </button>
-                      )}
-                      {onDeleteWidget && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActionMenuOpen(false);
-                            onDeleteWidget();
-                          }}
-                          className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-destructive hover:bg-destructive/10 transition-colors cursor-pointer text-2xs"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>Delete visual</span>
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
 
           {/* Reset Circle button: If box has custom dimensions and does NOT have a 3-dots menu */}

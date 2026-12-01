@@ -36,6 +36,13 @@ import { UniversalPresetHub } from "@/components/presets/universal-preset-hub";
 import { ActivityHeatmap365 } from "@/components/home/activity-heatmap-365";
 import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell, Pie } from "recharts";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { KnowledgeGraph } from "@/components/graph/knowledge-graph";
 import { VizChart } from "@/components/viz/viz-chart";
@@ -267,8 +274,6 @@ export function FolderVisualAnalytics({
 }: FolderVisualAnalyticsProps) {
   // Collapsed / Expanded state
   const [presetHubOpen, setPresetHubOpen] = React.useState(false);
-  const [tabMenuOpen, setTabMenuOpen] = React.useState(false);
-  const tabMenuRef = React.useRef<HTMLDivElement>(null);
   const [hasCustomDefaultTabs, setHasCustomDefaultTabs] = React.useState<boolean>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -294,18 +299,6 @@ export function FolderVisualAnalytics({
       setHasCustomDefaultTabs(false);
     } catch { }
   };
-
-  React.useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (tabMenuRef.current && !tabMenuRef.current.contains(event.target as Node)) {
-        setTabMenuOpen(false);
-      }
-    }
-    if (tabMenuOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => document.removeEventListener("mousedown", handleClickOutside);
-    }
-  }, [tabMenuOpen]);
 
   const [isExpanded, setIsExpanded] = React.useState<boolean>(() => {
     if (typeof window !== "undefined") {
@@ -926,109 +919,73 @@ export function FolderVisualAnalytics({
             <span className="font-medium hidden sm:inline">Presets</span>
           </Button>
 
-          {/* Tab Options 3-Dots Menu */}
-          <div ref={tabMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setTabMenuOpen((prev) => !prev)}
-              className="h-7 w-7 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer transition-colors border border-border/60"
+          {/* Tab Options 3-Dots Menu (Base UI DropdownMenu) */}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              asChild
               title="Folder Tab Options (Defaults, Presets, Reset)"
             >
-              <MoreHorizontal className="h-3.5 w-3.5" />
-            </button>
+              <button
+                type="button"
+                className="h-7 w-7 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer transition-colors border border-border/60"
+                aria-label="Folder Tab Options"
+              >
+                <MoreHorizontal className="h-3.5 w-3.5" />
+              </button>
+            </DropdownMenuTrigger>
 
-            {tabMenuOpen && (
-              <div className="absolute right-0 top-full z-50 mt-1.5 w-56 mk-menu">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTabMenuOpen(false);
-                    handleSetCustomDefaultTabs();
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-foreground hover:bg-secondary cursor-pointer transition-colors text-left"
-                >
-                  <BookmarkCheck className="h-3.5 w-3.5 text-primary" />
-                  <span>Set as Custom Default Tabs</span>
-                </button>
+            <DropdownMenuContent align="end" sideOffset={6} className="w-56">
+              <DropdownMenuItem onClick={handleSetCustomDefaultTabs}>
+                <BookmarkCheck className="h-3.5 w-3.5 text-primary" />
+                <span>Set as Custom Default Tabs</span>
+              </DropdownMenuItem>
 
-                {hasCustomDefaultTabs && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTabMenuOpen(false);
-                      handleResetToCustomDefaultTabs();
-                    }}
-                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-primary hover:bg-primary/10 cursor-pointer transition-colors text-left"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>Reset to Custom Default</span>
-                  </button>
-                )}
-
-                {hasCustomDefaultTabs && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTabMenuOpen(false);
-                      handleClearCustomDefaultTabs();
-                    }}
-                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer transition-colors text-left"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span>Clear Custom Default</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTabMenuOpen(false);
-                    handleResetToStandardDefaults();
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer transition-colors text-left"
-                >
+              {hasCustomDefaultTabs && (
+                <DropdownMenuItem onClick={handleResetToCustomDefaultTabs} className="text-primary">
                   <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Reset to Standard Defaults</span>
-                </button>
+                  <span>Reset to Custom Default</span>
+                </DropdownMenuItem>
+              )}
 
-                <div className="my-1 border-t border-border/60" />
+              {hasCustomDefaultTabs && (
+                <DropdownMenuItem variant="destructive" onClick={handleClearCustomDefaultTabs}>
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Clear Custom Default</span>
+                </DropdownMenuItem>
+              )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTabMenuOpen(false);
-                    const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
-                    window.dispatchEvent(
-                      new CustomEvent("markly-open-save-preset-dialog", {
-                        detail: {
-                          name: `${folderName} - ${activeTab?.label || "Tabs"}`,
-                          category: "folder",
-                          sourceLocation: `Folder '${folderName}' > Tab '${activeTab?.label || "Overview"}'`,
-                          data: tabs,
-                        },
-                      })
-                    );
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-foreground hover:bg-secondary cursor-pointer transition-colors text-left"
-                >
-                  <BookmarkPlus className="h-3.5 w-3.5 text-amber-500" />
-                  <span>Save Tabs as Preset...</span>
-                </button>
+              <DropdownMenuItem onClick={handleResetToStandardDefaults}>
+                <RotateCcw className="h-3.5 w-3.5 text-muted-foreground" />
+                <span>Reset to Standard Defaults</span>
+              </DropdownMenuItem>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTabMenuOpen(false);
-                    setPresetHubOpen(true);
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-primary hover:bg-primary/10 cursor-pointer transition-colors text-left"
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" />
-                  <span>Open Presets &amp; Layout Hub</span>
-                </button>
-              </div>
-            )}
-          </div>
+              <DropdownMenuSeparator />
+
+              <DropdownMenuItem
+                onClick={() => {
+                  const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
+                  window.dispatchEvent(
+                    new CustomEvent("markly-open-save-preset-dialog", {
+                      detail: {
+                        name: `${folderName} - ${activeTab?.label || "Tabs"}`,
+                        category: "folder",
+                        sourceLocation: `Folder '${folderName}' > Tab '${activeTab?.label || "Overview"}'`,
+                        data: tabs,
+                      },
+                    })
+                  );
+                }}
+              >
+                <BookmarkPlus className="h-3.5 w-3.5 text-amber-500" />
+                <span>Save Tabs as Preset...</span>
+              </DropdownMenuItem>
+
+              <DropdownMenuItem onClick={() => setPresetHubOpen(true)} className="text-primary">
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span>Open Presets &amp; Layout Hub</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           {customDefaultSavedToast && (
             <span className="text-3xs text-emerald-500 font-mono font-semibold flex items-center gap-1 mk-fade-in bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/30">

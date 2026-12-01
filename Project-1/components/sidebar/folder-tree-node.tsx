@@ -4,6 +4,13 @@ import * as React from "react";
 import { ChevronRight, ChevronDown, MoreHorizontal, Plus, Edit2, Palette, Copy, Trash2, GripVertical, FolderInput, Share2 } from "lucide-react";
 import type { FolderTreeNode } from "@/server/db/schema";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 
 interface FolderTreeNodeProps {
   node: FolderTreeNode;
@@ -52,7 +59,6 @@ export function FolderTreeNodeComponent({
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [dropIndicator, setDropIndicator] = React.useState<"inside" | "before" | "after" | null>(null);
 
-  const menuRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
@@ -61,18 +67,6 @@ export function FolderTreeNodeComponent({
       inputRef.current.select();
     }
   }, [isEditing]);
-
-  React.useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    if (menuOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => document.removeEventListener("mousedown", handleClickOutside);
-    }
-  }, [menuOpen]);
 
   const handleRenameSubmit = () => {
     if (editName.trim() && editName.trim() !== node.name) {
@@ -269,143 +263,71 @@ export function FolderTreeNodeComponent({
                 <Plus className="h-3.5 w-3.5" />
               </button>
             )}
-            <div className="relative" ref={menuRef}>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setMenuOpen(!menuOpen);
-                }}
-                aria-label={`Actions for ${node.name}`}
-                aria-haspopup="menu"
-                className="h-5 w-5 rounded flex items-center justify-center hover:bg-background/70 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-foreground cursor-pointer"
+            <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+              <DropdownMenuTrigger
+                asChild
+                onClick={(e) => e.stopPropagation()}
               >
-                <MoreHorizontal className="h-3.5 w-3.5" />
-              </button>
-
-              {/* Context Dropdown Menu */}
-              {menuOpen && (
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  className="absolute right-0 top-full mt-1 w-52 mk-menu z-50 text-xs"
-                >
-                  {onAddBookmarkToFolder && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        onAddBookmarkToFolder(node.id);
-                      }}
-                      className="mk-menu-item font-medium"
-                    >
-                      <Plus className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                      <span>Add bookmark</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onNewSubfolder(node.id);
-                    }}
-                    className="mk-menu-item font-medium"
-                  >
-                    <Plus className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                    <span>New subfolder</span>
-                  </button>
-
                 <button
                   type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setIsEditing(true);
-                  }}
-                  className="mk-menu-item font-medium"
+                  aria-label={`Actions for ${node.name}`}
+                  className="h-5 w-5 rounded flex items-center justify-center hover:bg-background/70 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100 transition-opacity text-muted-foreground hover:text-foreground cursor-pointer"
                 >
-                  <Edit2 className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                  <MoreHorizontal className="h-3.5 w-3.5" />
+                </button>
+              </DropdownMenuTrigger>
+
+              <DropdownMenuContent
+                align="end"
+                sideOffset={4}
+                className="w-52"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {onAddBookmarkToFolder && (
+                  <DropdownMenuItem onClick={() => onAddBookmarkToFolder(node.id)}>
+                    <Plus className="h-4 w-4 text-muted-foreground" />
+                    <span>Add bookmark</span>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onClick={() => onNewSubfolder(node.id)}>
+                  <Plus className="h-4 w-4 text-muted-foreground" />
+                  <span>New subfolder</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setIsEditing(true)}>
+                  <Edit2 className="h-4 w-4 text-muted-foreground" />
                   <span>Rename</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onMove?.(node);
-                  }}
-                  className="mk-menu-item font-medium"
-                >
-                  <FolderInput className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onMove?.(node)}>
+                  <FolderInput className="h-4 w-4 text-muted-foreground" />
                   <span>Move folder</span>
-                </button>
-
+                </DropdownMenuItem>
                 {onCopy && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onCopy(node);
-                    }}
-                    className="mk-menu-item font-medium"
-                  >
-                    <Copy className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                  <DropdownMenuItem onClick={() => onCopy(node)}>
+                    <Copy className="h-4 w-4 text-muted-foreground" />
                     <span>Copy to...</span>
-                  </button>
+                  </DropdownMenuItem>
                 )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onCustomize(node);
-                  }}
-                  className="mk-menu-item font-medium"
-                >
-                  <Palette className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                  <span>Change icon & color</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onDuplicate(node.id);
-                  }}
-                  className="mk-menu-item font-medium"
-                >
-                  <Copy className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                <DropdownMenuItem onClick={() => onCustomize(node)}>
+                  <Palette className="h-4 w-4 text-muted-foreground" />
+                  <span>Change icon &amp; color</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onDuplicate(node.id)}>
+                  <Copy className="h-4 w-4 text-muted-foreground" />
                   <span>Duplicate folder</span>
-                </button>
-
+                </DropdownMenuItem>
                 {onShare && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onShare(node);
-                    }}
-                    className="mk-menu-item font-medium"
-                  >
-                    <Share2 className="h-4 w-4 text-primary flex-shrink-0" />
+                  <DropdownMenuItem onClick={() => onShare(node)}>
+                    <Share2 className="h-4 w-4 text-primary" />
                     <span>Share Public Collection</span>
-                  </button>
+                  </DropdownMenuItem>
                 )}
-
-                <div className="mk-divider" />
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onDelete(node);
-                  }}
-                  className="mk-menu-item font-medium" data-destructive="true"
-                >
-                  <Trash2 className="h-4 w-4 flex-shrink-0" />
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={() => onDelete(node)}>
+                  <Trash2 className="h-4 w-4" />
                   <span>Delete folder</span>
-                </button>
-              </div>
-            )}
-            </div>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         )}
       </div>

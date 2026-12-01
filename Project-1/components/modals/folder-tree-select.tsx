@@ -13,6 +13,7 @@ import {
   Globe,
 } from "lucide-react";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import type { Folder, FolderTreeNode } from "@/server/db/schema";
 
 export interface FolderTreeSelectProps {
@@ -53,7 +54,6 @@ export function FolderTreeSelect({
   const [isOpen, setIsOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [expandedFolderIds, setExpandedFolderIds] = React.useState<Set<string>>(new Set());
-  const dropdownRef = React.useRef<HTMLDivElement>(null);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
   // Normalize effective value
@@ -113,20 +113,12 @@ export function FolderTreeSelect({
     setExpandedFolderIds(allIds);
   }, [computedTree]);
 
-  // Handle click outside to close dropdown
+  // Focus search input when popover opens
   React.useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    }
     if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      setTimeout(() => searchInputRef.current?.focus(), 50);
+      const timer = setTimeout(() => searchInputRef.current?.focus(), 50);
+      return () => clearTimeout(timer);
     }
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
   }, [isOpen]);
 
   const toggleExpand = (folderId: string, e: React.MouseEvent) => {
@@ -290,74 +282,77 @@ export function FolderTreeSelect({
   };
 
   return (
-    <div className={`relative ${className}`} ref={dropdownRef}>
-      {/* Trigger Button */}
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => setIsOpen((prev) => !prev)}
-        className={`flex min-h-8 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-2.5 py-1.5 text-xs transition-colors hover:border-border-strong focus:outline-none focus-visible:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/20 cursor-pointer ${
-          disabled ? "opacity-50 cursor-not-allowed" : ""
-        } ${isOpen ? "ring-1 ring-ring border-primary" : ""}`}
-      >
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          {isAllSelected ? (
-            <>
-              <div className="h-5 w-5 rounded bg-primary/10 flex items-center justify-center flex-shrink-0 text-primary">
-                <Globe className="h-3.5 w-3.5" />
-              </div>
-              <span className="font-medium text-foreground truncate">
-                {allLabel}
-              </span>
-            </>
-          ) : !isUnsortedSelected && selectedFolder ? (
-            <>
-              <div
-                className="h-5 w-5 rounded flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: `${selectedFolder.color || "#3b82f6"}20` }}
-              >
-                <FolderIconRenderer
-                  icon={selectedFolder.icon}
-                  color={selectedFolder.color}
-                  className="h-3.5 w-3.5"
-                />
-              </div>
-              <div className="flex items-baseline gap-1.5 truncate">
-                <span className="font-medium text-foreground truncate">
-                  {selectedFolder.name}
-                </span>
-                {selectedBreadcrumb && (
-                  <span className="text-xs font-mono text-muted-foreground truncate opacity-75">
-                    in {selectedBreadcrumb}
+    <div className={`relative ${className}`}>
+      <Popover open={isOpen} onOpenChange={setIsOpen}>
+        <PopoverTrigger asChild disabled={disabled}>
+          <button
+            type="button"
+            disabled={disabled}
+            className={`flex min-h-8 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-2.5 py-1.5 text-xs transition-colors hover:border-border-strong focus:outline-none focus-visible:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/20 cursor-pointer ${
+              disabled ? "opacity-50 cursor-not-allowed" : ""
+            } ${isOpen ? "ring-1 ring-ring border-primary" : ""}`}
+          >
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              {isAllSelected ? (
+                <>
+                  <div className="h-5 w-5 rounded bg-primary/10 flex items-center justify-center flex-shrink-0 text-primary">
+                    <Globe className="h-3.5 w-3.5" />
+                  </div>
+                  <span className="font-medium text-foreground truncate">
+                    {allLabel}
                   </span>
-                )}
-              </div>
-            </>
-          ) : (
-            <>
-              <div
-                className="h-5 w-5 rounded flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: `${(unsortedFolder?.color || "#8b5cf6")}20` }}
-              >
-                <FolderIconRenderer
-                  icon={unsortedFolder?.icon || "inbox"}
-                  color={unsortedFolder?.color || "#8b5cf6"}
-                  className="h-3.5 w-3.5"
-                />
-              </div>
-              <span className="font-medium text-foreground truncate">
-                {effectiveUnsortedLabel}
-              </span>
-            </>
-          )}
-        </div>
+                </>
+              ) : !isUnsortedSelected && selectedFolder ? (
+                <>
+                  <div
+                    className="h-5 w-5 rounded flex items-center justify-center flex-shrink-0"
+                    style={{ backgroundColor: `${selectedFolder.color || "#3b82f6"}20` }}
+                  >
+                    <FolderIconRenderer
+                      icon={selectedFolder.icon}
+                      color={selectedFolder.color}
+                      className="h-3.5 w-3.5"
+                    />
+                  </div>
+                  <div className="flex items-baseline gap-1.5 truncate">
+                    <span className="font-medium text-foreground truncate">
+                      {selectedFolder.name}
+                    </span>
+                    {selectedBreadcrumb && (
+                      <span className="text-xs font-mono text-muted-foreground truncate opacity-75">
+                        in {selectedBreadcrumb}
+                      </span>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div
+                    className="h-5 w-5 rounded flex items-center justify-center flex-shrink-0"
+                    style={{ backgroundColor: `${(unsortedFolder?.color || "#8b5cf6")}20` }}
+                  >
+                    <FolderIconRenderer
+                      icon={unsortedFolder?.icon || "inbox"}
+                      color={unsortedFolder?.color || "#8b5cf6"}
+                      className="h-3.5 w-3.5"
+                    />
+                  </div>
+                  <span className="font-medium text-foreground truncate">
+                    {effectiveUnsortedLabel}
+                  </span>
+                </>
+              )}
+            </div>
 
-        <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-      </button>
+            <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+          </button>
+        </PopoverTrigger>
 
-      {/* Flyout / Dropdown Menu */}
-      {isOpen && (
-        <div className="absolute left-0 top-full z-50 mt-1.5 flex max-h-80 w-full min-w-[280px] max-w-[90vw] flex-col gap-2 overflow-hidden mk-menu sm:min-w-[320px]">
+        <PopoverContent
+          align="start"
+          sideOffset={6}
+          className="flex max-h-80 w-[var(--anchor-width)] min-w-[280px] sm:min-w-[320px] max-w-[90vw] flex-col gap-2 overflow-hidden p-2"
+        >
           {/* Search & Action Row */}
           <div className="flex items-center gap-1.5 pb-1 border-b border-border/60 flex-shrink-0">
             <div className="relative flex-1">
@@ -456,8 +451,8 @@ export function FolderTreeSelect({
               </div>
             )}
           </div>
-        </div>
-      )}
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }

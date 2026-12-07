@@ -1,0 +1,56 @@
+name: Markly CI
+
+on:
+  push:
+    branches:
+      - main
+      - ui-v2
+      - ui-v3
+      - checkpoint3
+      - "phase-*"
+  pull_request:
+
+jobs:
+  verify:
+    name: Typecheck, Lint, Test & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Project-1
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Project-1/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Vitest unit & integration tests
+        env:
+          DATABASE_MODE: sqlite
+          DATABASE_SQLITE_PATH: ./data/markly-ci.db
+        run: npm test
+
+      - name: Next.js production build
+        env:
+          DATABASE_MODE: sqlite
+          DATABASE_SQLITE_PATH: ./data/markly-ci-build.db
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-dummy-anon-key
+          SUPABASE_PUBLISHABLE_KEY: ci-dummy-publishable-key
+        run: npm run build

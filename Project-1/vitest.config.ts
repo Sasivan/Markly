@@ -4,7 +4,7 @@ import path from "node:path";
 export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
-    exclude: [...configDefaults.exclude, "**/e2e.test.ts", "tests/e2e.test.ts"],
+    exclude: [...configDefaults.exclude, "**/e2e.test.ts", "**/*.e2e.test.ts", "tests/e2e.test.ts", "tests/e2e/**"],
     globals: true,
     environment: "node",
     server: {

@@ -8,124 +8,155 @@ Identity comes ONLY from a verified Supabase session on the server (`supabase.au
 
 ## 1. Application Overview
 
-**Markly** is an AI-powered visual bookmark and knowledge management platform.
+**Markly** is an AI-powered visual bookmark and knowledge management platform built as a single-route Next.js workspace (`app/page.tsx` + `components/markly-workspace.tsx`, with view switching by workspace state) plus public share views (`app/share/[folderId]/page.tsx`).
+
 Key capabilities include:
-- Visual knowledge graph exploration and customized interactive visualizers.
-- Semantic search, full-text search, and multi-faceted filtering.
-- AI-assisted auto-tagging, metadata enrichment, and link summarization.
-- Folder hierarchies, smart collections, and bookmark organization.
-- Soft-deletion lifecycle via Recycle Bin with restore/permanent deletion.
+- Visual knowledge graph exploration and customizable interactive visualizers (T1 Sites, T2 ObservableHQ Plots, T3 Classic Recharts, T4 Intelligence Systems).
+- Full-text & descriptive search (`components/command-palette.tsx`, `components/search/search-results-view.tsx`).
+- AI-assisted auto-tagging, metadata enrichment, and link summarization via browser-stored user API keys.
+- Nested folder hierarchies, smart rule collections, tab session stashing, and bookmark organization.
+- Soft-deletion lifecycle via Recycle Bin with configurable retention and restore/permanent deletion.
 - Cross-platform bookmark import/export (HTML, JSON, Netscape formats).
-- Chrome browser extension for one-click saving directly to the user's library.
+- Chrome browser extension (`public/extension/`) for one-click saving directly to the user's library.
 
 ---
 
 ## 2. Technology Stack & Runtime
 
-- **Framework**: Next.js 16.4.5 (App Router, Turbopack default)
+- **Framework**: Next.js 16.4.5 (App Router, Turbopack default; `proxy.ts` middleware)
 - **UI Runtime**: React 19.3.1
-- **Styling**: Tailwind CSS v4 + Radix UI Primitives + Lucide React icons
-- **Database & ORM**: Drizzle ORM with multi-dialect support (SQLite in local development, PostgreSQL in production)
-- **Authentication**: Supabase Auth (server-verified session cookies)
-- **Validation**: Zod schema validation on all API endpoints and forms
+- **Design System & Primitives**: `shadcn/ui` (`base-nova` style in `components.json`) backed by **`@base-ui/react`** (`^1.9.0`) + Tailwind CSS v4 + `class-variance-authority` + `clsx`/`tailwind-merge` + `lucide-react` icons. (Do NOT install or mix Radix UI or React Aria primitives.)
+- **Database & ORM**: Drizzle ORM with `better-sqlite3` (`sqlite` locally/dev/tests) and `postgres` + Supabase sync/migrations (`supabase/migrations/`)
+- **Authentication**: Supabase Auth (server-verified session cookies via `@supabase/ssr`)
+- **Validation & Data**: Zod + React Hook Form + TanStack Table (`@tanstack/react-table`) + TanStack Query (`@tanstack/react-query`) + `cmdk`
 - **Testing**:
   - Unit & Integration: Vitest (`npm test`)
-  - End-to-End: Playwright (`playwright.config.ts`)
+  - End-to-End: Playwright (`npm run test:e2e`, configured in `playwright.config.ts`)
 - **Linting**: Native ESLint 9 Flat Config (`eslint.config.mjs`)
 
 ---
 
-## 3. Directory Layout & Responsibilities
+## 3. Actual Repository Layout
 
-All application source code resides under `Project-1/`:
+Canonical documentation lives in the root `docs/` directory (`docs/design-system-guide.md`, `docs/production-hardening-and-unslop-prompts.md`). All application source code lives inside `Project-1/`:
 
 ```text
-Project-1/
-├── app/                  # Next.js App Router
-│   ├── (auth)/           # Authentication routes (login, sign-up, callback)
-│   ├── api/              # Secure server endpoints (bookmarks, folders, tags, search, AI)
-│   ├── bin/              # Recycle bin route
-│   ├── dashboard/        # Main bookmark manager dashboard & views
-│   ├── settings/         # User preferences, AI API key configs, imports/exports
-│   ├── share/            # Publicly shared bookmark/folder collections
-│   ├── layout.tsx        # Root layout with providers (theme, query, auth)
-│   └── page.tsx          # Marketing / landing page
-├── components/           # Domain-focused UI components
-│   ├── bookmarks/        # Bookmark cards, grid, list, and detail components
-│   ├── dashboard/        # Dashboard layout, top bar, and metrics
-│   ├── folders/          # Folder tree, folder dialogs, hierarchy navigation
-│   ├── modals/           # Create/edit dialogs, bulk actions, confirmation modals
-│   ├── search/           # Omnibar, semantic search input, filter pills
-│   ├── settings/         # Settings forms, import/export panels, AI key inputs
-│   ├── tags/             # Tag management, tag cloud, badge selectors
-│   ├── ui/               # Reusable primitive UI components (buttons, dialogs, inputs)
-│   └── viz/              # Interactive knowledge graph & visualizer canvas
-├── lib/                  # Shared utilities, client hooks, API helpers
-│   ├── api/              # Client-side API fetchers
-│   ├── hooks/            # Custom React hooks
-│   ├── presets/          # Visualization preset templates
-│   ├── utils/            # String, URL, and formatting utilities
-│   └── viz/              # Visualizer engines and graph layout algorithms
-├── server/               # Server-only backend infrastructure
-│   ├── auth/             # Supabase session verification & auth helpers
-│   ├── db/               # Drizzle database connection, client, and table schemas
-│   └── scraper/          # URL metadata extraction and content scraper
-├── public/               # Static web assets & public downloads
-│   └── extension/        # Chrome Extension package (manifest.json, background, popup)
-├── supabase/             # Database migrations and Supabase configuration
-│   └── migrations/       # SQL migration scripts
-├── tests/                # Test suites
-│   ├── bookmarks.test.ts # Bookmark CRUD and lifecycle tests
-│   ├── folders.test.ts   # Folder hierarchy tests
-│   ├── search.test.ts    # Search indexing & retrieval tests
-│   └── ...               # Additional integration & unit tests
-├── docs/                 # (Root docs/ directory holds canonical project documentation)
-├── eslint.config.mjs     # ESLint 9 flat configuration
-├── drizzle.config.ts     # Drizzle ORM configuration
-└── package.json          # Dependencies and npm scripts
+Mio/
+├── .github/workflows/ci.yml        # GitHub Actions CI pipeline
+├── docs/                           # Canonical documentation, baseline metrics & archives
+└── Project-1/
+    ├── app/                        # Next.js App Router (single-route workspace)
+    │   ├── api/                    # Route handlers:
+    │   │   ├── ai/suggest/
+    │   │   ├── auth/{check-username,login,resolve-identifier,sync-user}/
+    │   │   ├── bookmarks/{bulk,bulk-copy,stash-tabs,[id]/{ai-summary,copy,visit}}/
+    │   │   ├── domain/[domain]/
+    │   │   ├── export/  ├── feedback/{[id]/{reply,status}}/
+    │   │   ├── folders/{reorder,[id]/copy}/
+    │   │   ├── graph/  ├── health-check/  ├── home-widgets/  ├── import/
+    │   │   ├── recycle-bin/[id]/  ├── scrape/  ├── shares/[token]/
+    │   │   ├── smart-collections/  ├── stats/  ├── user/profile/  └── workspace/bootstrap/
+    │   ├── share/[folderId]/       # Public shared collection route
+    │   ├── globals.css             # Tailwind v4 tokens, warm-stone & graphite themes
+    │   ├── layout.tsx              # Root layout
+    │   ├── providers.tsx           # NextThemes, QueryClient, AuthProvider, Base UI Toaster
+    │   └── page.tsx                # Workspace entry (authenticated user or guest explorer mode)
+    ├── components/
+    │   ├── ui/                     # Shared Base UI-backed shadcn primitives & universal pickers:
+    │   │   │                       # alert, alert-dialog, badge, bookmark-icon, button, card, checkbox,
+    │   │   │                       # combobox, command, confirm-delete-modal, context-menu, dialog,
+    │   │   │                       # dropdown-menu, empty, empty-state, field, hover-card, input,
+    │   │   │                       # input-group, label, modal-format-controls, page-layout, popover,
+    │   │   │                       # radio-group, scroll-area, select, separator, sheet, skeleton,
+    │   │   │                       # spinner, switch, table, tabs, toast, toggle, toggle-group, tooltip,
+    │   │   │                       # universal-color-picker, universal-folder-select, universal-icon-picker
+    │   ├── ai/                     # AI API key settings modal
+    │   ├── auth/                   # Auth context and auth modal
+    │   ├── collections/            # Folder collections view, smart collections view, subfolder bar
+    │   ├── domain/                 # Domain insights analytics view
+    │   ├── feedback/               # User feedback & admin moderation view
+    │   ├── folder/                 # Folder visual analytics panel
+    │   ├── folders/                # Folder routing & share collection modals
+    │   ├── graph/                  # Interactive Obsidian knowledge graph
+    │   ├── home/                   # Workspace home, DashboardWidgetBox (12-col Bento), HomeLayoutModal, heatmap, scratchpad
+    │   ├── icons/                  # FolderIconRenderer
+    │   ├── insights/               # Library insights view
+    │   ├── modals/                 # Add/copy bookmark, folder tree select, smart collection, cleanup, stash, site preview
+    │   ├── presets/                # UniversalPresetHub
+    │   ├── profile/                # User profile & DiceBear avatar modal
+    │   ├── search/                 # Search results view
+    │   ├── sessions/               # Stashed tab sessions view
+    │   ├── shared/                 # Shared links management view
+    │   ├── sidebar/                # Sidebar tree, folder node & folder modals
+    │   ├── table/                  # TanStack BookmarkTable, bulk action bar & edit bookmark modal
+    │   ├── trash/                  # Recycle bin view
+    │   ├── viz/                    # VisualsPageView, UniversalVisualBuilderModal (T1–T4), studio boxes & charts
+    │   └── *.tsx                   # markly-workspace, app-header, command-palette, global-paste-listener, add-bookmark-modal, import-export-modal
+    ├── lib/
+    │   ├── presets/                # Visualization preset templates (protected)
+    │   ├── supabase/               # Browser & server Supabase clients
+    │   ├── viz/                    # Visualizer engines & plot engine (protected)
+    │   ├── ai-config.ts            # Client-side AI key helpers
+    │   ├── use-resizable-modal.tsx # 8-direction modal resizing & format persistence hook
+    │   └── utils.ts                # cn(), URL/date formatting helpers
+    ├── server/
+    │   ├── ai/                     # AI prompt & suggestion helpers
+    │   ├── auth/                   # Session verification & admin helpers
+    │   ├── db/                     # Drizzle client, schema, repository, seeding
+    │   ├── import-export/          # Bookmark HTML/JSON parsers & serializers
+    │   ├── scraper/                # URL metadata scraper, SSRF guard & rate limiter
+    │   └── supabase/               # Cloud sync & Supabase client manager
+    ├── scripts/                    # Auditing & utility scripts (count-slop.js, etc.)
+    ├── public/extension/           # Active Chrome extension package
+    ├── supabase/migrations/        # SQL migration history
+    └── tests/                      # Vitest suites + Playwright *.e2e.test.ts
 ```
 
 ---
 
 ## 4. Key Development Commands
 
-Always execute commands inside the `Project-1/` directory:
+Always execute commands inside `Project-1/`:
 
 | Command | Purpose |
 |---|---|
-| `npm run dev` | Launch local development server with Turbopack (http://localhost:3000) |
+| `npm run dev` | Launch local development server with Turbopack (`http://localhost:3000`) |
 | `npm run build` | Compile optimized production application bundle |
 | `npm run lint` | Run ESLint 9 checks across all source files |
 | `npm test` | Execute Vitest unit and integration test suite |
+| `npm run test:e2e` | Run Playwright end-to-end & characterization tests |
 | `npm run db:seed-rich` | Seed rich mock dataset (folders, bookmarks, tags) for local dev |
-| `npm run db:push` | Push schema changes directly to SQLite database |
+| `node scripts/count-slop.js` | Run UI un-slop baseline/hygiene audit |
 
 ---
 
-## 5. Architectural Invariants & Protected Paths
+## 5. Protected Behavior & Architectural Invariants
 
-1. **Multi-Tenant Ownership & Isolation**:
-   - The session user ID is obtained ONLY through `supabase.auth.getUser()`.
-   - Never trust client-provided `userId`, `email`, or role flags.
-   - All database queries for user resources must include `eq(schema.userId, session.user.id)`.
+Do NOT break, remove, or regress any of the following protected systems unless explicitly instructed and guarded by characterization tests:
 
-2. **Protected Code & Directories**:
-   Do NOT delete, rewrite, or modify these without explicit instructions:
-   - `supabase/migrations/` — Database schema migration history.
-   - `server/auth/` — Session validation and auth middleware.
-   - `server/db/` — Database schemas and Drizzle clients.
-   - `server/scraper/` — Metadata scraping pipeline.
-   - `public/extension/` — Active Chrome browser extension.
-   - `lib/presets/` & `lib/viz/` — Graph visualization engines and presets.
-
-3. **Client-Side AI Keys**:
-   - Third-party AI keys (OpenAI, Anthropic, Google Gemini, Groq) are configured by the user and stored client-side in browser storage or passed in temporary session headers.
-   - Never commit, log, or persist AI API keys into server databases or backend configuration.
-
-4. **Testing Invariants**:
+1. **Modal & Popup Resizing (`lib/use-resizable-modal.tsx`, `components/ui/modal-format-controls.tsx`)**:
+   - 8-direction modal edge/corner resizing and viewport bounds clamping.
+   - Horizontal vs. vertical format toggle (`toggleFormat`) and **"Reset to defaults"** control (appearing only when custom dimensions/format differ from defaults).
+   - Saved `localStorage` sizing/format keys so existing user dimensions persist cleanly across sessions.
+2. **Protected Universal Components**:
+   - `components/ui/universal-folder-select.tsx` (`components/modals/folder-tree-select.tsx`)
+   - `components/ui/universal-icon-picker.tsx`
+   - `components/ui/universal-color-picker.tsx`
+   - `components/presets/universal-preset-hub.tsx`
+   - `components/viz/universal-visual-builder-modal.tsx` (T1–T4 tabs, live preview, presets, validation, footer destination selector)
+   - `components/ui/confirm-delete-modal.tsx`
+   - `components/command-palette.tsx`
+   - `components/global-paste-listener.tsx`
+3. **Dashboard Grid & Visual Studio Layouts (`components/home/dashboard-widget-box.tsx`, `components/home/home-layout-modal.tsx`, `components/viz/visuals-page-view.tsx`)**:
+   - 12-column responsive Bento grid, column spans (`2/3/4/6/8/9/12`), 1x/2x row spans, widget resizing, item limits, cover styles, custom defaults, section ordering, and `localStorage` persistence.
+   - Drag-and-drop across sidebar folders, bookmark table rows, Kanban board, and dashboard widgets.
+4. **Existing API Contracts & Protected Infrastructure**:
+   - Preserve existing API route paths, request/response shapes, `supabase/migrations/`, `server/auth/`, `server/scraper/`, `public/extension/`, `lib/presets/`, and `lib/viz/` unless an explicit hardening phase calls for a documented change.
+5. **Multi-Tenant Isolation & Client-Side AI Keys**:
+   - Identity comes ONLY from `supabase.auth.getUser()`.
+   - User-provided Gemini/AI API keys remain browser-only and must never be persisted or logged server-side.
+6. **Testing Invariants**:
    - Never delete failing test files to achieve green builds; fix underlying code or fixtures.
-   - Unit/integration tests must use Vitest (`npm test`).
-   - Browser E2E tests are configured in `playwright.config.ts` matching `*.e2e.test.ts`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

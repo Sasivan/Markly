@@ -6,6 +6,7 @@ This directory contains architectural specifications, design system guides, and 
 
 ## 📚 Active Documentation
 
+- [Production Hardening & Un-Slop Prompts](production-hardening-and-unslop-prompts.md) — Phased execution roadmap (`checkpoint3` -> production hardening, Phases 0–7).
 - [Design System & UI Direction](design-system-guide.md) — Active design principles, token scales, typography, and anti-slop guidelines.
 - [Application Developer Guide](../Project-1/README.md) — Application structure, commands, environment variables, and security rules.
 - [Canonical Screenshots](screenshots/) — Curated UI reference captures across desktop, tablet, and mobile viewports.

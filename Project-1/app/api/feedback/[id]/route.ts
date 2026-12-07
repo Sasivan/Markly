@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { isUserAdmin } from "@/server/auth/admin";
 import { log } from "@/server/log";
@@ -23,7 +23,7 @@ export async function DELETE(
     }
 
     const { id } = await params;
-    const deleted = BookmarkRepository.deleteFeedback(id);
+    const deleted = await getRepository().deleteFeedback(id);
 
     if (!deleted) {
       return NextResponse.json(

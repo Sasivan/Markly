@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { BookmarkRepository } from "@/server/db/repository";
-import { SupabaseManager } from "@/server/supabase/supabase-client";
+import { getRepository } from "@/server/db";
+import type { BookmarkViewFilter } from "@/server/db/types";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { log } from "@/server/log";
 
@@ -26,30 +26,28 @@ export async function GET(req: Request) {
     const user = await requireUser();
     const { searchParams } = new URL(req.url);
     const folderId = searchParams.get("folderId");
-    // When a folder is clicked, default to strictly that specific folder only
     const includeSubfolders = searchParams.get("includeSubfolders") === "true";
     const includeArchived = searchParams.get("includeArchived") === "true";
     const rawView = searchParams.get("view") || "all";
-    const view = (rawView === "home" || rawView === "database" || rawView === "collections" ? "all" : rawView) as any;
+    const view = (
+      rawView === "home" || rawView === "database" || rawView === "collections"
+        ? "all"
+        : rawView
+    ) as BookmarkViewFilter;
     const domain = searchParams.get("domain") || undefined;
-    const status = (searchParams.get("status") || undefined) as any;
+    const status = (searchParams.get("status") || undefined) as
+      | "alive"
+      | "dead"
+      | "pending"
+      | undefined;
     const tag = searchParams.get("tag") || undefined;
     const search = searchParams.get("search") || undefined;
 
-    // Coherently sync from Supabase if cache is stale or lambda instance is fresh
-    try {
-      const syncRes = await SupabaseManager.ensureUserSynced(user.id);
-      if (syncRes.synced && syncRes.bookmarksCount === 0 && syncRes.foldersCount === 0) {
-        BookmarkRepository.ensureUserStarterData(user.id);
-      } else {
-        BookmarkRepository.ensureUser(user.id);
-      }
-    } catch (err) {
-      log.warn("Bookmark cache check warning", { error: err });
-    }
+    const repo = getRepository();
+    await repo.ensureUser(user.id, user.email || undefined);
 
-    const bookmarks = BookmarkRepository.getBookmarks({
-      folderId: folderId === "null" || folderId === "" ? null : folderId,
+    const bookmarks = await repo.getBookmarks({
+      folderId: folderId === "null" ? null : folderId,
       includeSubfolders,
       includeArchived,
       view,
@@ -65,7 +63,10 @@ export async function GET(req: Request) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
     log.error("GET /api/bookmarks failed", { error });
-    return NextResponse.json({ success: false, error: "Failed to fetch bookmarks" }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: "Failed to fetch bookmarks" },
+      { status: 500 }
+    );
   }
 }
 
@@ -76,12 +77,18 @@ export async function POST(req: Request) {
     try {
       rawBody = await req.json();
     } catch {
-      return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: "Invalid request payload" },
+        { status: 400 }
+      );
     }
     const parsed = createBookmarkSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: parsed.error.issues[0]?.message || "Invalid bookmark payload" },
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || "Invalid bookmark payload",
+        },
         { status: 400 }
       );
     }
@@ -98,9 +105,9 @@ export async function POST(req: Request) {
       domain = new URL(rawUrl).hostname.replace(/^www\./, "");
     } catch {}
 
-    // Check duplicate check request
+    const repo = getRepository();
     if (body.checkDuplicateOnly) {
-      const dup = BookmarkRepository.checkDuplicateUrl(rawUrl, user.id);
+      const dup = await repo.checkDuplicateUrl(rawUrl, user.id);
       return NextResponse.json({ success: true, ...dup });
     }
 
@@ -108,7 +115,7 @@ export async function POST(req: Request) {
     const folderId = body.folderId === "null" || !body.folderId ? null : body.folderId;
     const tagNames = Array.isArray(body.tagNames) ? body.tagNames : [];
 
-    const bookmark = BookmarkRepository.createBookmark({
+    const bookmark = await repo.createBookmark({
       url: rawUrl,
       canonicalUrl: rawUrl,
       title,
@@ -123,8 +130,6 @@ export async function POST(req: Request) {
       cachedContent: body.cachedContent || undefined,
       userId: user.id,
     });
-
-    SupabaseManager.invalidateUserSyncCache(user.id);
 
     return NextResponse.json({
       success: true,

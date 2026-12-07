@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { sanitizeGeminiModel } from "@/server/ai/suggest";
 import { safeFetchHtml } from "@/server/scraper/fetcher";
 import { extractCodeSummary } from "@/server/scraper/parser";
 import { checkRateLimitAsync } from "@/server/scraper/ratelimit";
 import { log } from "@/server/log";
-
-import { SupabaseManager } from "@/server/supabase/supabase-client";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -43,7 +41,8 @@ export async function POST(
     const parsed = summaryRequestSchema.safeParse(body);
     const { mode, save } = parsed.success ? parsed.data : { mode: "ai", save: true };
 
-    const bm = BookmarkRepository.getBookmarkById(id, user.id);
+    const repo = getRepository();
+    const bm = await repo.getBookmarkById(id, user.id);
     if (!bm) {
       return NextResponse.json(
         { success: false, error: "Bookmark not found" },
@@ -159,10 +158,9 @@ Keep it informative, objective, and clear.`;
 
     let isSaved = false;
     if (save && summaryText) {
-      BookmarkRepository.updateBookmark(id, user.id, {
+      await repo.updateBookmark(id, user.id, {
         description: summaryText,
       });
-      SupabaseManager.invalidateUserSyncCache(user.id);
       isSaved = true;
     }
 

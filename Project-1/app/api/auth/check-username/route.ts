@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { BookmarkRepository } from "@/server/db/repository";
-import { SupabaseManager } from "@/server/supabase/supabase-client";
+import { getRepository } from "@/server/db";
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimitAsync, getTrustedClientIp } from "@/server/scraper/ratelimit";
 import { log } from "@/server/log";
@@ -53,27 +52,24 @@ export async function GET(req: Request) {
       return NextResponse.json({ available: false, error: "This username is reserved." });
     }
 
-    // 1. Check local SQLite
-    const takenLocally = BookmarkRepository.isUsernameTaken(username, excludeUserId);
-    if (takenLocally) {
+    // 1. Check primary repository users table
+    const takenInDb = await getRepository().isUsernameTaken(username, excludeUserId);
+    if (takenInDb) {
       return NextResponse.json({ available: false, error: "Username is already taken." });
     }
 
-    // 2. Check Supabase profiles table directly (never auth.admin.listUsers)
+    // 2. Check Supabase profiles table using anon/session RLS client (never service-role)
     try {
-      const client = SupabaseManager.getClient();
-      if (client) {
-        const query = client
-          .from("profiles")
-          .select("id")
-          .eq("username", username);
+      const supabase = await createClient();
+      const { data: profiles, error } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("username", username);
 
-        const { data: profiles, error } = await query;
-        if (!error && profiles && profiles.length > 0) {
-          const match = profiles.find((p) => !excludeUserId || p.id !== excludeUserId);
-          if (match) {
-            return NextResponse.json({ available: false, error: "Username is already taken." });
-          }
+      if (!error && profiles && profiles.length > 0) {
+        const match = profiles.find((p) => !excludeUserId || p.id !== excludeUserId);
+        if (match) {
+          return NextResponse.json({ available: false, error: "Username is already taken." });
         }
       }
     } catch (e) {

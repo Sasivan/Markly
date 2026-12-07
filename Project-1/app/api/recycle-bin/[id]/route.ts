@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { log } from "@/server/log";
 
@@ -15,7 +15,7 @@ export async function POST(
     const user = await requireUser(req);
     const { id } = await params;
 
-    const result = await BookmarkRepository.restoreRecycleBinItem(id, user.id);
+    const result = await getRepository().restoreRecycleBinItem(id, user.id);
 
     if (!result.success) {
       return NextResponse.json({ success: false, error: "Item not found in recycle bin" }, { status: 404 });
@@ -42,7 +42,7 @@ export async function DELETE(
     const user = await requireUser(req);
     const { id } = await params;
 
-    const deleted = await BookmarkRepository.permanentlyDeleteRecycleBinItem(id, user.id);
+    const deleted = await getRepository().permanentlyDeleteRecycleBinItem(id, user.id);
     if (!deleted) {
       return NextResponse.json({ success: false, error: "Item not found in recycle bin" }, { status: 404 });
     }

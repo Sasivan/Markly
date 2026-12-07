@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { hashSharePassword } from "@/server/auth/share-password";
 import { log } from "@/server/log";
@@ -17,7 +17,7 @@ const createShareSchema = z.object({
 export async function GET(_req?: Request) {
   try {
     const user = await requireUser();
-    const shares = BookmarkRepository.getUserShares(user.id);
+    const shares = await getRepository().getUserShares(user.id);
     return NextResponse.json({ success: true, shares });
   } catch (error: unknown) {
     const authRes = handleAuthError(error);
@@ -47,8 +47,9 @@ export async function POST(req: Request) {
 
     const { folderId, password, expiresIn } = parsed.data;
 
+    const repo = getRepository();
     // Verify folder ownership
-    const folder = BookmarkRepository.getFolderById(folderId, user.id);
+    const folder = await repo.getFolderById(folderId, user.id);
     if (!folder) {
       return NextResponse.json({ success: false, error: "Folder not found" }, { status: 404 });
     }
@@ -63,7 +64,7 @@ export async function POST(req: Request) {
       passwordHash = hashSharePassword(password.trim());
     }
 
-    const share = BookmarkRepository.createOrUpdateShare(user.id, folderId, {
+    const share = await repo.createOrUpdateShare(user.id, folderId, {
       passwordHash,
       expiresAt,
     });
@@ -91,7 +92,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ success: false, error: "token or folderId is required" }, { status: 400 });
     }
 
-    const revoked = BookmarkRepository.revokeShare(user.id, token.trim());
+    const revoked = await getRepository().revokeShare(user.id, token.trim());
     return NextResponse.json({ success: true, revoked });
   } catch (error: unknown) {
     const authRes = handleAuthError(error);

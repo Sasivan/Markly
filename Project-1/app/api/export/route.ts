@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { exportToNetscapeHtml } from "@/server/import-export/netscape";
 import { exportToCsv, exportToNotionCsv, exportToRaindropCsv } from "@/server/import-export/csv";
 import { exportToMarkdown, exportToNotionToggleList, exportToObsidianCanvas } from "@/server/import-export/markdown";
@@ -15,8 +15,11 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const format = searchParams.get("format") || "json";
 
-    const bookmarks = BookmarkRepository.getBookmarks({ userId: user.id, view: "all", includeArchived: true });
-    const folders = BookmarkRepository.getAllFolders(user.id);
+    const repo = getRepository();
+    const [bookmarks, folders] = await Promise.all([
+      repo.getBookmarks({ userId: user.id, view: "all", includeArchived: true }),
+      repo.getAllFolders(user.id),
+    ]);
 
     const timestamp = new Date().toISOString().slice(0, 10);
 

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { BookmarkRepository } from "@/server/db/repository";
-import { sqlite } from "@/server/db/client";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { log } from "@/server/log";
 
@@ -34,15 +33,15 @@ export async function POST(req: Request) {
     }
 
     const { folderId, targetFolderId, dropPosition } = parsed.data;
+    const repo = getRepository();
 
-    const currentFolder = BookmarkRepository.getFolderById(folderId, user.id);
+    const currentFolder = await repo.getFolderById(folderId, user.id);
     if (!currentFolder) {
       return NextResponse.json({ success: false, error: "Folder not found" }, { status: 404 });
     }
 
-    // Cyclic check: cannot move folder into itself or its own descendants
     if (targetFolderId && targetFolderId !== "root" && targetFolderId !== "__ROOT__") {
-      const descendants = BookmarkRepository.getDescendantFolderIds(folderId, user.id);
+      const descendants = await repo.getDescendantFolderIds(folderId, user.id);
       if (descendants.includes(targetFolderId)) {
         return NextResponse.json(
           { success: false, error: "Cannot move a folder into itself or its own subfolder" },
@@ -51,43 +50,35 @@ export async function POST(req: Request) {
       }
     }
 
-    if (dropPosition === "root" || !targetFolderId || targetFolderId === "root" || targetFolderId === "__ROOT__") {
-      await BookmarkRepository.updateFolder(folderId, user.id, {
-        parentId: null,
-      });
+    if (
+      dropPosition === "root" ||
+      !targetFolderId ||
+      targetFolderId === "root" ||
+      targetFolderId === "__ROOT__"
+    ) {
+      await repo.updateFolder(folderId, user.id, { parentId: null });
     } else if (dropPosition === "inside") {
-      const targetFolder = BookmarkRepository.getFolderById(targetFolderId, user.id);
+      const targetFolder = await repo.getFolderById(targetFolderId, user.id);
       if (!targetFolder) {
         return NextResponse.json({ success: false, error: "Target folder not found" }, { status: 404 });
       }
-      await BookmarkRepository.updateFolder(folderId, user.id, {
-        parentId: targetFolderId,
-      });
+      await repo.updateFolder(folderId, user.id, { parentId: targetFolderId });
     } else {
-      const target = sqlite
-        .prepare(`SELECT parent_id, position FROM folders WHERE id = ? AND user_id = ?`)
-        .get(targetFolderId, user.id) as { parent_id: string | null; position: number } | undefined;
-
-      if (target) {
-        const newPos = dropPosition === "before" ? target.position : target.position + 1;
-
-        sqlite.prepare(`
-          UPDATE folders
-          SET position = position + 1
-          WHERE user_id = ? AND (parent_id = ? OR (? IS NULL AND parent_id IS NULL)) AND position >= ?
-        `).run(user.id, target.parent_id, target.parent_id, newPos);
-
-        await BookmarkRepository.updateFolder(folderId, user.id, {
-          parentId: target.parent_id,
-          position: newPos,
-        });
-      } else {
+      const ok = await repo.reorderFolderRelative(
+        folderId,
+        targetFolderId,
+        dropPosition === "before" ? "before" : "after",
+        user.id
+      );
+      if (!ok) {
         return NextResponse.json({ success: false, error: "Target folder not found" }, { status: 404 });
       }
     }
 
-    const updatedTree = BookmarkRepository.getFolderTree(user.id);
-    const allFolders = BookmarkRepository.getAllFolders(user.id);
+    const [updatedTree, allFolders] = await Promise.all([
+      repo.getFolderTree(user.id),
+      repo.getAllFolders(user.id),
+    ]);
 
     return NextResponse.json({ success: true, tree: updatedTree, folders: allFolders });
   } catch (error: unknown) {

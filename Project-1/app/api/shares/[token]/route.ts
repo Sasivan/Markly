@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { hashSharePassword, verifySharePassword } from "@/server/auth/share-password";
 import { checkRateLimitAsync, getTrustedClientIp } from "@/server/scraper/ratelimit";
 import { log } from "@/server/log";
@@ -24,7 +24,8 @@ function extractHeaderPassword(req: Request): string {
 }
 
 async function resolveSharePayload(token: string, providedPassword: string, clientIp: string, isExplicitUnlockAttempt: boolean) {
-  const data = BookmarkRepository.getShareByToken(token);
+  const repo = getRepository();
+  const data = await repo.getShareByToken(token);
   if (!data) {
     return NextResponse.json(
       { success: false, error: "Share not found or has been revoked" },
@@ -94,11 +95,11 @@ async function resolveSharePayload(token: string, providedPassword: string, clie
     // Transparently upgrade legacy base64 hashes to salted scrypt on first valid unlock
     if (verification.needsUpgrade) {
       const upgradedHash = hashSharePassword(providedPassword);
-      BookmarkRepository.upgradeSharePasswordHash(share.id, upgradedHash);
+      await repo.upgradeSharePasswordHash(share.id, upgradedHash);
     }
   }
 
-  BookmarkRepository.incrementShareView(token);
+  await repo.incrementShareView(token);
 
   const sanitizedItems = bookmarks.map((b) => ({
     id: b.id,

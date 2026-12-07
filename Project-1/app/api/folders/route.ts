@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { BookmarkRepository } from "@/server/db/repository";
-import { SupabaseManager } from "@/server/supabase/supabase-client";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { log } from "@/server/log";
 
@@ -16,24 +15,16 @@ const createFolderSchema = z.object({
   color: z.string().max(32).optional(),
 });
 
-export async function GET(req: Request) {
+export async function GET(_req?: Request) {
   try {
     const user = await requireUser();
+    const repo = getRepository();
+    await repo.ensureUser(user.id, user.email || undefined);
 
-    // Coherently sync from Supabase if cache is stale or lambda instance is fresh
-    try {
-      const syncRes = await SupabaseManager.ensureUserSynced(user.id);
-      if (syncRes.synced && syncRes.foldersCount === 0 && syncRes.bookmarksCount === 0) {
-        BookmarkRepository.ensureUserStarterData(user.id);
-      } else {
-        BookmarkRepository.ensureUser(user.id);
-      }
-    } catch (err) {
-      log.warn("Folder cache check warning", { error: err });
-    }
-
-    const tree = BookmarkRepository.getFolderTree(user.id);
-    const flat = BookmarkRepository.getAllFolders(user.id);
+    const [tree, flat] = await Promise.all([
+      repo.getFolderTree(user.id),
+      repo.getAllFolders(user.id),
+    ]);
     return NextResponse.json({ success: true, tree, folders: flat });
   } catch (error) {
     const authRes = handleAuthError(error);
@@ -60,15 +51,16 @@ export async function POST(req: Request) {
       );
     }
 
+    const repo = getRepository();
     const body = parsed.data;
     if (body.parentId) {
-      const parent = BookmarkRepository.getFolderById(body.parentId, user.id);
+      const parent = await repo.getFolderById(body.parentId, user.id);
       if (!parent) {
         return NextResponse.json({ success: false, error: "Parent folder not found" }, { status: 404 });
       }
     }
 
-    const folder = BookmarkRepository.createFolder({
+    const folder = await repo.createFolder({
       id: body.id || undefined,
       name: body.name,
       parentId: body.parentId || null,
@@ -76,8 +68,6 @@ export async function POST(req: Request) {
       color: body.color || "gray",
       userId: user.id,
     });
-
-    SupabaseManager.invalidateUserSyncCache(user.id);
 
     return NextResponse.json({ success: true, folder });
   } catch (error) {

@@ -4,50 +4,45 @@ import * as schema from "./schema";
 import { log } from "@/server/log";
 import fs from "node:fs";
 import path from "node:path";
-import os from "node:os";
 
-// Detect serverless environment (Vercel, AWS Lambda, etc.)
-const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+export function assertDatabaseStartupEnv(): void {
+  const isProdRuntime =
+    process.env.NODE_ENV === "production" &&
+    process.env.NEXT_PHASE !== "phase-production-build" &&
+    process.env.MARKLY_ALLOW_SQLITE_IN_PROD !== "1";
 
-let dbPath: string;
-if (process.env.DATABASE_SQLITE_PATH) {
-  dbPath = process.env.DATABASE_SQLITE_PATH;
-} else if (isServerless) {
-  // In Vercel / serverless lambda, ONLY /tmp is writable
-  dbPath = path.join(os.tmpdir(), "markly.db");
-} else {
-  dbPath = path.join(process.cwd(), "data", "markly.db");
+  if (isProdRuntime && !process.env.DATABASE_URL?.trim()) {
+    throw new Error(
+      "FATAL: DATABASE_URL is required in production. Ephemeral SQLite fallback is disabled."
+    );
+  }
 }
 
-const dbDir = path.dirname(dbPath);
+assertDatabaseStartupEnv();
 
-try {
+const usePostgresOnly = Boolean(process.env.DATABASE_URL?.trim());
+const dbPath = process.env.DATABASE_SQLITE_PATH
+  ? process.env.DATABASE_SQLITE_PATH
+  : path.join(process.cwd(), "data", "markly.db");
+
+let sqlite: Database.Database = null as unknown as Database.Database;
+
+if (!usePostgresOnly) {
+  const dbDir = path.dirname(dbPath);
   if (!fs.existsSync(dbDir)) {
     fs.mkdirSync(dbDir, { recursive: true });
   }
-} catch {
-  // If filesystem is read-only, switch to os.tmpdir
-  dbPath = path.join(os.tmpdir(), "markly.db");
-}
 
-// Single database connection instance with safe in-memory fallback
-let sqlite: Database.Database;
-
-try {
   sqlite = new Database(dbPath);
   try {
     sqlite.pragma("journal_mode = WAL");
-  } catch {}
+  } catch (err) {
+    log.warn("Failed to enable WAL mode on SQLite", { error: err });
+  }
   try {
     sqlite.pragma("foreign_keys = ON");
-  } catch {}
-} catch (error) {
-  log.warn("Failed to open SQLite database, falling back to in-memory", { dbPath, error });
-  try {
-    sqlite = new Database(":memory:");
-  } catch (memErr) {
-    log.error("Critical: SQLite memory fallback failed", { error: memErr });
-    sqlite = {} as Database.Database;
+  } catch (err) {
+    log.warn("Failed to enable foreign_keys on SQLite", { error: err });
   }
 }
 
@@ -224,6 +219,9 @@ export function initDbSchema() {
 
       CREATE UNIQUE INDEX IF NOT EXISTS shares_token_idx ON shares(share_token);
       CREATE INDEX IF NOT EXISTS shares_user_folder_idx ON shares(user_id, folder_id);
+      CREATE INDEX IF NOT EXISTS bookmarks_user_created_idx ON bookmarks(user_id, created_at);
+      CREATE INDEX IF NOT EXISTS bookmarks_user_domain_idx ON bookmarks(user_id, domain);
+      CREATE INDEX IF NOT EXISTS recycle_bin_user_deleted_idx ON recycle_bin(user_id, deleted_at);
 
       CREATE TABLE IF NOT EXISTS rate_limits (
         key TEXT PRIMARY KEY,
@@ -258,8 +256,12 @@ export function initDbSchema() {
   }
 }
 
-// Run schema initialization safely
-initDbSchema();
+// Initialize SQLite schema only when Postgres is not selected
+if (!usePostgresOnly) {
+  initDbSchema();
+}
 
-export const db = drizzle(sqlite, { schema });
+export const db = usePostgresOnly
+  ? (null as unknown as ReturnType<typeof drizzle<typeof schema>>)
+  : drizzle(sqlite, { schema });
 export { sqlite };

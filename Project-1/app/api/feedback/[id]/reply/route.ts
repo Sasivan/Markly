@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { log } from "@/server/log";
 import { isUserAdmin } from "@/server/auth/admin";
@@ -31,8 +31,9 @@ export async function POST(
 
     const isAdmin = isUserAdmin(user);
 
+    const repo = getRepository();
     // Verify feedback exists and if not admin, ensure user owns this feedback
-    const userFeedbacks = BookmarkRepository.getFeedbacks(isAdmin ? undefined : user.id);
+    const userFeedbacks = await repo.getFeedbacks(isAdmin ? undefined : user.id);
     const targetFeedback = userFeedbacks.find((f) => f.id === id);
     if (!targetFeedback) {
       return NextResponse.json(
@@ -41,7 +42,7 @@ export async function POST(
       );
     }
 
-    const reply = BookmarkRepository.addFeedbackReply({
+    const reply = await repo.addFeedbackReply({
       feedbackId: id,
       userId: user.id,
       userEmail: user.email,

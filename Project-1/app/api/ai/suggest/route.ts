@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { suggestWithAi } from "@/server/ai/suggest";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { checkRateLimitAsync } from "@/server/scraper/ratelimit";
 import { log } from "@/server/log";
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
       } catch {}
     }
 
-    const folders = BookmarkRepository.getAllFolders(user.id);
+    const folders = await getRepository().getAllFolders(user.id);
 
     const suggestions = await suggestWithAi(
       {

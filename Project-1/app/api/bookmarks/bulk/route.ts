@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { log } from "@/server/log";
 
@@ -37,39 +37,40 @@ export async function POST(req: Request) {
 
     const { action, ids, folderId, isFavorite, isArchived, status, tagNames } = parsed.data;
 
+    const repo = getRepository();
     switch (action) {
       case "move":
         if (folderId) {
-          const folder = BookmarkRepository.getFolderById(folderId, user.id);
+          const folder = await repo.getFolderById(folderId, user.id);
           if (!folder) {
             return NextResponse.json({ success: false, error: "Target folder not found" }, { status: 404 });
           }
         }
-        await BookmarkRepository.bulkUpdate(ids, { folderId: folderId ?? null }, user.id);
+        await repo.bulkUpdate(ids, { folderId: folderId ?? null }, user.id);
         break;
 
       case "favorite":
-        await BookmarkRepository.bulkUpdate(ids, { isFavorite: Boolean(isFavorite) }, user.id);
+        await repo.bulkUpdate(ids, { isFavorite: Boolean(isFavorite) }, user.id);
         break;
 
       case "archive":
-        await BookmarkRepository.bulkUpdate(ids, { isArchived: Boolean(isArchived) }, user.id);
+        await repo.bulkUpdate(ids, { isArchived: Boolean(isArchived) }, user.id);
         break;
 
       case "status":
-        await BookmarkRepository.bulkUpdate(ids, { status: status || "alive" }, user.id);
+        await repo.bulkUpdate(ids, { status: status || "alive" }, user.id);
         break;
 
       case "tag":
         if (Array.isArray(tagNames)) {
           for (const id of ids) {
-            BookmarkRepository.attachTagsToBookmark(id, tagNames, user.id);
+            await repo.attachTagsToBookmark(id, tagNames, user.id);
           }
         }
         break;
 
       case "delete":
-        await BookmarkRepository.bulkDelete(ids, user.id);
+        await repo.bulkDelete(ids, user.id);
         break;
     }
 

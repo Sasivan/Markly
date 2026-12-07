@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { log } from "@/server/log";
 
@@ -36,7 +36,8 @@ export async function POST(
 
     const { targetParentId, name } = parsed.data;
 
-    const sourceFolder = BookmarkRepository.getFolderById(id, user.id);
+    const repo = getRepository();
+    const sourceFolder = await repo.getFolderById(id, user.id);
     if (!sourceFolder) {
       return NextResponse.json(
         { success: false, error: "Folder not found" },
@@ -44,7 +45,7 @@ export async function POST(
       );
     }
 
-    const copiedFolder = await BookmarkRepository.copyFolder(
+    const copiedFolder = await repo.copyFolder(
       id,
       targetParentId ?? null,
       user.id,

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { SupabaseManager } from "@/server/supabase/supabase-client";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { checkRateLimitAsync, getTrustedClientIp } from "@/server/scraper/ratelimit";
 import { log } from "@/server/log";
 
@@ -60,34 +60,38 @@ export async function POST(req: Request) {
     if (!isEmail) {
       const cleanUsername = cleanId.toLowerCase();
 
-      // 1. Resolve username to user ID via profiles table in Supabase
-      const client = SupabaseManager.getClient();
+      // 1. Resolve username to email via primary DB first
+      const repo = getRepository();
       let resolvedEmail: string | null = null;
-
-      if (client) {
-        try {
-          const { data: profile } = await client
-            .from("profiles")
-            .select("id")
-            .eq("username", cleanUsername)
-            .maybeSingle();
-
-          if (profile?.id) {
-            const { data: userData } = await client.auth.admin.getUserById(profile.id);
-            if (userData?.user?.email) {
-              resolvedEmail = userData.user.email;
-            }
-          }
-        } catch (e) {
-          log.warn("Profiles lookup notice", { error: e });
-        }
+      const dbUser = await repo.getUserByUsername(cleanUsername);
+      if (
+        dbUser?.email &&
+        !dbUser.email.endsWith("@markly.app") &&
+        !dbUser.email.endsWith("@markly.internal")
+      ) {
+        resolvedEmail = dbUser.email;
       }
 
-      // 2. Fallback to local SQLite users cache if offline or not in Supabase yet
+      // 2. Maintenance fallback: look up Auth user email via explicitly scoped admin helper
       if (!resolvedEmail) {
-        const localUser = BookmarkRepository.getUserByUsername(cleanUsername);
-        if (localUser?.email && !localUser.email.endsWith("@markly.app") && !localUser.email.endsWith("@markly.internal")) {
-          resolvedEmail = localUser.email;
+        const adminClient = SupabaseManager.getAdminServiceClient();
+        if (adminClient) {
+          try {
+            const { data: profile } = await adminClient
+              .from("profiles")
+              .select("id")
+              .eq("username", cleanUsername)
+              .maybeSingle();
+
+            if (profile?.id) {
+              const { data: userData } = await adminClient.auth.admin.getUserById(profile.id);
+              if (userData?.user?.email) {
+                resolvedEmail = userData.user.email;
+              }
+            }
+          } catch (e) {
+            log.warn("Profiles lookup notice", { error: e });
+          }
         }
       }
 
@@ -122,9 +126,9 @@ export async function POST(req: Request) {
       );
     }
 
-    // Sync user data in local store
+    // Ensure user exists in primary repository
     try {
-      BookmarkRepository.ensureUser(
+      await getRepository().ensureUser(
         data.user.id,
         data.user.email,
         data.user.user_metadata?.display_name || data.user.user_metadata?.full_name,

@@ -4,9 +4,8 @@ import { normalizeUrl } from "@/server/scraper/url";
 import { safeFetchHtml } from "@/server/scraper/fetcher";
 import { parseHtmlMetadata, extractCodeSummary } from "@/server/scraper/parser";
 import { checkRateLimitAsync } from "@/server/scraper/ratelimit";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { suggestFolderAndTags, sanitizeGeminiModel } from "@/server/ai/suggest";
-import { SupabaseManager } from "@/server/supabase/supabase-client";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { log } from "@/server/log";
 
@@ -84,9 +83,11 @@ export async function POST(req: Request) {
 
     const { url, canonicalUrl, domain } = normResult;
 
+    const repo = getRepository();
+
     // Verify folder ownership if folderId is provided
     if (folderId) {
-      const folder = BookmarkRepository.getFolderById(folderId, user.id);
+      const folder = await repo.getFolderById(folderId, user.id);
       if (!folder) {
         return NextResponse.json({ success: false, error: "Folder not found" }, { status: 404 });
       }
@@ -94,7 +95,7 @@ export async function POST(req: Request) {
 
     // 4. Duplicate Detection Check (only when actively saving a new bookmark)
     if (saveImmediately) {
-      const existingBookmark = BookmarkRepository.findDuplicate(canonicalUrl, user.id);
+      const existingBookmark = await repo.findDuplicate(canonicalUrl, user.id);
       if (existingBookmark && !forceDuplicate) {
         return NextResponse.json({
           success: true,
@@ -132,7 +133,7 @@ export async function POST(req: Request) {
       // Built-in library/code categorization (0 AI credits, instant & deterministic)
       if (!finalFolderId || finalTags.length === 0) {
         try {
-          const userFolders = BookmarkRepository.getAllFolders(user.id);
+          const userFolders = await repo.getAllFolders(user.id);
           const inputData = {
             title: metadata.title || domain,
             description: metadata.description || undefined,
@@ -241,7 +242,7 @@ Keep it clear, objective, and structured.`;
         finalDescription = generatedSummary || metadata.description || undefined;
       }
 
-      bookmark = BookmarkRepository.createBookmark({
+      bookmark = await repo.createBookmark({
         url: fetchResult.finalUrl,
         canonicalUrl: metadata.canonicalUrl || canonicalUrl,
         title: customTitle?.trim() || metadata.title || domain,
@@ -256,8 +257,6 @@ Keep it clear, objective, and structured.`;
         tagNames: finalTags,
         userId: user.id,
       });
-
-      SupabaseManager.invalidateUserSyncCache(user.id);
     }
 
     return NextResponse.json({

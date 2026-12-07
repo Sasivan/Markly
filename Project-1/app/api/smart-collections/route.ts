@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { log } from "@/server/log";
 
@@ -21,7 +21,7 @@ const createCollectionSchema = z.object({
 export async function GET(_req?: Request) {
   try {
     const user = await requireUser();
-    const collections = BookmarkRepository.getSmartCollections(user.id);
+    const collections = await getRepository().getSmartCollections(user.id);
     return NextResponse.json({ success: true, collections });
   } catch (error: unknown) {
     const authRes = handleAuthError(error);
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: "rulesJson exceeds maximum length" }, { status: 400 });
     }
 
-    const created = BookmarkRepository.createSmartCollection(user.id, {
+    const created = await getRepository().createSmartCollection(user.id, {
       name,
       icon,
       color,
@@ -79,7 +79,7 @@ export async function DELETE(req: Request) {
     if (!id || id.length > 128) {
       return NextResponse.json({ success: false, error: "id is required" }, { status: 400 });
     }
-    BookmarkRepository.deleteSmartCollection(id, user.id);
+    await getRepository().deleteSmartCollection(id, user.id);
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     const authRes = handleAuthError(error);

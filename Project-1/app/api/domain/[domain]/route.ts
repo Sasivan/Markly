@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { log } from "@/server/log";
 
@@ -18,7 +18,7 @@ export async function GET(
     }
 
     const decodedDomain = decodeURIComponent(domain);
-    const domainStats = BookmarkRepository.getDomainStats(decodedDomain, user.id);
+    const domainStats = await getRepository().getDomainStats(decodedDomain, user.id);
 
     return NextResponse.json({ success: true, domainStats });
   } catch (error) {

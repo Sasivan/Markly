@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { log } from "@/server/log";
 
@@ -13,15 +13,16 @@ export async function GET(req: Request) {
     const folderId = searchParams.get("folderId");
     const includeSubfolders = searchParams.get("includeSubfolders") === "true";
 
+    const repo = getRepository();
     const cleanFolderId = folderId === "null" || folderId === "" ? null : folderId;
     if (cleanFolderId) {
-      const folder = BookmarkRepository.getFolderById(cleanFolderId, user.id);
+      const folder = await repo.getFolderById(cleanFolderId, user.id);
       if (!folder) {
         return NextResponse.json({ success: false, error: "Folder not found" }, { status: 404 });
       }
     }
 
-    const stats = BookmarkRepository.getDashboardStats(
+    const stats = await repo.getDashboardStats(
       user.id,
       cleanFolderId,
       includeSubfolders

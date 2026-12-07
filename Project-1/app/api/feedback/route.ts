@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { isUserAdmin } from "@/server/auth/admin";
 import { log } from "@/server/log";
@@ -19,8 +19,11 @@ export async function GET(req: Request) {
     const user = await requireUser();
     const isAdmin = isUserAdmin(user);
 
-    const myFeedback = BookmarkRepository.getFeedbacks(user.id);
-    const allFeedback = isAdmin ? BookmarkRepository.getFeedbacks() : [];
+    const repo = getRepository();
+    const [myFeedback, allFeedback] = await Promise.all([
+      repo.getFeedbacks(user.id),
+      isAdmin ? repo.getFeedbacks() : Promise.resolve([]),
+    ]);
 
     return NextResponse.json({
       success: true,
@@ -49,7 +52,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const feedback = BookmarkRepository.createFeedback({
+    const feedback = await getRepository().createFeedback({
       userId: user.id,
       userEmail: user.email,
       userName: user.user_metadata?.display_name || user.user_metadata?.full_name || user.email?.split("@")[0] || "User",

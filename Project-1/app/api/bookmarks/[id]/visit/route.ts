@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { log } from "@/server/log";
 
@@ -13,12 +13,13 @@ export async function POST(
   try {
     const user = await requireUser(req);
     const { id } = await params;
-    const success = await BookmarkRepository.recordVisit(id, user.id);
+    const repo = getRepository();
+    const success = await repo.recordVisit(id, user.id);
     if (!success) {
       return NextResponse.json({ success: false, error: "Bookmark not found" }, { status: 404 });
     }
 
-    const updated = BookmarkRepository.getBookmarkById(id, user.id);
+    const updated = await repo.getBookmarkById(id, user.id);
     return NextResponse.json({
       success: true,
       visitCount: updated?.visitCount || 0,

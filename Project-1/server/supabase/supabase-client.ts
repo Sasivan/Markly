@@ -28,16 +28,17 @@ export class SupabaseManager {
   }
 
   /**
-   * Get Supabase client
+   * Explicitly scoped admin/maintenance service-role client.
+   * Allowed ONLY in admin/maintenance or auth-lookup helpers — never for general user CRUD.
    */
-  static getClient(): SupabaseClient | null {
+  static getAdminServiceClient(): SupabaseClient | null {
     if (this.cachedClient) return this.cachedClient;
 
     const config = this.getConfig();
-    if (!config?.url || !config?.anonKey) return null;
+    if (!config?.url || !config?.serviceRoleKey) return null;
 
     try {
-      this.cachedClient = createClient(config.url, config.serviceRoleKey || config.anonKey, {
+      this.cachedClient = createClient(config.url, config.serviceRoleKey, {
         auth: {
           persistSession: false,
           autoRefreshToken: false,
@@ -45,9 +46,16 @@ export class SupabaseManager {
       });
       return this.cachedClient;
     } catch (e) {
-      log.error("Error initializing Supabase client", { error: e });
+      log.error("Error initializing Supabase admin client", { error: e });
       return null;
     }
+  }
+
+  /**
+   * @deprecated Only for offline maintenance/migration utilities; user requests use getRepository().
+   */
+  static getClient(): SupabaseClient | null {
+    return this.getAdminServiceClient();
   }
 
   /**

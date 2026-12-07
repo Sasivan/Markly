@@ -1,9 +1,6 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { BookmarkRepository, DEFAULT_USER_ID } from "@/server/db/repository";
-import { seedRichHierarchy } from "@/server/db/seed-rich-hierarchy";
-import { SupabaseManager } from "@/server/supabase/supabase-client";
-import { sqlite } from "@/server/db/client";
+import { DEFAULT_USER_ID, getRepository } from "@/server/db";
 import { MarklyWorkspace } from "@/components/markly-workspace";
 import { isUserAdmin } from "@/server/auth/admin";
 import { log } from "@/server/log";
@@ -13,9 +10,24 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const cookieStore = await cookies();
-  const initialView = (cookieStore.get("markly_active_view")?.value || "home") as any;
+  const initialView = (cookieStore.get("markly_active_view")?.value || "home") as
+    | "home"
+    | "all"
+    | "collections"
+    | "favorites"
+    | "recent"
+    | "unsorted"
+    | "archive"
+    | "trash"
+    | "graph"
+    | "insights"
+    | "database"
+    | "profile"
+    | "feedback"
+    | "shared";
   const initialFolderId = cookieStore.get("markly_active_folder_id")?.value || null;
-  const initialSidebarCollapsed = cookieStore.get("markly_sidebar_collapsed")?.value === "true";
+  const initialSidebarCollapsed =
+    cookieStore.get("markly_sidebar_collapsed")?.value === "true";
 
   const emptyStats = {
     totalBookmarks: 0,
@@ -28,10 +40,12 @@ export default async function HomePage() {
     timeline: [],
   };
 
+  const repo = getRepository();
+
   try {
-    const hasAuthCookie = cookieStore.getAll().some(
-      (c) => c.name.includes("-auth-token") || c.name.startsWith("sb-")
-    );
+    const hasAuthCookie = cookieStore
+      .getAll()
+      .some((c) => c.name.includes("-auth-token") || c.name.startsWith("sb-"));
 
     let user: User | null = null;
     if (hasAuthCookie) {
@@ -39,7 +53,9 @@ export default async function HomePage() {
         const supabase = await createClient();
         const userRes = await Promise.race([
           supabase.auth.getUser(),
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Auth timeout")), 2500)),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("Auth timeout")), 2500)
+          ),
         ]);
         user = userRes?.data?.user || null;
       } catch (e) {
@@ -49,20 +65,21 @@ export default async function HomePage() {
     }
 
     if (!user) {
-      // Unauthenticated / Guest explorer mode: clean starter library (3 folders, 6 bookmarks)
-      BookmarkRepository.ensureDefaultUser();
+      await repo.ensureDefaultUser();
       const demoUserId = DEFAULT_USER_ID;
-      const folderTree = BookmarkRepository.getFolderTree(demoUserId) || [];
-      const allFolders = BookmarkRepository.getAllFolders(demoUserId) || [];
-      const bookmarks = BookmarkRepository.getBookmarks({ view: "all", includeArchived: true, userId: demoUserId }) || [];
-      const stats = BookmarkRepository.getDashboardStats(demoUserId) || emptyStats;
+      const [folderTree, allFolders, bookmarks, stats] = await Promise.all([
+        repo.getFolderTree(demoUserId),
+        repo.getAllFolders(demoUserId),
+        repo.getBookmarks({ view: "all", includeArchived: true, userId: demoUserId }),
+        repo.getDashboardStats(demoUserId),
+      ]);
 
       return (
         <MarklyWorkspace
-          initialFolderTree={folderTree}
-          initialFolders={allFolders}
-          initialBookmarks={bookmarks}
-          initialStats={stats}
+          initialFolderTree={folderTree || []}
+          initialFolders={allFolders || []}
+          initialBookmarks={bookmarks || []}
+          initialStats={stats || emptyStats}
           initialView={initialView}
           initialFolderId={initialFolderId}
           initialSidebarCollapsed={initialSidebarCollapsed}
@@ -70,44 +87,27 @@ export default async function HomePage() {
       );
     }
 
-    // Authenticated user
     const isAdmin = isUserAdmin(user);
-
-    try {
-      await SupabaseManager.ensureUserSynced(user.id);
-      if (isAdmin) {
-        const existingHub = sqlite
-          .prepare(`SELECT id FROM folders WHERE user_id = ? AND name = 'Core Engineering Hub'`)
-          .get(user.id);
-        if (!existingHub) {
-          seedRichHierarchy(user.id);
-        }
-      } else {
-        BookmarkRepository.ensureUser(user.id);
-      }
-    } catch (e) {
-      log.warn("SSR sync user notice", { error: e });
-      if (isAdmin) {
-        const existingHub = sqlite
-          .prepare(`SELECT id FROM folders WHERE user_id = ? AND name = 'Core Engineering Hub'`)
-          .get(user.id);
-        if (!existingHub) {
-          seedRichHierarchy(user.id);
-        }
-      }
+    await repo.ensureUser(user.id, user.email || undefined);
+    if (isAdmin) {
+      await repo.ensureAdminStarterData(user.id);
+    } else {
+      await repo.ensureUserStarterData(user.id);
     }
 
-    const folderTree = BookmarkRepository.getFolderTree(user.id) || [];
-    const allFolders = BookmarkRepository.getAllFolders(user.id) || [];
-    const bookmarks = BookmarkRepository.getBookmarks({ view: "all", includeArchived: true, userId: user.id }) || [];
-    const stats = BookmarkRepository.getDashboardStats(user.id) || emptyStats;
+    const [folderTree, allFolders, bookmarks, stats] = await Promise.all([
+      repo.getFolderTree(user.id),
+      repo.getAllFolders(user.id),
+      repo.getBookmarks({ view: "all", includeArchived: true, userId: user.id }),
+      repo.getDashboardStats(user.id),
+    ]);
 
     return (
       <MarklyWorkspace
-        initialFolderTree={folderTree}
-        initialFolders={allFolders}
-        initialBookmarks={bookmarks}
-        initialStats={stats}
+        initialFolderTree={folderTree || []}
+        initialFolders={allFolders || []}
+        initialBookmarks={bookmarks || []}
+        initialStats={stats || emptyStats}
         initialView={initialView}
         initialFolderId={initialFolderId}
         initialSidebarCollapsed={initialSidebarCollapsed}
@@ -115,18 +115,20 @@ export default async function HomePage() {
     );
   } catch (error) {
     log.error("HomePage SSR error (handled)", { error });
-    BookmarkRepository.ensureDefaultUser();
+    await repo.ensureDefaultUser();
     const demoUserId = DEFAULT_USER_ID;
-    const folderTree = BookmarkRepository.getFolderTree(demoUserId) || [];
-    const allFolders = BookmarkRepository.getAllFolders(demoUserId) || [];
-    const bookmarks = BookmarkRepository.getBookmarks({ view: "all", includeArchived: true, userId: demoUserId }) || [];
-    const stats = BookmarkRepository.getDashboardStats(demoUserId) || emptyStats;
+    const [folderTree, allFolders, bookmarks, stats] = await Promise.all([
+      repo.getFolderTree(demoUserId),
+      repo.getAllFolders(demoUserId),
+      repo.getBookmarks({ view: "all", includeArchived: true, userId: demoUserId }),
+      repo.getDashboardStats(demoUserId),
+    ]);
     return (
       <MarklyWorkspace
-        initialFolderTree={folderTree}
-        initialFolders={allFolders}
-        initialBookmarks={bookmarks}
-        initialStats={stats}
+        initialFolderTree={folderTree || []}
+        initialFolders={allFolders || []}
+        initialBookmarks={bookmarks || []}
+        initialStats={stats || emptyStats}
         initialView={initialView}
         initialFolderId={initialFolderId}
         initialSidebarCollapsed={initialSidebarCollapsed}

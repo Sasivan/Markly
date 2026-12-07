@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { log } from "@/server/log";
 
@@ -21,8 +21,11 @@ export async function GET(req: Request) {
   try {
     const user = await requireUser();
 
-    const items = await BookmarkRepository.getRecycleBinItems(user.id);
-    const retentionDays = BookmarkRepository.getRecycleBinRetentionDays(user.id);
+    const repo = getRepository();
+    const [items, retentionDays] = await Promise.all([
+      repo.getRecycleBinItems(user.id),
+      repo.getRecycleBinRetentionDays(user.id),
+    ]);
 
     return NextResponse.json({
       success: true,
@@ -46,7 +49,7 @@ export async function DELETE(req: Request) {
   try {
     const user = await requireUser(req);
 
-    await BookmarkRepository.emptyRecycleBin(user.id);
+    await getRepository().emptyRecycleBin(user.id);
 
     return NextResponse.json({ success: true, message: "Recycle bin emptied" });
   } catch (error: unknown) {
@@ -79,7 +82,7 @@ export async function PATCH(req: Request) {
     }
 
     const days = parsed.data.retentionDays;
-    BookmarkRepository.setRecycleBinRetentionDays(days, user.id);
+    await getRepository().setRecycleBinRetentionDays(days, user.id);
 
     return NextResponse.json({ success: true, retentionDays: days });
   } catch (error: unknown) {

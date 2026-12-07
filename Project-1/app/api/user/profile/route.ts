@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { sqlite } from "@/server/db/client";
+import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { isUserAdmin } from "@/server/auth/admin";
 import { log } from "@/server/log";
@@ -30,7 +30,6 @@ export async function GET() {
     const user = await requireUser();
     const supabase = await createClient();
 
-    // Query profiles table using caller's verified session (guarded by RLS)
     const { data: profile, error } = await supabase
       .from("profiles")
       .select("id, username, display_name, avatar_url, created_at, updated_at")
@@ -41,19 +40,17 @@ export async function GET() {
       log.warn("Profiles fetch notice", { error });
     }
 
-    // Fallback to local SQLite if not yet synced
-    const localUser = sqlite.prepare("SELECT * FROM users WHERE id = ?").get(user.id) as
-      | { username?: string; display_name?: string; avatar_url?: string }
-      | undefined;
+    const dbUser = await getRepository().getUserById(user.id);
 
     return NextResponse.json({
       success: true,
       isAdmin: isUserAdmin(user),
       profile: profile || {
         id: user.id,
-        username: localUser?.username || user.user_metadata?.username,
-        display_name: localUser?.display_name || user.user_metadata?.display_name || "Markly User",
-        avatar_url: localUser?.avatar_url || user.user_metadata?.avatar_url,
+        username: dbUser?.username || user.user_metadata?.username,
+        display_name:
+          dbUser?.displayName || user.user_metadata?.display_name || "Markly User",
+        avatar_url: dbUser?.avatarUrl || user.user_metadata?.avatar_url,
       },
     });
   } catch (err: unknown) {
@@ -72,52 +69,32 @@ export async function POST(req: Request) {
     const parseResult = ProfileUpdateSchema.safeParse(body);
     if (!parseResult.success) {
       return NextResponse.json(
-        { success: false, error: parseResult.error.issues[0]?.message || "Invalid profile data" },
+        {
+          success: false,
+          error: parseResult.error.issues[0]?.message || "Invalid profile data",
+        },
         { status: 400 }
       );
     }
 
     const { displayName, avatarUrl } = parseResult.data;
 
-    const updates: Record<string, any> = {
+    const updates: Record<string, string> = {
       updated_at: new Date().toISOString(),
     };
     if (displayName !== undefined) updates.display_name = displayName;
     if (avatarUrl !== undefined) updates.avatar_url = avatarUrl;
 
-    // 1. Update profiles table using caller's verified session (guarded by RLS)
     try {
       const supabase = await createClient();
-      await supabase
-        .from("profiles")
-        .update(updates)
-        .eq("id", user.id);
+      await supabase.from("profiles").update(updates).eq("id", user.id);
     } catch (e) {
       log.warn("Profiles update notice", { error: e });
     }
 
-    // 2. Update local SQLite cache
-    const existing = sqlite.prepare("SELECT id FROM users WHERE id = ?").get(user.id);
-    if (existing) {
-      if (avatarUrl !== undefined && displayName !== undefined) {
-        sqlite.prepare("UPDATE users SET display_name = ?, avatar_url = ? WHERE id = ?").run(displayName, avatarUrl, user.id);
-      } else if (avatarUrl !== undefined) {
-        sqlite.prepare("UPDATE users SET avatar_url = ? WHERE id = ?").run(avatarUrl, user.id);
-      } else if (displayName !== undefined) {
-        sqlite.prepare("UPDATE users SET display_name = ? WHERE id = ?").run(displayName, user.id);
-      }
-    } else {
-      sqlite.prepare(`
-        INSERT INTO users (id, email, display_name, avatar_url, created_at)
-        VALUES (?, ?, ?, ?, ?)
-      `).run(
-        user.id,
-        user.email || `${user.id}@markly.app`,
-        displayName || "Markly User",
-        avatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${user.id}`,
-        Date.now()
-      );
-    }
+    const repo = getRepository();
+    await repo.ensureUser(user.id, user.email || undefined, displayName, avatarUrl);
+    await repo.updateUserProfile(user.id, { displayName, avatarUrl });
 
     return NextResponse.json({ success: true, avatarUrl, displayName });
   } catch (err: unknown) {

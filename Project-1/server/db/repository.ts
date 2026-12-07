@@ -1,10 +1,14 @@
 import { db, sqlite } from "./client";
 import { folders, bookmarks, tags, bookmarkTags, users, feedbacks, feedbackReplies, type Folder, type Bookmark, type Tag, type BookmarkWithDetails, type FolderTreeNode, type Feedback, type FeedbackReply, type FeedbackWithReplies } from "./schema";
 import { eq, and, desc, asc, isNull, inArray, like, or, sql } from "drizzle-orm";
-import { SupabaseManager } from "@/server/supabase/supabase-client";
 import { generateShareId, generateShareToken } from "@/server/auth/share-password";
+import { normalizeUrl } from "@/server/scraper/url";
 import { log } from "@/server/log";
 import { seedRichHierarchy } from "./seed-rich-hierarchy";
+import type {
+  ImportBatchBookmarkItem,
+  ImportBatchResult,
+} from "./types";
 
 export const DEFAULT_USER_ID = "usr_default_markly";
 
@@ -341,26 +345,31 @@ export class BookmarkRepository {
           sqlite.prepare(`INSERT OR IGNORE INTO bookmark_tags (bookmark_id, tag_id) VALUES (?, ?)`).run(b.id, tagId);
         }
       }
-
-      // Also sync to Supabase cloud DB directly
-      const client = SupabaseManager.getClient();
-      if (client) {
-        const sb = client!;
-        Promise.all([
-          sb.from("folders").upsert([
-            { id: rootFolderId, user_id: userId, parent_id: null, name: "Folder", icon: "📁", color: "#3b82f6", position: 0, created_at: now, updated_at: now },
-            { id: subFolder1Id, user_id: userId, parent_id: rootFolderId, name: "Development", icon: "💻", color: "#6366f1", position: 0, created_at: now + 1, updated_at: now + 1 },
-            { id: subFolder2Id, user_id: userId, parent_id: rootFolderId, name: "Resources", icon: "🎨", color: "#10b981", position: 1, created_at: now + 2, updated_at: now + 2 },
-          ]),
-          sb.from("bookmarks").upsert([
-            ...devBookmarks.map(b => ({ id: b.id, user_id: userId, folder_id: subFolder1Id, url: b.url, canonical_url: b.canonicalUrl, title: b.title, description: b.description, icon_url: b.iconUrl, domain: b.domain, is_favorite: true, is_archived: false, status: "alive", visit_count: 1, created_at: now, search_text: `${b.title} ${b.description} ${b.domain}`.toLowerCase() })),
-            ...resBookmarks.map(b => ({ id: b.id, user_id: userId, folder_id: subFolder2Id, url: b.url, canonical_url: b.canonicalUrl, title: b.title, description: b.description, icon_url: b.iconUrl, domain: b.domain, is_favorite: true, is_archived: false, status: "alive", visit_count: 1, created_at: now + 5, search_text: `${b.title} ${b.description} ${b.domain}`.toLowerCase() })),
-          ]),
-        ]).catch(() => {});
-      }
     } catch (e) {
       log.warn("ensureUserStarterData notice:", e);
     }
+  }
+
+  static ensureAdminStarterData(userId: string) {
+    const existingHub = sqlite
+      .prepare(`SELECT id FROM folders WHERE user_id = ? AND name = 'Core Engineering Hub'`)
+      .get(userId);
+    if (!existingHub) {
+      seedRichHierarchy(userId);
+    }
+  }
+
+  static getUserCounts(userId: string) {
+    const localFolders = sqlite
+      .prepare(`SELECT COUNT(*) as c FROM folders WHERE user_id = ?`)
+      .get(userId) as { c: number } | undefined;
+    const localBms = sqlite
+      .prepare(`SELECT COUNT(*) as c FROM bookmarks WHERE user_id = ?`)
+      .get(userId) as { c: number } | undefined;
+    return {
+      foldersCount: localFolders?.c || 0,
+      bookmarksCount: localBms?.c || 0,
+    };
   }
 
   /**
@@ -625,10 +634,7 @@ export class BookmarkRepository {
       sqlite.prepare(`DELETE FROM deleted_folders WHERE id = ?`).run(id);
     } catch {}
 
-    const created = db.select().from(folders).where(eq(folders.id, id)).get()!;
-    SupabaseManager.syncFolder(created, "upsert").catch(() => {});
-    SupabaseManager.invalidateUserSyncCache(userId);
-    return created;
+    return db.select().from(folders).where(eq(folders.id, id)).get()!;
   }
 
   /**
@@ -659,15 +665,39 @@ export class BookmarkRepository {
       .run();
 
     const updated = db.select().from(folders).where(and(eq(folders.id, id), eq(folders.userId, userId))).get();
-    if (updated) {
-      try {
-        await SupabaseManager.syncFolder(updated, "upsert");
-        SupabaseManager.invalidateUserSyncCache(userId);
-      } catch (syncErr) {
-        log.warn("Supabase updateFolder sync notice:", syncErr);
-      }
-    }
     return updated || null;
+  }
+
+  static reorderFolderRelative(
+    folderId: string,
+    targetFolderId: string,
+    dropPosition: "before" | "after",
+    userId: string
+  ): boolean {
+    const txn = sqlite.transaction(() => {
+      const target = sqlite
+        .prepare(`SELECT parent_id, position FROM folders WHERE id = ? AND user_id = ?`)
+        .get(targetFolderId, userId) as { parent_id: string | null; position: number } | undefined;
+
+      if (!target) return false;
+      const newPos = dropPosition === "before" ? target.position : target.position + 1;
+
+      sqlite
+        .prepare(
+          `UPDATE folders
+           SET position = position + 1
+           WHERE user_id = ? AND (parent_id = ? OR (? IS NULL AND parent_id IS NULL)) AND position >= ?`
+        )
+        .run(userId, target.parent_id, target.parent_id, newPos);
+
+      db.update(folders)
+        .set({ parentId: target.parent_id, position: newPos, updatedAt: Date.now() })
+        .where(and(eq(folders.id, folderId), eq(folders.userId, userId)))
+        .run();
+
+      return true;
+    });
+    return txn();
   }
 
   /**
@@ -706,67 +736,63 @@ export class BookmarkRepository {
       }
     }
 
-    // 1. Create root copy folder
-    const copiedFolder = this.createFolder({
-      name: newName,
-      parentId: targetParentId,
-      icon: sourceFolder.icon,
-      color: sourceFolder.color,
-      userId,
+    const runCopy = sqlite.transaction(() => {
+      const copiedFolder = this.createFolder({
+        name: newName,
+        parentId: targetParentId,
+        icon: sourceFolder.icon,
+        color: sourceFolder.color,
+        userId,
+      });
+
+      const copyDirectBookmarks = (srcFolderId: string, destFolderId: string) => {
+        const rawBms = sqlite
+          .prepare(`SELECT id FROM bookmarks WHERE folder_id = ? AND user_id = ? AND is_archived = 0`)
+          .all(srcFolderId, userId) as { id: string }[];
+
+        for (const row of rawBms) {
+          const fullBm = this.getBookmarkById(row.id, userId);
+          if (!fullBm) continue;
+          this.createBookmark({
+            userId,
+            folderId: destFolderId,
+            url: fullBm.url,
+            title: fullBm.title,
+            description: fullBm.description || undefined,
+            iconUrl: fullBm.iconUrl || undefined,
+            imageUrl: fullBm.imageUrl || undefined,
+            domain: fullBm.domain,
+            isFavorite: fullBm.isFavorite,
+            status: fullBm.status,
+            tagNames: fullBm.tags.map((t) => t.name),
+          });
+        }
+      };
+
+      const copySubfoldersRecursive = (srcParentId: string, destParentId: string) => {
+        const children = sqlite
+          .prepare(`SELECT * FROM folders WHERE parent_id = ? AND user_id = ? ORDER BY position ASC, created_at ASC`)
+          .all(srcParentId, userId) as Folder[];
+
+        for (const child of children) {
+          const childCopy = this.createFolder({
+            name: child.name,
+            parentId: destParentId,
+            icon: child.icon,
+            color: child.color,
+            userId,
+          });
+          copyDirectBookmarks(child.id, childCopy.id);
+          copySubfoldersRecursive(child.id, childCopy.id);
+        }
+      };
+
+      copyDirectBookmarks(sourceFolder.id, copiedFolder.id);
+      copySubfoldersRecursive(sourceFolder.id, copiedFolder.id);
+      return copiedFolder;
     });
 
-    // Helper: copy all bookmarks directly in srcFolderId to destFolderId
-    const copyDirectBookmarks = (srcFolderId: string, destFolderId: string) => {
-      const rawBms = sqlite
-        .prepare(`SELECT id FROM bookmarks WHERE folder_id = ? AND user_id = ? AND is_archived = 0`)
-        .all(srcFolderId, userId) as { id: string }[];
-
-      for (const row of rawBms) {
-        const fullBm = this.getBookmarkById(row.id, userId);
-        if (!fullBm) continue;
-        this.createBookmark({
-          userId,
-          folderId: destFolderId,
-          url: fullBm.url,
-          title: fullBm.title,
-          description: fullBm.description || undefined,
-          iconUrl: fullBm.iconUrl || undefined,
-          imageUrl: fullBm.imageUrl || undefined,
-          domain: fullBm.domain,
-          isFavorite: fullBm.isFavorite,
-          status: fullBm.status,
-          tagNames: fullBm.tags.map((t) => t.name),
-        });
-      }
-    };
-
-    // Helper: recursively copy subfolder hierarchy
-    const copySubfoldersRecursive = (srcParentId: string, destParentId: string) => {
-      const children = sqlite
-        .prepare(`SELECT * FROM folders WHERE parent_id = ? AND user_id = ? ORDER BY position ASC, created_at ASC`)
-        .all(srcParentId, userId) as Folder[];
-
-      for (const child of children) {
-        const childCopy = this.createFolder({
-          name: child.name,
-          parentId: destParentId,
-          icon: child.icon,
-          color: child.color,
-          userId,
-        });
-        copyDirectBookmarks(child.id, childCopy.id);
-        copySubfoldersRecursive(child.id, childCopy.id);
-      }
-    };
-
-    // Copy direct bookmarks in root folder
-    copyDirectBookmarks(sourceFolder.id, copiedFolder.id);
-
-    // Recursively copy subfolder hierarchy
-    copySubfoldersRecursive(sourceFolder.id, copiedFolder.id);
-
-    SupabaseManager.invalidateUserSyncCache(userId);
-    return copiedFolder;
+    return runCopy();
   }
 
   /**
@@ -790,7 +816,7 @@ export class BookmarkRepository {
       }
     }
 
-    const created = this.createBookmark({
+    return this.createBookmark({
       userId,
       folderId: targetFolderId,
       url: sourceBm.url,
@@ -803,13 +829,10 @@ export class BookmarkRepository {
       status: sourceBm.status,
       tagNames: sourceBm.tags.map((t) => t.name),
     });
-
-    SupabaseManager.invalidateUserSyncCache(userId);
-    return created;
   }
 
   /**
-   * Bulk copy bookmarks to a target folder
+   * Bulk copy bookmarks to a target folder atomically
    */
   static bulkCopyBookmarks(
     bookmarkIds: string[],
@@ -823,18 +846,33 @@ export class BookmarkRepository {
       }
     }
 
-    let copiedCount = 0;
-    for (const id of bookmarkIds) {
-      try {
-        this.copyBookmark(id, targetFolderId, userId);
+    const txn = sqlite.transaction(() => {
+      let copiedCount = 0;
+      for (const id of bookmarkIds) {
+        const sourceBm = this.getBookmarkById(id, userId);
+        if (!sourceBm) {
+          log.warn(`Skipped copy for missing/unauthorized bookmark ${id}`);
+          continue;
+        }
+        this.createBookmark({
+          userId,
+          folderId: targetFolderId,
+          url: sourceBm.url,
+          title: sourceBm.title,
+          description: sourceBm.description || undefined,
+          iconUrl: sourceBm.iconUrl || undefined,
+          imageUrl: sourceBm.imageUrl || undefined,
+          domain: sourceBm.domain,
+          isFavorite: sourceBm.isFavorite,
+          status: sourceBm.status,
+          tagNames: sourceBm.tags.map((t) => t.name),
+        });
         copiedCount++;
-      } catch (e) {
-        log.warn(`Failed to copy bookmark ${id}:`, e);
       }
-    }
+      return { copiedCount };
+    });
 
-    SupabaseManager.invalidateUserSyncCache(userId);
-    return { copiedCount };
+    return txn();
   }
 
   /**
@@ -857,96 +895,79 @@ export class BookmarkRepository {
     const allFolderIdsToDelete = [id, ...descendantIds];
     const placeholders = allFolderIdsToDelete.map(() => "?").join(",");
 
-    // 1. Fetch all bookmarks inside these folders before deleting them
-    const bmsInside = sqlite.prepare(`
-      SELECT * FROM bookmarks WHERE folder_id IN (${placeholders}) AND user_id = ?
-    `).all(...allFolderIdsToDelete, userId) as any[];
+    const runDeleteFolder = sqlite.transaction(() => {
+      // 1. Fetch all bookmarks inside these folders before deleting them
+      const bmsInside = sqlite.prepare(`
+        SELECT * FROM bookmarks WHERE folder_id IN (${placeholders}) AND user_id = ?
+      `).all(...allFolderIdsToDelete, userId) as any[];
 
-    // 2. Fetch tags for bookmarks
-    const bmTagsMap: Record<string, any[]> = {};
-    for (const bm of bmsInside) {
-      try {
-        const tags = sqlite.prepare(`
-          SELECT t.id, t.name, t.color FROM bookmark_tags bt JOIN tags t ON bt.tag_id = t.id WHERE bt.bookmark_id = ? AND t.user_id = ?
-        `).all(bm.id, userId);
-        bmTagsMap[bm.id] = tags;
-      } catch {}
-    }
-
-    // 3. Move each inside bookmark into Recycle Bin and record tombstones
-    for (const bm of bmsInside) {
-      sqlite.prepare(`
-        INSERT OR REPLACE INTO recycle_bin (id, user_id, item_type, item_id, title, original_folder_id, icon, color, item_data, deleted_at, retention_days)
-        VALUES (?, ?, 'bookmark', ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        `rb_bm_${bm.id}`,
-        userId,
-        bm.id,
-        bm.title,
-        bm.folder_id,
-        bm.icon_url,
-        null,
-        JSON.stringify({ ...bm, tags: bmTagsMap[bm.id] || [] }),
-        Date.now(),
-        retentionDays
-      );
-    }
-
-    // 4. Soft-delete all inside bookmarks in Supabase (status = 'trash')
-    const client = SupabaseManager.getClient();
-    if (client && bmsInside.length > 0) {
-      try {
-        const bmIds = bmsInside.map((b) => b.id);
-        await client.from("bookmarks").update({ status: "trash" }).in("id", bmIds);
-      } catch (err) {
-        log.warn("Supabase batch soft-delete bookmarks error:", err);
+      // 2. Fetch tags for bookmarks
+      const bmTagsMap: Record<string, any[]> = {};
+      for (const bm of bmsInside) {
+        try {
+          const tagList = sqlite.prepare(`
+            SELECT t.id, t.name, t.color FROM bookmark_tags bt JOIN tags t ON bt.tag_id = t.id WHERE bt.bookmark_id = ? AND t.user_id = ?
+          `).all(bm.id, userId);
+          bmTagsMap[bm.id] = tagList;
+        } catch {}
       }
-    }
 
-    // 5. Delete the bookmarks from SQLite active table
-    sqlite.prepare(`
-      DELETE FROM bookmarks WHERE folder_id IN (${placeholders}) AND user_id = ?
-    `).run(...allFolderIdsToDelete, userId);
-
-    // 6. Save each folder to Recycle Bin (including snapshot of its contained bookmarks)
-    for (const fId of allFolderIdsToDelete) {
-      const f = sqlite.prepare(`SELECT * FROM folders WHERE id = ? AND user_id = ?`).get(fId, userId) as any;
-      if (f) {
-        const folderBookmarks = bmsInside.filter((b) => b.folder_id === f.id);
+      // 3. Move each inside bookmark into Recycle Bin
+      for (const bm of bmsInside) {
         sqlite.prepare(`
           INSERT OR REPLACE INTO recycle_bin (id, user_id, item_type, item_id, title, original_folder_id, icon, color, item_data, deleted_at, retention_days)
-          VALUES (?, ?, 'folder', ?, ?, ?, ?, ?, ?, ?, ?)
+          VALUES (?, ?, 'bookmark', ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
-          `rb_fld_${f.id}`,
+          `rb_bm_${bm.id}`,
           userId,
-          f.id,
-          f.name,
-          f.parent_id,
-          f.icon,
-          f.color,
-          JSON.stringify({ ...f, bookmarks: folderBookmarks }),
+          bm.id,
+          bm.title,
+          bm.folder_id,
+          bm.icon_url,
+          null,
+          JSON.stringify({ ...bm, tags: bmTagsMap[bm.id] || [] }),
           Date.now(),
           retentionDays
         );
+      }
 
-        // Soft-delete in Supabase so every lambda knows it is in trash
-        if (client) {
-          try {
-            await client.from("folders").update({ parent_id: "__TRASH__", name: `__TRASH__:${f.name}` }).eq("id", f.id);
-          } catch (sfErr) {
-            log.warn("Supabase folder soft-delete notice:", sfErr);
-          }
+      // 4. Delete the bookmarks from SQLite active table
+      sqlite.prepare(`
+        DELETE FROM bookmarks WHERE folder_id IN (${placeholders}) AND user_id = ?
+      `).run(...allFolderIdsToDelete, userId);
+
+      // 5. Save each folder to Recycle Bin
+      for (const fId of allFolderIdsToDelete) {
+        const f = sqlite.prepare(`SELECT * FROM folders WHERE id = ? AND user_id = ?`).get(fId, userId) as any;
+        if (f) {
+          const folderBookmarks = bmsInside.filter((b) => b.folder_id === f.id);
+          sqlite.prepare(`
+            INSERT OR REPLACE INTO recycle_bin (id, user_id, item_type, item_id, title, original_folder_id, icon, color, item_data, deleted_at, retention_days)
+            VALUES (?, ?, 'folder', ?, ?, ?, ?, ?, ?, ?, ?)
+          `).run(
+            `rb_fld_${f.id}`,
+            userId,
+            f.id,
+            f.name,
+            f.parent_id,
+            f.icon,
+            f.color,
+            JSON.stringify({ ...f, bookmarks: folderBookmarks }),
+            Date.now(),
+            retentionDays
+          );
         }
       }
-    }
 
-    // 7. Delete folders from local SQLite active table
-    sqlite.prepare(`
-      DELETE FROM folders WHERE id IN (${placeholders}) AND user_id = ?
-    `).run(...allFolderIdsToDelete, userId);
+      // 6. Delete folders from local SQLite active table
+      sqlite.prepare(`
+        DELETE FROM folders WHERE id IN (${placeholders}) AND user_id = ?
+      `).run(...allFolderIdsToDelete, userId);
 
-    SupabaseManager.invalidateUserSyncCache(userId);
-    return true;
+      return true;
+    });
+
+    return runDeleteFolder();
   }
 
   /**
@@ -1176,16 +1197,16 @@ export class BookmarkRepository {
     canonicalUrl?: string;
     title: string;
     description?: string;
-    iconUrl?: string;
-    imageUrl?: string;
+    iconUrl?: string | null;
+    imageUrl?: string | null;
     domain: string;
     folderId?: string | null;
     isFavorite?: boolean;
     isArchived?: boolean;
     status?: "alive" | "dead" | "pending";
     tagNames?: string[];
-    notes?: string;
-    cachedContent?: string;
+    notes?: string | null;
+    cachedContent?: string | null;
     userId: string;
   }): BookmarkWithDetails {
     const userId = data.userId;
@@ -1263,10 +1284,6 @@ export class BookmarkRepository {
     }
 
     const created = this.getBookmarkById(id, userId);
-    if (created) {
-      SupabaseManager.syncBookmark(created, "upsert").catch(() => {});
-      SupabaseManager.invalidateUserSyncCache(userId);
-    }
     return created!;
   }
 
@@ -1380,8 +1397,6 @@ export class BookmarkRepository {
       try {
         sqlite.prepare(`UPDATE bookmarks SET search_text = ? WHERE id = ?`).run(combinedSearch, id);
       } catch {}
-      SupabaseManager.syncBookmark(updated, "upsert").catch(() => {});
-      SupabaseManager.invalidateUserSyncCache(userId);
     }
     return updated || null;
   }
@@ -1391,50 +1406,39 @@ export class BookmarkRepository {
    */
   static async deleteBookmark(id: string, userId: string): Promise<boolean> {
     try {
-      const b = sqlite.prepare(`SELECT * FROM bookmarks WHERE id = ? AND user_id = ?`).get(id, userId) as any;
-      if (!b) return false;
+      const runDelete = sqlite.transaction(() => {
+        const b = sqlite.prepare(`SELECT * FROM bookmarks WHERE id = ? AND user_id = ?`).get(id, userId) as any;
+        if (!b) return false;
 
-      const retentionDays = this.getRecycleBinRetentionDays(userId);
-      const client = SupabaseManager.getClient();
+        const retentionDays = this.getRecycleBinRetentionDays(userId);
 
-      // Fetch attached tags
-      const tagRows = sqlite.prepare(`
-        SELECT t.id, t.name, t.color
-        FROM bookmark_tags bt
-        JOIN tags t ON bt.tag_id = t.id
-        WHERE bt.bookmark_id = ? AND t.user_id = ?
-      `).all(id, userId);
+        const tagRows = sqlite.prepare(`
+          SELECT t.id, t.name, t.color
+          FROM bookmark_tags bt
+          JOIN tags t ON bt.tag_id = t.id
+          WHERE bt.bookmark_id = ? AND t.user_id = ?
+        `).all(id, userId);
 
-      // 1. Move to Recycle Bin with full restore snapshot
-      sqlite.prepare(`
-        INSERT OR REPLACE INTO recycle_bin (id, user_id, item_type, item_id, title, original_folder_id, icon, color, item_data, deleted_at, retention_days)
-        VALUES (?, ?, 'bookmark', ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        `rb_bm_${id}`,
-        userId,
-        id,
-        b.title,
-        b.folder_id,
-        b.icon_url,
-        null,
-        JSON.stringify({ ...b, tags: tagRows }),
-        Date.now(),
-        retentionDays
-      );
+        sqlite.prepare(`
+          INSERT OR REPLACE INTO recycle_bin (id, user_id, item_type, item_id, title, original_folder_id, icon, color, item_data, deleted_at, retention_days)
+          VALUES (?, ?, 'bookmark', ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          `rb_bm_${id}`,
+          userId,
+          id,
+          b.title,
+          b.folder_id,
+          b.icon_url,
+          null,
+          JSON.stringify({ ...b, tags: tagRows }),
+          Date.now(),
+          retentionDays
+        );
 
-      // 2. Remove from active SQLite bookmarks
-      sqlite.prepare(`DELETE FROM bookmarks WHERE id = ? AND user_id = ?`).run(id, userId);
-
-      // 3. Soft-delete in Supabase by setting status = 'trash'
-      if (client) {
-        try {
-          await client.from("bookmarks").update({ status: "trash" }).eq("id", id).eq("user_id", userId);
-        } catch (sErr) {
-          log.warn("Supabase soft-delete bookmark notice:", sErr);
-        }
-      }
-      SupabaseManager.invalidateUserSyncCache(userId);
-      return true;
+        sqlite.prepare(`DELETE FROM bookmarks WHERE id = ? AND user_id = ?`).run(id, userId);
+        return true;
+      });
+      return runDelete();
     } catch (e) {
       log.error("deleteBookmark error:", e);
       return false;
@@ -1511,63 +1515,7 @@ export class BookmarkRepository {
         sqlite.prepare(`DELETE FROM recycle_bin WHERE user_id = ? AND deleted_at < ?`).run(userId, cutoff);
       }
 
-      // 2. Multi-instance cloud reconciliation: always hydrate soft-deleted bookmarks & folders from Supabase
-      if (userId) {
-        try {
-          const client = SupabaseManager.getClient();
-          if (client) {
-            const [trashBmsRes, trashFoldersRes] = await Promise.all([
-              client.from("bookmarks").select("*").eq("user_id", userId).eq("status", "trash"),
-              client.from("folders").select("*").eq("user_id", userId).or("parent_id.eq.__TRASH__,name.like.__TRASH__:%"),
-            ]);
-
-            if (trashBmsRes.data && trashBmsRes.data.length > 0) {
-              for (const b of trashBmsRes.data) {
-                sqlite.prepare(`
-                  INSERT OR REPLACE INTO recycle_bin (id, user_id, item_type, item_id, title, original_folder_id, icon, color, item_data, deleted_at, retention_days)
-                  VALUES (?, ?, 'bookmark', ?, ?, ?, ?, ?, ?, ?, ?)
-                `).run(
-                  `rb_bm_${b.id}`,
-                  userId,
-                  b.id,
-                  b.title || "Untitled",
-                  b.folder_id,
-                  b.icon_url,
-                  null,
-                  JSON.stringify(b),
-                  b.last_clicked_at || b.created_at || Date.now(),
-                  retentionDays
-                );
-              }
-            }
-
-            if (trashFoldersRes.data && trashFoldersRes.data.length > 0) {
-              for (const f of trashFoldersRes.data) {
-                const cleanTitle = f.name.replace(/^__TRASH__:\s*/, "");
-                sqlite.prepare(`
-                  INSERT OR REPLACE INTO recycle_bin (id, user_id, item_type, item_id, title, original_folder_id, icon, color, item_data, deleted_at, retention_days)
-                  VALUES (?, ?, 'folder', ?, ?, ?, ?, ?, ?, ?, ?)
-                `).run(
-                  `rb_fld_${f.id}`,
-                  userId,
-                  f.id,
-                  cleanTitle,
-                  null,
-                  f.icon || "📁",
-                  f.color || "gray",
-                  JSON.stringify({ ...f, name: cleanTitle }),
-                  f.updated_at || Date.now(),
-                  retentionDays
-                );
-              }
-            }
-          }
-        } catch (cloudErr) {
-          log.warn("Recycle bin cloud hydration notice:", cloudErr);
-        }
-      }
-
-      // 3. Query all recycle bin items for this user
+      // 2. Query all recycle bin items for this user
       const rows = sqlite
         .prepare(`SELECT * FROM recycle_bin WHERE user_id = ? ORDER BY deleted_at DESC`)
         .all(userId) as any[];
@@ -1612,221 +1560,174 @@ export class BookmarkRepository {
    * Restore an item from Recycle Bin with user ownership check
    */
   static async restoreRecycleBinItem(id: string, userId: string) {
-    const item = sqlite.prepare(`SELECT * FROM recycle_bin WHERE (id = ? OR item_id = ?) AND user_id = ?`).get(id, id, userId) as any;
-    if (!item) return { success: false, error: "Item not found in Recycle Bin" };
+    const runRestore = sqlite.transaction(() => {
+      const item = sqlite.prepare(`SELECT * FROM recycle_bin WHERE (id = ? OR item_id = ?) AND user_id = ?`).get(id, id, userId) as any;
+      if (!item) return { success: false, error: "Item not found in Recycle Bin" };
 
-    const data = JSON.parse(item.item_data);
-    const client = SupabaseManager.getClient();
+      const data = JSON.parse(item.item_data);
 
-    if (item.item_type === "folder") {
-      // Check if parent still exists and belongs to this user
-      let parentId = data.parentId || null;
-      if (parentId) {
-        const parentExists = sqlite.prepare(`SELECT id FROM folders WHERE id = ? AND user_id = ?`).get(parentId, userId);
-        if (!parentExists) parentId = null;
-      }
+      if (item.item_type === "folder") {
+        let parentId = data.parentId || null;
+        if (parentId) {
+          const parentExists = sqlite.prepare(`SELECT id FROM folders WHERE id = ? AND user_id = ?`).get(parentId, userId);
+          if (!parentExists) parentId = null;
+        }
 
-      // Re-insert into folders
-      sqlite.prepare(`
-        INSERT OR REPLACE INTO folders (id, user_id, parent_id, name, icon, color, position, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        data.id,
-        userId,
-        parentId,
-        data.name,
-        data.icon || "📁",
-        data.color || "gray",
-        data.position || 0,
-        data.createdAt || Date.now(),
-        Date.now()
-      );
+        sqlite.prepare(`
+          INSERT OR REPLACE INTO folders (id, user_id, parent_id, name, icon, color, position, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          data.id,
+          userId,
+          parentId,
+          data.name,
+          data.icon || "📁",
+          data.color || "gray",
+          data.position || 0,
+          data.createdAt || Date.now(),
+          Date.now()
+        );
 
-      // Restore all bookmarks that were inside this folder if present
-      if (Array.isArray(data.bookmarks)) {
-        for (const b of data.bookmarks) {
-          try {
+        if (Array.isArray(data.bookmarks)) {
+          for (const b of data.bookmarks) {
+            try {
+              sqlite.prepare(`
+                INSERT OR REPLACE INTO bookmarks (id, user_id, folder_id, url, canonical_url, title, description, icon_url, image_url, domain, is_favorite, is_archived, status, visit_count, last_visited_at, last_clicked_at, created_at, search_text)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              `).run(
+                b.id,
+                userId,
+                data.id,
+                b.url,
+                b.canonical_url || b.canonicalUrl || b.url,
+                b.title,
+                b.description || null,
+                b.icon_url || b.iconUrl || null,
+                b.image_url || b.imageUrl || null,
+                b.domain,
+                b.is_favorite || b.isFavorite ? 1 : 0,
+                b.is_archived || b.isArchived ? 1 : 0,
+                "alive",
+                b.visit_count || b.visitCount || 0,
+                b.last_visited_at || b.lastVisitedAt || null,
+                b.last_clicked_at || b.lastClickedAt || null,
+                b.created_at || b.createdAt || Date.now(),
+                b.search_text || b.searchText || null
+              );
+              sqlite.prepare(`DELETE FROM deleted_bookmarks WHERE id = ? AND user_id = ?`).run(b.id, userId);
+              sqlite.prepare(`DELETE FROM recycle_bin WHERE item_id = ? AND item_type = 'bookmark' AND user_id = ?`).run(b.id, userId);
+            } catch (bmRestoreErr) {
+              log.warn("Restore folder child bookmark error:", bmRestoreErr);
+            }
+          }
+        }
+
+        sqlite.prepare(`DELETE FROM deleted_folders WHERE id = ? AND user_id = ?`).run(data.id, userId);
+        sqlite.prepare(`DELETE FROM recycle_bin WHERE id = ? AND user_id = ?`).run(id, userId);
+
+        const restored = this.getFolderById(data.id, userId);
+        return { success: true, item: restored, type: "folder" as const };
+      } else {
+        let folderId = data.folderId || null;
+        if (folderId) {
+          const folderExists = sqlite.prepare(`SELECT id FROM folders WHERE id = ? AND user_id = ?`).get(folderId, userId);
+          if (!folderExists) folderId = null;
+        }
+
+        sqlite.prepare(`
+          INSERT OR REPLACE INTO bookmarks (id, user_id, folder_id, url, canonical_url, title, description, icon_url, image_url, domain, is_favorite, is_archived, status, visit_count, last_visited_at, last_clicked_at, created_at, search_text)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          data.id,
+          userId,
+          folderId,
+          data.url,
+          data.canonicalUrl || data.url,
+          data.title,
+          data.description || null,
+          data.iconUrl || null,
+          data.imageUrl || null,
+          data.domain,
+          data.isFavorite ? 1 : 0,
+          data.isArchived ? 1 : 0,
+          "alive",
+          data.visitCount || 0,
+          data.lastVisitedAt || null,
+          data.lastClickedAt || null,
+          data.createdAt || Date.now(),
+          data.searchText || null
+        );
+
+        if (Array.isArray(data.tags)) {
+          for (const t of data.tags) {
             sqlite.prepare(`
-              INSERT OR REPLACE INTO bookmarks (id, user_id, folder_id, url, canonical_url, title, description, icon_url, image_url, domain, is_favorite, is_archived, status, visit_count, last_visited_at, last_clicked_at, created_at, search_text)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            `).run(
-              b.id,
-              userId,
-              data.id,
-              b.url,
-              b.canonical_url || b.canonicalUrl || b.url,
-              b.title,
-              b.description || null,
-              b.icon_url || b.iconUrl || null,
-              b.image_url || b.imageUrl || null,
-              b.domain,
-              b.is_favorite || b.isFavorite ? 1 : 0,
-              b.is_archived || b.isArchived ? 1 : 0,
-              "alive",
-              b.visit_count || b.visitCount || 0,
-              b.last_visited_at || b.lastVisitedAt || null,
-              b.last_clicked_at || b.lastClickedAt || null,
-              b.created_at || b.createdAt || Date.now(),
-              b.search_text || b.searchText || null
-            );
-            sqlite.prepare(`DELETE FROM deleted_bookmarks WHERE id = ? AND user_id = ?`).run(b.id, userId);
-            sqlite.prepare(`DELETE FROM recycle_bin WHERE item_id = ? AND item_type = 'bookmark' AND user_id = ?`).run(b.id, userId);
-          } catch (bmRestoreErr) {
-            log.warn("Restore folder child bookmark error:", bmRestoreErr);
+              INSERT OR IGNORE INTO tags (id, user_id, name, color, created_at)
+              VALUES (?, ?, ?, ?, ?)
+            `).run(t.id, userId, t.name, t.color || "#3b82f6", Date.now());
+
+            sqlite.prepare(`
+              INSERT OR IGNORE INTO bookmark_tags (bookmark_id, tag_id)
+              VALUES (?, ?)
+            `).run(data.id, t.id);
           }
         }
+
+        sqlite.prepare(`DELETE FROM deleted_bookmarks WHERE id = ? AND user_id = ?`).run(data.id, userId);
+        sqlite.prepare(`DELETE FROM recycle_bin WHERE id = ? AND user_id = ?`).run(id, userId);
+
+        const restored = this.getBookmarkById(data.id, userId);
+        return { success: true, item: restored, type: "bookmark" as const };
       }
+    });
 
-      // Remove from tombstones
-      sqlite.prepare(`DELETE FROM deleted_folders WHERE id = ? AND user_id = ?`).run(data.id, userId);
-      sqlite.prepare(`DELETE FROM recycle_bin WHERE id = ? AND user_id = ?`).run(id, userId);
-
-      // Sync restore to Supabase
-      if (client) {
-        try {
-          await client.from("folders").update({ name: data.name, parent_id: parentId }).eq("id", data.id).eq("user_id", userId);
-          if (Array.isArray(data.bookmarks) && data.bookmarks.length > 0) {
-            const bIds = data.bookmarks.map((b: any) => b.id);
-            await client.from("bookmarks").update({ status: "alive" }).in("id", bIds).eq("user_id", userId);
-          }
-        } catch (sfErr) {
-          log.warn("Supabase folder restore notice:", sfErr);
-        }
-      }
-
-      const restored = this.getFolderById(data.id, userId);
-      SupabaseManager.invalidateUserSyncCache(userId);
-      return { success: true, item: restored, type: "folder" };
-    } else {
-      // Bookmark restore: check if original folder exists, otherwise restore to Unsorted (Inbox)
-      let folderId = data.folderId || null;
-      if (folderId) {
-        const folderExists = sqlite.prepare(`SELECT id FROM folders WHERE id = ? AND user_id = ?`).get(folderId, userId);
-        if (!folderExists) folderId = null;
-      }
-
-      sqlite.prepare(`
-        INSERT OR REPLACE INTO bookmarks (id, user_id, folder_id, url, canonical_url, title, description, icon_url, image_url, domain, is_favorite, is_archived, status, visit_count, last_visited_at, last_clicked_at, created_at, search_text)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        data.id,
-        userId,
-        folderId,
-        data.url,
-        data.canonicalUrl || data.url,
-        data.title,
-        data.description || null,
-        data.iconUrl || null,
-        data.imageUrl || null,
-        data.domain,
-        data.isFavorite ? 1 : 0,
-        data.isArchived ? 1 : 0,
-        "alive",
-        data.visitCount || 0,
-        data.lastVisitedAt || null,
-        data.lastClickedAt || null,
-        data.createdAt || Date.now(),
-        data.searchText || null
-      );
-
-      // Restore tags if present
-      if (Array.isArray(data.tags)) {
-        for (const t of data.tags) {
-          sqlite.prepare(`
-            INSERT OR IGNORE INTO tags (id, user_id, name, color, created_at)
-            VALUES (?, ?, ?, ?, ?)
-          `).run(t.id, userId, t.name, t.color || "#3b82f6", Date.now());
-
-          sqlite.prepare(`
-            INSERT OR IGNORE INTO bookmark_tags (bookmark_id, tag_id)
-            VALUES (?, ?)
-          `).run(data.id, t.id);
-        }
-      }
-
-      // Remove from tombstones
-      sqlite.prepare(`DELETE FROM deleted_bookmarks WHERE id = ? AND user_id = ?`).run(data.id, userId);
-      sqlite.prepare(`DELETE FROM recycle_bin WHERE id = ? AND user_id = ?`).run(id, userId);
-
-      if (client) {
-        try {
-          await client.from("bookmarks").update({ status: "alive", folder_id: folderId }).eq("id", data.id).eq("user_id", userId);
-        } catch {}
-      }
-
-      const restored = this.getBookmarkById(data.id, userId);
-      SupabaseManager.invalidateUserSyncCache(userId);
-      return { success: true, item: restored, type: "bookmark" };
-    }
+    return runRestore();
   }
 
   /**
    * Permanently delete a single item from Recycle Bin with user ownership check
    */
   static async permanentlyDeleteRecycleBinItem(id: string, userId: string): Promise<boolean> {
-    const item = sqlite.prepare(`SELECT * FROM recycle_bin WHERE (id = ? OR item_id = ?) AND user_id = ?`).get(id, id, userId) as any;
-    if (!item) return false;
+    const runPermDelete = sqlite.transaction(() => {
+      const item = sqlite.prepare(`SELECT * FROM recycle_bin WHERE (id = ? OR item_id = ?) AND user_id = ?`).get(id, id, userId) as any;
+      if (!item) return false;
 
-    const client = SupabaseManager.getClient();
-    const isFolder = item.item_type === "folder";
-    const rawId = item.item_id || id.replace(/^rb_(bm|fld)_/, "");
+      const isFolder = item.item_type === "folder";
+      const rawId = item.item_id || id.replace(/^rb_(bm|fld)_/, "");
 
-    if (isFolder) {
-      sqlite.prepare(`INSERT OR REPLACE INTO deleted_folders (id, user_id, deleted_at) VALUES (?, ?, ?)`).run(rawId, userId, Date.now());
-      sqlite.prepare(`DELETE FROM recycle_bin WHERE (original_folder_id = ? OR id = ? OR item_id = ?) AND user_id = ?`).run(rawId, id, rawId, userId);
-      if (client) {
-        try {
-          await client.from("folders").delete().eq("id", rawId).eq("user_id", userId);
-          await client.from("bookmarks").delete().eq("folder_id", rawId).eq("user_id", userId);
-        } catch {}
+      if (isFolder) {
+        sqlite.prepare(`INSERT OR REPLACE INTO deleted_folders (id, user_id, deleted_at) VALUES (?, ?, ?)`).run(rawId, userId, Date.now());
+        sqlite.prepare(`DELETE FROM recycle_bin WHERE (original_folder_id = ? OR id = ? OR item_id = ?) AND user_id = ?`).run(rawId, id, rawId, userId);
+      } else {
+        sqlite.prepare(`INSERT OR REPLACE INTO deleted_bookmarks (id, user_id, deleted_at) VALUES (?, ?, ?)`).run(rawId, userId, Date.now());
+        sqlite.prepare(`DELETE FROM recycle_bin WHERE (id = ? OR item_id = ?) AND user_id = ?`).run(id, rawId, userId);
       }
-    } else {
-      sqlite.prepare(`INSERT OR REPLACE INTO deleted_bookmarks (id, user_id, deleted_at) VALUES (?, ?, ?)`).run(rawId, userId, Date.now());
-      sqlite.prepare(`DELETE FROM recycle_bin WHERE (id = ? OR item_id = ?) AND user_id = ?`).run(id, rawId, userId);
-      if (client) {
-        try {
-          await client.from("bookmarks").delete().eq("id", rawId).eq("user_id", userId);
-        } catch {}
-      }
-    }
 
-    SupabaseManager.invalidateUserSyncCache(userId);
-    return true;
+      return true;
+    });
+
+    return runPermDelete();
   }
 
   /**
-   * Empty entire recycle bin for a specific user
+   * Empty entire recycle bin for a specific user atomically
    */
   static async emptyRecycleBin(userId: string): Promise<void> {
-    const items = sqlite.prepare(`SELECT * FROM recycle_bin WHERE user_id = ?`).all(userId) as any[];
-    const client = SupabaseManager.getClient();
-    const folderIds: string[] = [];
-    const bmIds: string[] = [];
-
-    for (const item of items) {
-      if (item.item_type === "folder") {
-        folderIds.push(item.item_id);
-        sqlite.prepare(`INSERT OR REPLACE INTO deleted_folders (id, user_id, deleted_at) VALUES (?, ?, ?)`).run(item.item_id, item.user_id, Date.now());
-      } else {
-        bmIds.push(item.item_id);
-        sqlite.prepare(`INSERT OR REPLACE INTO deleted_bookmarks (id, user_id, deleted_at) VALUES (?, ?, ?)`).run(item.item_id, item.user_id, Date.now());
+    const runEmpty = sqlite.transaction(() => {
+      const items = sqlite.prepare(`SELECT * FROM recycle_bin WHERE user_id = ?`).all(userId) as any[];
+      for (const item of items) {
+        if (item.item_type === "folder") {
+          sqlite.prepare(`INSERT OR REPLACE INTO deleted_folders (id, user_id, deleted_at) VALUES (?, ?, ?)`).run(item.item_id, item.user_id, Date.now());
+        } else {
+          sqlite.prepare(`INSERT OR REPLACE INTO deleted_bookmarks (id, user_id, deleted_at) VALUES (?, ?, ?)`).run(item.item_id, item.user_id, Date.now());
+        }
       }
-    }
-
-    if (client) {
-      try {
-        await client.from("bookmarks").delete().eq("user_id", userId).eq("status", "trash");
-        await client.from("folders").delete().eq("user_id", userId).eq("parent_id", "__TRASH__");
-        await client.from("folders").delete().eq("user_id", userId).like("name", "__TRASH__:%");
-      } catch {}
-    }
-
-    sqlite.prepare(`DELETE FROM recycle_bin WHERE user_id = ?`).run(userId);
-    SupabaseManager.invalidateUserSyncCache(userId);
+      sqlite.prepare(`DELETE FROM recycle_bin WHERE user_id = ?`).run(userId);
+    });
+    runEmpty();
   }
 
   /**
-   * Bulk actions on bookmarks with user ownership check
+   * Bulk actions on bookmarks atomically with user ownership check
    */
   static async bulkUpdate(
     ids: string[],
@@ -1871,33 +1772,44 @@ export class BookmarkRepository {
       WHERE id IN (${placeholders}) AND user_id = ?
     `;
 
-    sqlite.prepare(query).run(...params);
-
-    // Direct atomic batch update to Supabase
-    const client = SupabaseManager.getClient();
-    if (client) {
-      try {
-        const supaPayload: any = {};
-        if (updates.folderId !== undefined) supaPayload.folder_id = updates.folderId;
-        if (updates.isFavorite !== undefined) supaPayload.is_favorite = updates.isFavorite;
-        if (updates.isArchived !== undefined) supaPayload.is_archived = updates.isArchived;
-        if (updates.status !== undefined) supaPayload.status = updates.status;
-
-        await client.from("bookmarks").update(supaPayload).in("id", ids).eq("user_id", userId);
-      } catch (err) {
-        log.warn("bulkUpdate Supabase error:", err);
-      }
-    }
-
-    SupabaseManager.invalidateUserSyncCache(userId);
+    sqlite.transaction(() => {
+      sqlite.prepare(query).run(...params);
+    })();
   }
 
   static async bulkDelete(ids: string[], userId: string): Promise<void> {
     if (ids.length === 0) return;
-    for (const id of ids) {
-      await this.deleteBookmark(id, userId);
-    }
-    SupabaseManager.invalidateUserSyncCache(userId);
+    const txn = sqlite.transaction(() => {
+      for (const id of ids) {
+        const b = sqlite.prepare(`SELECT * FROM bookmarks WHERE id = ? AND user_id = ?`).get(id, userId) as any;
+        if (!b) continue;
+        const retentionDays = this.getRecycleBinRetentionDays(userId);
+        const tagRows = sqlite.prepare(`
+          SELECT t.id, t.name, t.color
+          FROM bookmark_tags bt
+          JOIN tags t ON bt.tag_id = t.id
+          WHERE bt.bookmark_id = ? AND t.user_id = ?
+        `).all(id, userId);
+
+        sqlite.prepare(`
+          INSERT OR REPLACE INTO recycle_bin (id, user_id, item_type, item_id, title, original_folder_id, icon, color, item_data, deleted_at, retention_days)
+          VALUES (?, ?, 'bookmark', ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          `rb_bm_${id}`,
+          userId,
+          id,
+          b.title,
+          b.folder_id,
+          b.icon_url,
+          null,
+          JSON.stringify({ ...b, tags: tagRows }),
+          Date.now(),
+          retentionDays
+        );
+        sqlite.prepare(`DELETE FROM bookmarks WHERE id = ? AND user_id = ?`).run(id, userId);
+      }
+    });
+    txn();
   }
 
   /**
@@ -2131,26 +2043,6 @@ export class BookmarkRepository {
       .prepare(`UPDATE bookmarks SET visit_count = COALESCE(visit_count, 0) + 1, last_visited_at = ?, last_clicked_at = ? WHERE id = ? AND user_id = ?`)
       .run(now, now, bookmarkId, userId);
 
-    const currentCount = (existing.visit_count || 0) + 1;
-
-    const client = SupabaseManager.getClient();
-    if (client) {
-      try {
-        await client
-          .from("bookmarks")
-          .update({
-            visit_count: currentCount,
-            last_visited_at: now,
-            last_clicked_at: now,
-          })
-          .eq("id", bookmarkId)
-          .eq("user_id", userId);
-      } catch (err) {
-        log.warn("recordVisit Supabase update notice:", err);
-      }
-    }
-
-    SupabaseManager.invalidateUserSyncCache(userId);
     return info.changes > 0;
   }
 
@@ -2388,26 +2280,6 @@ export class BookmarkRepository {
       now
     );
 
-    // Sync to Supabase in background
-    try {
-      const client = SupabaseManager.getClient();
-      if (client) {
-        client.from("feedbacks").insert({
-          id,
-          user_id: data.userId,
-          user_email: data.userEmail || null,
-          user_name: data.userName || null,
-          user_avatar: data.userAvatar || null,
-          title: data.title.trim(),
-          message: data.message.trim(),
-          category,
-          status,
-          created_at: now,
-          updated_at: now,
-        }).then(() => {});
-      }
-    } catch {}
-
     return {
       id,
       userId: data.userId,
@@ -2507,24 +2379,6 @@ export class BookmarkRepository {
 
     sqlite.prepare(`UPDATE feedbacks SET updated_at = ? WHERE id = ?`).run(now, data.feedbackId);
 
-    try {
-      const client = SupabaseManager.getClient();
-      if (client) {
-        client.from("feedback_replies").insert({
-          id,
-          feedback_id: data.feedbackId,
-          user_id: data.userId,
-          user_email: data.userEmail || null,
-          user_name: data.userName || null,
-          user_avatar: data.userAvatar || null,
-          is_admin: data.isAdmin,
-          message: data.message.trim(),
-          created_at: now,
-        }).then(() => {});
-        client.from("feedbacks").update({ updated_at: now }).eq("id", data.feedbackId).then(() => {});
-      }
-    } catch {}
-
     return {
       id,
       feedbackId: data.feedbackId,
@@ -2544,32 +2398,17 @@ export class BookmarkRepository {
 
     const now = Date.now();
     const res = sqlite.prepare(`UPDATE feedbacks SET status = ?, updated_at = ? WHERE id = ?`).run(status, now, feedbackId);
-    if (res.changes > 0) {
-      try {
-        const client = SupabaseManager.getClient();
-        if (client) {
-          client.from("feedbacks").update({ status, updated_at: now }).eq("id", feedbackId).then(() => {});
-        }
-      } catch {}
-      return true;
-    }
-    return false;
+    return res.changes > 0;
   }
 
   static deleteFeedback(feedbackId: string): boolean {
     try {
-      sqlite.prepare(`DELETE FROM feedback_replies WHERE feedback_id = ?`).run(feedbackId);
-      const res = sqlite.prepare(`DELETE FROM feedbacks WHERE id = ?`).run(feedbackId);
-
-      try {
-        const client = SupabaseManager.getClient();
-        if (client) {
-          client.from("feedback_replies").delete().eq("feedback_id", feedbackId).then(() => {});
-          client.from("feedbacks").delete().eq("id", feedbackId).then(() => {});
-        }
-      } catch {}
-
-      return res.changes > 0;
+      const runDel = sqlite.transaction(() => {
+        sqlite.prepare(`DELETE FROM feedback_replies WHERE feedback_id = ?`).run(feedbackId);
+        const res = sqlite.prepare(`DELETE FROM feedbacks WHERE id = ?`).run(feedbackId);
+        return res.changes > 0;
+      });
+      return runDel();
     } catch (e) {
       log.error("deleteFeedback error:", e);
       return false;
@@ -2617,21 +2456,21 @@ export class BookmarkRepository {
     options?: { color?: string; icon?: string }
   ) {
     if (!userId || !Array.isArray(tabs) || tabs.length === 0) return null;
-    const folder = this.createFolder({
-      userId,
-      name: folderName || `Stashed Tabs (${new Date().toLocaleDateString()})`,
-      icon: options?.icon || "Layers",
-      color: options?.color || "#3b82f6",
-    });
+    const runStash = sqlite.transaction(() => {
+      const folder = this.createFolder({
+        userId,
+        name: folderName || `Stashed Tabs (${new Date().toLocaleDateString()})`,
+        icon: options?.icon || "Layers",
+        color: options?.color || "#3b82f6",
+      });
 
-    const created: BookmarkWithDetails[] = [];
-    for (const tab of tabs) {
-      if (!tab.url) continue;
-      let domain = "example.com";
-      try {
-        domain = new URL(tab.url).hostname.replace(/^www\./, "");
-      } catch {}
-      try {
+      const created: BookmarkWithDetails[] = [];
+      for (const tab of tabs) {
+        if (!tab.url) continue;
+        let domain = "example.com";
+        try {
+          domain = new URL(tab.url).hostname.replace(/^www\./, "");
+        } catch {}
         const bm = this.createBookmark({
           userId,
           title: tab.title || domain,
@@ -2640,9 +2479,84 @@ export class BookmarkRepository {
           folderId: folder.id,
         });
         created.push(bm);
-      } catch {}
-    }
-    return { folder, bookmarksCount: created.length };
+      }
+      return { folder, bookmarksCount: created.length };
+    });
+    return runStash();
+  }
+
+  static importBatch(
+    userId: string,
+    items: ImportBatchBookmarkItem[],
+    folderNamesToEnsure: string[] = []
+  ): ImportBatchResult {
+    const runImport = sqlite.transaction(() => {
+      let importedCount = 0;
+      let createdFoldersCount = 0;
+
+      const existingFolders = this.getAllFolders(userId);
+      const folderMap = new Map<string, string>();
+      const folderIdSet = new Set<string>();
+      for (const f of existingFolders) {
+        folderMap.set(f.name.toLowerCase(), f.id);
+        folderIdSet.add(f.id);
+      }
+
+      for (const fName of folderNamesToEnsure) {
+        const key = fName.trim().toLowerCase();
+        if (key && !folderMap.has(key)) {
+          const newFolder = this.createFolder({ name: fName.trim(), userId });
+          folderMap.set(key, newFolder.id);
+          folderIdSet.add(newFolder.id);
+          createdFoldersCount++;
+        }
+      }
+
+      for (const item of items) {
+        const normalized = item.canonicalUrl
+          ? { url: item.url, canonicalUrl: item.canonicalUrl, domain: item.domain }
+          : normalizeUrl(item.url);
+
+        const dup = this.findDuplicate(normalized.canonicalUrl, userId);
+        if (dup) continue;
+
+        let resolvedFolderId: string | null = null;
+        if (item.folderId && folderIdSet.has(item.folderId)) {
+          resolvedFolderId = item.folderId;
+        } else if (item.folderName) {
+          const key = item.folderName.trim().toLowerCase();
+          if (key) {
+            if (folderMap.has(key)) {
+              resolvedFolderId = folderMap.get(key) || null;
+            } else {
+              const createdFolder = this.createFolder({ name: item.folderName.trim(), userId });
+              folderMap.set(key, createdFolder.id);
+              folderIdSet.add(createdFolder.id);
+              resolvedFolderId = createdFolder.id;
+              createdFoldersCount++;
+            }
+          }
+        }
+
+        this.createBookmark({
+          url: normalized.url,
+          canonicalUrl: normalized.canonicalUrl,
+          title: item.title || normalized.domain,
+          description: item.description,
+          domain: normalized.domain,
+          iconUrl: item.iconUrl ?? undefined,
+          folderId: resolvedFolderId,
+          isFavorite: Boolean(item.isFavorite),
+          tagNames: item.tagNames || [],
+          userId,
+        });
+        importedCount++;
+      }
+
+      return { importedCount, createdFoldersCount };
+    });
+
+    return runImport();
   }
 
   /**

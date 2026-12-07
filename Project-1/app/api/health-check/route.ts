@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { BookmarkRepository } from "@/server/db/repository";
+import { getRepository } from "@/server/db";
 import { validateHostForSSRF } from "@/server/scraper/ssrf";
-import { SupabaseManager } from "@/server/supabase/supabase-client";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { checkRateLimitAsync } from "@/server/scraper/ratelimit";
 import { log } from "@/server/log";
@@ -93,8 +92,9 @@ export async function POST(req: Request) {
       );
     }
 
+    const repo = getRepository();
     // Cap at 50 bookmarks per run, oldest-checked first
-    const allBookmarks = BookmarkRepository.getBookmarks({ userId: user.id });
+    const allBookmarks = await repo.getBookmarks({ userId: user.id });
     const sorted = [...allBookmarks].sort((a, b) => {
       const timeA = a.lastVisitedAt || a.createdAt || 0;
       const timeB = b.lastVisitedAt || b.createdAt || 0;
@@ -121,13 +121,11 @@ export async function POST(req: Request) {
           else aliveCount++;
 
           if (bm.status !== newStatus) {
-            BookmarkRepository.updateBookmark(bm.id, user.id, { status: newStatus });
+            await repo.updateBookmark(bm.id, user.id, { status: newStatus });
           }
         })
       );
     }
-
-    SupabaseManager.invalidateUserSyncCache(user.id);
 
     return NextResponse.json({
       success: true,

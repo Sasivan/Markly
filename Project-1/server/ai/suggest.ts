@@ -1,3 +1,5 @@
+import { log } from "@/server/log";
+
 export interface SuggestInput {
   title: string;
   description?: string;
@@ -223,7 +225,7 @@ Respond strictly in valid JSON:
 
       if (!res.ok) {
         const errorText = await res.text().catch(() => "");
-        console.warn(`Gemini API call failed (${res.status}):`, errorText);
+        log.warn("Gemini API call failed", { status: res.status, errorText: errorText.slice(0, 300) });
         return suggestFolderAndTags(input);
       }
 
@@ -266,7 +268,7 @@ Respond strictly in valid JSON:
       source: "gemini",
     };
   } catch (err) {
-    console.warn("Gemini AI suggestion failed, using heuristic:", err);
+    log.warn("Gemini AI suggestion failed, using heuristic", { error: err });
     return suggestFolderAndTags(input);
   }
 }

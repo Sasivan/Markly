@@ -5,6 +5,9 @@ import { seedRichHierarchy } from "@/server/db/seed-rich-hierarchy";
 import { SupabaseManager } from "@/server/supabase/supabase-client";
 import { sqlite } from "@/server/db/client";
 import { MarklyWorkspace } from "@/components/markly-workspace";
+import { isUserAdmin } from "@/server/auth/admin";
+import { log } from "@/server/log";
+import type { User } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
 
@@ -30,17 +33,17 @@ export default async function HomePage() {
       (c) => c.name.includes("-auth-token") || c.name.startsWith("sb-")
     );
 
-    let user: any = null;
+    let user: User | null = null;
     if (hasAuthCookie) {
       try {
         const supabase = await createClient();
         const userRes = await Promise.race([
           supabase.auth.getUser(),
-          new Promise<any>((_, reject) => setTimeout(() => reject(new Error("Auth timeout")), 2500)),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Auth timeout")), 2500)),
         ]);
         user = userRes?.data?.user || null;
       } catch (e) {
-        console.warn("SSR getUser notice (offline or unauthenticated):", e);
+        log.warn("SSR getUser notice (offline or unauthenticated)", { error: e });
         user = null;
       }
     }
@@ -68,16 +71,10 @@ export default async function HomePage() {
     }
 
     // Authenticated user
-    const adminEnv = (process.env.NEXT_PUBLIC_ADMIN_EMAIL || "").replace(/[\r\n"']/g, "").trim().toLowerCase();
-    const uEmail = (user.email || user.user_metadata?.email || "").replace(/[\r\n"']/g, "").trim().toLowerCase();
-    const isAdmin = Boolean(
-      uEmail.startsWith("sasivan177@") ||
-      uEmail.includes("sasivan177") ||
-      (adminEnv && uEmail && (adminEnv === uEmail || adminEnv.includes(uEmail)))
-    );
+    const isAdmin = isUserAdmin(user);
 
     try {
-      const syncRes = await SupabaseManager.ensureUserSynced(user.id);
+      await SupabaseManager.ensureUserSynced(user.id);
       if (isAdmin) {
         const existingHub = sqlite
           .prepare(`SELECT id FROM folders WHERE user_id = ? AND name = 'Core Engineering Hub'`)
@@ -89,7 +86,7 @@ export default async function HomePage() {
         BookmarkRepository.ensureUser(user.id);
       }
     } catch (e) {
-      console.warn("SSR sync user notice:", e);
+      log.warn("SSR sync user notice", { error: e });
       if (isAdmin) {
         const existingHub = sqlite
           .prepare(`SELECT id FROM folders WHERE user_id = ? AND name = 'Core Engineering Hub'`)
@@ -117,7 +114,7 @@ export default async function HomePage() {
       />
     );
   } catch (error) {
-    console.error("HomePage SSR error (handled):", error);
+    log.error("HomePage SSR error (handled)", { error });
     BookmarkRepository.ensureDefaultUser();
     const demoUserId = DEFAULT_USER_ID;
     const folderTree = BookmarkRepository.getFolderTree(demoUserId) || [];

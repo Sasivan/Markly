@@ -3,11 +3,12 @@ import { z } from "zod";
 import { normalizeUrl } from "@/server/scraper/url";
 import { safeFetchHtml } from "@/server/scraper/fetcher";
 import { parseHtmlMetadata, extractCodeSummary } from "@/server/scraper/parser";
-import { checkRateLimit } from "@/server/scraper/ratelimit";
+import { checkRateLimitAsync } from "@/server/scraper/ratelimit";
 import { BookmarkRepository } from "@/server/db/repository";
 import { suggestFolderAndTags, sanitizeGeminiModel } from "@/server/ai/suggest";
 import { SupabaseManager } from "@/server/supabase/supabase-client";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -29,9 +30,9 @@ export async function POST(req: Request) {
   try {
     const user = await requireUser(req);
 
-    // 1. Sliding Window Rate Limiting — scoped to session user ID (never trusts x-forwarded-for)
-    const rateLimitKey = user.id ? `user:${user.id}` : (req.headers.get("x-real-ip") || "127.0.0.1");
-    const rateLimit = checkRateLimit(rateLimitKey, 30, 60 * 1000);
+    // 1. Sliding Window Rate Limiting — scoped to session user ID
+    const rateLimitKey = user.id ? `scrape:user:${user.id}` : `scrape:ip:${req.headers.get("x-real-ip") || "127.0.0.1"}`;
+    const rateLimit = await checkRateLimitAsync(rateLimitKey, 30, 60 * 1000);
 
     if (!rateLimit.allowed) {
       return NextResponse.json(
@@ -110,7 +111,7 @@ export async function POST(req: Request) {
     try {
       fetchResult = await safeFetchHtml(url);
     } catch {
-      console.warn("safeFetchHtml notice, falling back to minimal metadata");
+      log.warn("safeFetchHtml notice, falling back to minimal metadata", { domain });
       fetchResult = {
         html: `<html><head><title>${domain}</title></head><body></body></html>`,
         finalUrl: url,
@@ -223,7 +224,7 @@ Keep it clear, objective, and structured.`;
               }
             }
           } catch (e) {
-            console.warn("AI summary generation during scrape fallback:", e);
+            log.warn("AI summary generation during scrape fallback", { error: e });
           }
         }
 
@@ -269,10 +270,10 @@ Keep it clear, objective, and structured.`;
       },
       bookmark,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("POST /api/scrape unexpected error:", error);
+    log.error("POST /api/scrape unexpected error", { error });
     return NextResponse.json(
       { success: false, error: "Internal server error" },
       { status: 500 }

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { validateHostForSSRF } from "./ssrf";
+import { log } from "@/server/log";
 
 const ICONS_DIR = path.join(process.cwd(), "public", "icons");
 
@@ -127,7 +128,7 @@ export function generateSvgAvatar(domain: string): string {
   try {
     fs.writeFileSync(filepath, svgContent, "utf-8");
   } catch (e) {
-    console.warn("Could not write avatar svg:", e);
+    log.warn("Could not write avatar svg", { error: e });
   }
 
   return `/icons/${filename}`;

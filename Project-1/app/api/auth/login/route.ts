@@ -1,27 +1,43 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { SupabaseManager } from "@/server/supabase/supabase-client";
 import { BookmarkRepository } from "@/server/db/repository";
-import { checkRateLimit, getTrustedClientIp } from "@/server/scraper/ratelimit";
+import { checkRateLimitAsync, getTrustedClientIp } from "@/server/scraper/ratelimit";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 
+const loginSchema = z.object({
+  identifier: z.string().trim().min(1, "Username/email and password are required.").max(255),
+  password: z.string().min(1, "Username/email and password are required.").max(256),
+});
+
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const identifier = (body?.identifier || "").trim();
-    const password = body?.password || "";
-
-    if (!identifier || !password) {
+    let rawBody: unknown;
+    try {
+      rawBody = await req.json();
+    } catch {
       return NextResponse.json(
         { success: false, error: "Username/email and password are required." },
         { status: 400 }
       );
     }
 
+    const parsed = loginSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: "Username/email and password are required." },
+        { status: 400 }
+      );
+    }
+
+    const { identifier, password } = parsed.data;
+
     // Rate limiting: 10 attempts per minute per IP and per identifier
     const clientIp = getTrustedClientIp(req);
-    const ipLimit = checkRateLimit(`login:ip:${clientIp}`, 10, 60 * 1000);
+    const ipLimit = await checkRateLimitAsync(`login:ip:${clientIp}`, 10, 60 * 1000);
     if (!ipLimit.allowed) {
       return NextResponse.json(
         { success: false, error: "Too many login attempts. Please wait 60 seconds." },
@@ -29,7 +45,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const idLimit = checkRateLimit(`login:id:${identifier.toLowerCase()}`, 10, 60 * 1000);
+    const idLimit = await checkRateLimitAsync(`login:id:${identifier.toLowerCase()}`, 10, 60 * 1000);
     if (!idLimit.allowed) {
       return NextResponse.json(
         { success: false, error: "Too many login attempts for this account. Please wait 60 seconds." },
@@ -63,7 +79,7 @@ export async function POST(req: Request) {
             }
           }
         } catch (e) {
-          console.warn("Profiles lookup notice:", e);
+          log.warn("Profiles lookup notice", { error: e });
         }
       }
 
@@ -126,7 +142,7 @@ export async function POST(req: Request) {
       },
     });
   } catch (error) {
-    console.error("Login error:", error);
+    log.error("POST /api/auth/login failed", { error });
     return NextResponse.json(
       { success: false, error: "Internal server error" },
       { status: 500 }

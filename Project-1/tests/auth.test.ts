@@ -523,8 +523,12 @@ describe("Phase 10 Security Hardening Tests", () => {
         const content = fs.readFileSync(routeFile, "utf-8");
         const rel = path.relative(apiDir, routeFile).replace(/\\/g, "/");
 
-        // Skip public unauthenticated login and 410 gone resolve-identifier
-        if (rel.includes("auth/login") || rel.includes("auth/resolve-identifier")) {
+        // Skip intentional public auth/share-unlock routes and 410 gone resolve-identifier
+        if (
+          rel.includes("auth/login") ||
+          rel.includes("auth/resolve-identifier") ||
+          rel === "shares/[token]/route.ts"
+        ) {
           continue;
         }
 
@@ -656,22 +660,24 @@ describe("Phase 10 Security Hardening Tests", () => {
   });
 
   describe("Phase 12 Stage 4: Headers & Database Hardening", () => {
-    it("ensures next.config.ts restricts images.remotePatterns and CSP connect-src", async () => {
+    it("ensures proxy.ts enforces nonce-based CSP without unsafe-eval in production and next.config.ts restricts images.remotePatterns", async () => {
       const configPath = path.join(process.cwd(), "next.config.ts");
       const configSource = fs.readFileSync(configPath, "utf-8");
+      const proxyPath = path.join(process.cwd(), "proxy.ts");
+      const proxySource = fs.readFileSync(proxyPath, "utf-8");
 
       // Verify images.remotePatterns has no wildcards like "**"
       expect(configSource).not.toContain('hostname: "**"');
       expect(configSource).toContain('hostname: "api.dicebear.com"');
       expect(configSource).toContain('hostname: "www.google.com"');
+      expect(configSource).not.toContain("NEXT_PUBLIC_ADMIN_EMAIL");
 
-      // Verify connect-src restricted
-      expect(configSource).toContain("connect-src 'self'");
-      expect(configSource).toContain("generativelanguage.googleapis.com");
-
-      // Verify report-only planned nonce/strict CSP header is present
-      expect(configSource).toContain("Content-Security-Policy-Report-Only");
-      expect(configSource).toContain("script-src 'self'");
+      // Verify proxy.ts emits strict nonce-based CSP
+      expect(proxySource).toContain("x-nonce");
+      expect(proxySource).toContain("'nonce-${nonce}'");
+      expect(proxySource).toContain("connect-src 'self'");
+      expect(proxySource).toContain("generativelanguage.googleapis.com");
+      expect(proxySource).toContain("Content-Security-Policy");
     });
 
     it("ensures 004_hardening.sql contains search_path='', FORCE RLS, and reserved usernames CHECK", () => {

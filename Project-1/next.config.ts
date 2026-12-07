@@ -1,10 +1,5 @@
 import type { NextConfig } from "next";
 
-// Determine trusted Supabase URL for CSP connect-src
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  ? process.env.NEXT_PUBLIC_SUPABASE_URL.trim().replace(/\/$/, "")
-  : "https://*.supabase.co";
-
 let customSupabaseHostname = "*.supabase.co";
 if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
   try {
@@ -12,32 +7,7 @@ if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
   } catch {}
 }
 
-// Enforced CSP with restricted connect-src
-const cspHeader = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' https: data: blob:",
-  "font-src 'self' data:",
-  `connect-src 'self' ${supabaseUrl} https://generativelanguage.googleapis.com`,
-  "frame-ancestors 'none'",
-].join("; ");
-
-// Planned nonce-based CSP without unsafe-inline/unsafe-eval (report-only first)
-const plannedStrictCspReportOnly = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' https: data: blob:",
-  "font-src 'self' data:",
-  `connect-src 'self' ${supabaseUrl} https://generativelanguage.googleapis.com`,
-  "frame-ancestors 'none'",
-].join("; ");
-
 const nextConfig: NextConfig = {
-  env: {
-    NEXT_PUBLIC_ADMIN_EMAIL: process.env.NEXT_PUBLIC_ADMIN_EMAIL || process.env.ADMIN_EMAIL || "",
-  },
   serverExternalPackages: ["better-sqlite3", "sharp", "ipaddr.js"],
   images: {
     remotePatterns: [
@@ -82,14 +52,6 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: [
-          {
-            key: "Content-Security-Policy",
-            value: cspHeader,
-          },
-          {
-            key: "Content-Security-Policy-Report-Only",
-            value: plannedStrictCspReportOnly,
-          },
           {
             key: "X-Frame-Options",
             value: "DENY",

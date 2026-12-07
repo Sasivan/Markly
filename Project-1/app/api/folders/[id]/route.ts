@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { BookmarkRepository } from "@/server/db/repository";
 import { SupabaseManager } from "@/server/supabase/supabase-client";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -21,10 +22,10 @@ export async function GET(
     }
 
     return NextResponse.json({ success: true, folder });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("GET /api/folders/[id] error:", error);
+    log.error("GET /api/folders/[id] failed", { error });
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
 }
@@ -61,10 +62,10 @@ export async function PATCH(
     SupabaseManager.invalidateUserSyncCache(user.id);
 
     return NextResponse.json({ success: true, folder: updated });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("PATCH /api/folders/[id] error:", error);
+    log.error("PATCH /api/folders/[id] failed", { error });
     return NextResponse.json({ success: false, error: "Failed to update folder" }, { status: 500 });
   }
 }
@@ -97,10 +98,10 @@ export async function DELETE(
     SupabaseManager.invalidateUserSyncCache(user.id);
 
     return NextResponse.json({ success: true, deletedId: id, mode });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("DELETE /api/folders/[id] error:", error);
+    log.error("DELETE /api/folders/[id] failed", { error });
     return NextResponse.json({ success: false, error: "Failed to delete folder" }, { status: 500 });
   }
 }
@@ -148,10 +149,10 @@ export async function POST(
     SupabaseManager.invalidateUserSyncCache(user.id);
 
     return NextResponse.json({ success: true, folder: duplicated });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("Duplicate folder error:", error);
+    log.error("POST /api/folders/[id] duplicate failed", { error });
     return NextResponse.json({ success: false, error: "Failed to duplicate folder" }, { status: 500 });
   }
 }

@@ -1,6 +1,17 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { BookmarkRepository } from "@/server/db/repository";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { log } from "@/server/log";
+
+const retentionSchema = z.object({
+  retentionDays: z.coerce
+    .number()
+    .int()
+    .refine((d) => [0, 1, 7, 15, 30].includes(d), {
+      message: "Invalid retention days. Must be 0 (permanent), 1, 7, 15, or 30.",
+    }),
+});
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -19,10 +30,10 @@ export async function GET(req: Request) {
       retentionDays,
       totalCount: items.length,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("GET /api/recycle-bin error:", error);
+    log.error("GET /api/recycle-bin failed", { error });
     return NextResponse.json(
       { success: false, error: "Failed to fetch recycle bin" },
       { status: 500 }
@@ -38,10 +49,10 @@ export async function DELETE(req: Request) {
     await BookmarkRepository.emptyRecycleBin(user.id);
 
     return NextResponse.json({ success: true, message: "Recycle bin emptied" });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("DELETE /api/recycle-bin error:", error);
+    log.error("DELETE /api/recycle-bin failed", { error });
     return NextResponse.json(
       { success: false, error: "Failed to empty recycle bin" },
       { status: 500 }
@@ -53,24 +64,28 @@ export async function DELETE(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const user = await requireUser(req);
-    const body = await req.json();
-    const { retentionDays } = body;
-
-    const days = parseInt(retentionDays, 10);
-    if (![0, 1, 7, 15, 30].includes(days)) {
+    let rawBody: unknown;
+    try {
+      rawBody = await req.json();
+    } catch {
+      return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    }
+    const parsed = retentionSchema.safeParse(rawBody);
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: "Invalid retention days. Must be 0 (permanent), 1, 7, 15, or 30." },
+        { success: false, error: parsed.error.issues[0]?.message || "Invalid retention days" },
         { status: 400 }
       );
     }
 
+    const days = parsed.data.retentionDays;
     BookmarkRepository.setRecycleBinRetentionDays(days, user.id);
 
     return NextResponse.json({ success: true, retentionDays: days });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("PATCH /api/recycle-bin error:", error);
+    log.error("PATCH /api/recycle-bin failed", { error });
     return NextResponse.json(
       { success: false, error: "Failed to update retention" },
       { status: 500 }

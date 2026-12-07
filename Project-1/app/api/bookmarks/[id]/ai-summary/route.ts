@@ -4,7 +4,9 @@ import { BookmarkRepository } from "@/server/db/repository";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { sanitizeGeminiModel } from "@/server/ai/suggest";
 import { safeFetchHtml } from "@/server/scraper/fetcher";
-import { parseHtmlMetadata, extractCodeSummary } from "@/server/scraper/parser";
+import { extractCodeSummary } from "@/server/scraper/parser";
+import { checkRateLimitAsync } from "@/server/scraper/ratelimit";
+import { log } from "@/server/log";
 
 import { SupabaseManager } from "@/server/supabase/supabase-client";
 
@@ -24,6 +26,14 @@ export async function POST(
   try {
     const user = await requireUser(req);
     const { id } = await params;
+
+    const rateLimit = await checkRateLimitAsync(`ai-summary:user:${user.id}`, 20, 60 * 1000);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "Too many AI summary requests. Please wait a minute." },
+        { status: 429 }
+      );
+    }
 
     let body = {};
     try {
@@ -133,7 +143,7 @@ Keep it informative, objective, and clear.`;
             }
           }
         } catch (e) {
-          console.warn("Gemini summary generation error, falling back:", e);
+          log.warn("Gemini summary generation error, falling back", { error: e });
         }
       }
 
@@ -161,10 +171,10 @@ Keep it informative, objective, and clear.`;
       summary: summaryText,
       saved: isSaved,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("POST /api/bookmarks/[id]/ai-summary error:", error);
+    log.error("POST /api/bookmarks/[id]/ai-summary failed", { error });
     return NextResponse.json(
       { success: false, error: "Failed to generate website summary" },
       { status: 500 }

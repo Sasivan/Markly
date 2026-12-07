@@ -1,7 +1,22 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { BookmarkRepository } from "@/server/db/repository";
 import { SupabaseManager } from "@/server/supabase/supabase-client";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { log } from "@/server/log";
+
+const createBookmarkSchema = z.object({
+  url: z.string().max(2048).optional().default(""),
+  title: z.string().max(500).optional(),
+  description: z.string().max(10000).optional(),
+  folderId: z.string().max(128).nullable().optional(),
+  imageUrl: z.string().max(2048).nullable().optional(),
+  isFavorite: z.boolean().optional(),
+  tagNames: z.array(z.string().max(64)).max(50).optional(),
+  notes: z.string().max(50000).nullable().optional(),
+  cachedContent: z.string().max(200000).nullable().optional(),
+  checkDuplicateOnly: z.boolean().optional(),
+});
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -30,7 +45,7 @@ export async function GET(req: Request) {
         BookmarkRepository.ensureUser(user.id);
       }
     } catch (err) {
-      console.warn("Bookmark cache check warning:", err);
+      log.warn("Bookmark cache check warning", { error: err });
     }
 
     const bookmarks = BookmarkRepository.getBookmarks({
@@ -49,7 +64,7 @@ export async function GET(req: Request) {
   } catch (error) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("GET /api/bookmarks error:", error);
+    log.error("GET /api/bookmarks failed", { error });
     return NextResponse.json({ success: false, error: "Failed to fetch bookmarks" }, { status: 500 });
   }
 }
@@ -57,7 +72,20 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const user = await requireUser(req);
-    const body = await req.json();
+    let rawBody: unknown;
+    try {
+      rawBody = await req.json();
+    } catch {
+      return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    }
+    const parsed = createBookmarkSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0]?.message || "Invalid bookmark payload" },
+        { status: 400 }
+      );
+    }
+    const body = parsed.data;
     let rawUrl = (body.url || "").trim();
     if (!rawUrl || rawUrl === "https://" || rawUrl === "http://") {
       rawUrl = `https://example.com/item-${Date.now().toString(36)}`;
@@ -86,13 +114,13 @@ export async function POST(req: Request) {
       title,
       description: body.description || "",
       iconUrl: `https://www.google.com/s2/favicons?domain=${domain}&sz=64`,
-      imageUrl: body.imageUrl || null,
+      imageUrl: body.imageUrl || undefined,
       domain,
       folderId,
       isFavorite: Boolean(body.isFavorite),
       tagNames,
-      notes: body.notes || null,
-      cachedContent: body.cachedContent || null,
+      notes: body.notes || undefined,
+      cachedContent: body.cachedContent || undefined,
       userId: user.id,
     });
 
@@ -103,10 +131,10 @@ export async function POST(req: Request) {
       bookmark,
       id: bookmark.id,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("POST /api/bookmarks error:", error);
+    log.error("POST /api/bookmarks failed", { error });
     return NextResponse.json(
       { success: false, error: "Failed to create bookmark" },
       { status: 500 }

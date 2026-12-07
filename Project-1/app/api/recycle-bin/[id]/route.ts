@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { BookmarkRepository } from "@/server/db/repository";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -21,10 +22,10 @@ export async function POST(
     }
 
     return NextResponse.json({ success: true, restored: result.item, type: result.type });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("POST /api/recycle-bin/[id] restore error:", error);
+    log.error("POST /api/recycle-bin/[id] restore failed", { error });
     return NextResponse.json(
       { success: false, error: "Failed to restore item" },
       { status: 500 }
@@ -47,10 +48,10 @@ export async function DELETE(
     }
 
     return NextResponse.json({ success: true, deletedId: id });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("DELETE /api/recycle-bin/[id] error:", error);
+    log.error("DELETE /api/recycle-bin/[id] failed", { error });
     return NextResponse.json(
       { success: false, error: "Failed to permanently delete item" },
       { status: 500 }

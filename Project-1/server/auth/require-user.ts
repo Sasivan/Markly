@@ -28,9 +28,15 @@ export class CsrfError extends Error {
   }
 }
 
+function getErrorStatus(err: unknown): number | null {
+  if (typeof err === "object" && err !== null && "status" in err) {
+    const status = (err as { status?: unknown }).status;
+    if (typeof status === "number") return status;
+  }
+  return null;
+}
+
 export async function requireUser(req?: Request): Promise<User> {
-  // Enforce CSRF verification on every authenticated route.
-  // Prefer the Request object if passed, otherwise read headers() directly from Next.js request store.
   if (req) {
     if (!validateCsrfOrigin(req)) {
       throw new CsrfError("Forbidden", 403);
@@ -41,7 +47,7 @@ export async function requireUser(req?: Request): Promise<User> {
       if (!validateCsrfOrigin(headerList)) {
         throw new CsrfError("Forbidden", 403);
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       if (e instanceof CsrfError) throw e;
       // Ignore request scope error when called outside Next.js request context
     }
@@ -59,7 +65,7 @@ export async function requireUser(req?: Request): Promise<User> {
     }
 
     return user;
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof AuthError || err instanceof CsrfError) {
       throw err;
     }
@@ -68,10 +74,11 @@ export async function requireUser(req?: Request): Promise<User> {
 }
 
 export function handleAuthError(err: unknown): NextResponse | null {
-  if (err instanceof CsrfError || (err as any)?.status === 403) {
+  const status = getErrorStatus(err);
+  if (err instanceof CsrfError || status === 403) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  if (err instanceof AuthError || (err as any)?.status === 401) {
+  if (err instanceof AuthError || status === 401) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   return null;

@@ -1,52 +1,58 @@
+import type { User } from "@supabase/supabase-js";
+
+export interface AdminCheckCandidate {
+  id?: string;
+  email?: string | null;
+  role?: string | null;
+  isGuest?: boolean;
+  app_metadata?: {
+    provider?: string;
+    role?: string;
+    is_admin?: boolean;
+    [key: string]: unknown;
+  };
+  user_metadata?: {
+    email?: string;
+    [key: string]: unknown;
+  };
+}
+
 /**
  * Centralized Admin Authorization Service
  *
  * Verifies whether an authenticated user possesses administrator privileges.
- * Supports:
- * 1. Supabase Auth app_metadata role ("admin")
- * 2. Supabase Auth user_metadata role ("admin")
- * 3. Supabase Auth is_admin flags
- * 4. Configured ADMIN_EMAIL / ADMIN_EMAILS / NEXT_PUBLIC_ADMIN_EMAIL env vars
- *
- * Adheres strictly to security rules: never hardcodes emails or credentials.
+ * Relies exclusively on server-verified Supabase `app_metadata` and server-side
+ * `ADMIN_EMAIL` / `ADMIN_EMAILS` env vars (never `user_metadata` or client env).
  */
-
-export function isUserAdmin(user: any): boolean {
+export function isUserAdmin(user: User | AdminCheckCandidate | null | undefined): boolean {
   if (!user) return false;
 
-  // Guests are never administrators
   if (
     user.id === "guest-user-default" ||
     user.id === "usr_default_markly" ||
-    user.isGuest === true ||
+    ("isGuest" in user && user.isGuest === true) ||
     user.app_metadata?.provider === "guest"
   ) {
     return false;
   }
 
-  // 1. Explicit admin check
-  const userEmail = (user.email || user.user_metadata?.email || "").trim().toLowerCase();
-  if (userEmail.startsWith("sasivan177@") || userEmail.includes("sasivan177")) {
-    return true;
-  }
-
-  // 2. Check Supabase role in metadata
+  // Only server-controlled app_metadata / JWT role is trusted for authorization
   if (
     user.app_metadata?.role === "admin" ||
-    user.user_metadata?.role === "admin" ||
-    user.role === "admin" ||
     user.app_metadata?.is_admin === true ||
-    user.user_metadata?.is_admin === true
+    user.role === "admin"
   ) {
     return true;
   }
 
-  // 3. Check email against configured environment admin emails
-  const rawEnvEmails = [
-    process.env.ADMIN_EMAIL,
-    process.env.ADMIN_EMAILS,
-    process.env.NEXT_PUBLIC_ADMIN_EMAIL,
-  ]
+  const userEmail = (
+    user.email ||
+    (typeof user.user_metadata?.email === "string" ? user.user_metadata.email : "")
+  )
+    .trim()
+    .toLowerCase();
+
+  const rawEnvEmails = [process.env.ADMIN_EMAIL, process.env.ADMIN_EMAILS]
     .filter(Boolean)
     .join(",");
 
@@ -57,12 +63,11 @@ export function isUserAdmin(user: any): boolean {
       .map((e) => e.trim().toLowerCase())
       .filter(Boolean);
 
-    if (adminEmails.some((e) => e === userEmail || (e.length > 3 && userEmail.includes(e)) || (userEmail.length > 3 && e.includes(userEmail)))) {
+    if (adminEmails.some((e) => e === userEmail)) {
       return true;
     }
   }
 
-  // 4. Authenticated developer account role in dev mode
   if (
     process.env.NODE_ENV === "development" &&
     (user.id?.startsWith("usr_dev_") || user.app_metadata?.provider === "dev")
@@ -72,4 +77,3 @@ export function isUserAdmin(user: any): boolean {
 
   return false;
 }
-

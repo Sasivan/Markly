@@ -1,6 +1,7 @@
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "./schema";
+import { log } from "@/server/log";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -41,12 +42,12 @@ try {
     sqlite.pragma("foreign_keys = ON");
   } catch {}
 } catch (error) {
-  console.warn("Failed to open SQLite database at:", dbPath, "falling back to in-memory:", error);
+  log.warn("Failed to open SQLite database, falling back to in-memory", { dbPath, error });
   try {
     sqlite = new Database(":memory:");
   } catch (memErr) {
-    console.error("Critical: SQLite memory fallback failed:", memErr);
-    sqlite = {} as any;
+    log.error("Critical: SQLite memory fallback failed", { error: memErr });
+    sqlite = {} as Database.Database;
   }
 }
 
@@ -223,11 +224,17 @@ export function initDbSchema() {
 
       CREATE UNIQUE INDEX IF NOT EXISTS shares_token_idx ON shares(share_token);
       CREATE INDEX IF NOT EXISTS shares_user_folder_idx ON shares(user_id, folder_id);
+
+      CREATE TABLE IF NOT EXISTS rate_limits (
+        key TEXT PRIMARY KEY,
+        count INTEGER NOT NULL DEFAULT 1,
+        window_start INTEGER NOT NULL
+      );
     `);
 
     // Ensure dynamic columns exist in bookmarks and users table
     try {
-      const bmCols = sqlite.prepare("PRAGMA table_info(bookmarks)").all() as any[];
+      const bmCols = sqlite.prepare("PRAGMA table_info(bookmarks)").all() as Array<{ name: string }>;
       if (!bmCols.some((c) => c.name === "notes")) {
         sqlite.exec("ALTER TABLE bookmarks ADD COLUMN notes TEXT;");
       }
@@ -237,7 +244,7 @@ export function initDbSchema() {
     } catch {}
 
     try {
-      const userCols = sqlite.prepare("PRAGMA table_info(users)").all() as any[];
+      const userCols = sqlite.prepare("PRAGMA table_info(users)").all() as Array<{ name: string }>;
       if (!userCols.some((c) => c.name === "username")) {
         sqlite.exec("ALTER TABLE users ADD COLUMN username TEXT;");
         sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_username_idx ON users(username);");
@@ -247,7 +254,7 @@ export function initDbSchema() {
       }
     } catch {}
   } catch (schemaErr) {
-    console.warn("Schema initialization warning:", schemaErr);
+    log.warn("Schema initialization warning", { error: schemaErr });
   }
 }
 

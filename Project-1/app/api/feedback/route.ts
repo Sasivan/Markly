@@ -3,6 +3,7 @@ import { z } from "zod";
 import { BookmarkRepository } from "@/server/db/repository";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { isUserAdmin } from "@/server/auth/admin";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -27,10 +28,10 @@ export async function GET(req: Request) {
       myFeedback,
       allFeedback,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("GET /api/feedback error:", error);
+    log.error("GET /api/feedback failed", { error });
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
 }
@@ -59,10 +60,10 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ success: true, feedback }, { status: 201 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("POST /api/feedback error:", error);
+    log.error("POST /api/feedback failed", { error });
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
 }

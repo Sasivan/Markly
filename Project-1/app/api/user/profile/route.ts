@@ -3,6 +3,8 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { sqlite } from "@/server/db/client";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { isUserAdmin } from "@/server/auth/admin";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -36,14 +38,17 @@ export async function GET() {
       .maybeSingle();
 
     if (error) {
-      console.warn("Profiles fetch error:", error);
+      log.warn("Profiles fetch notice", { error });
     }
 
     // Fallback to local SQLite if not yet synced
-    const localUser = sqlite.prepare("SELECT * FROM users WHERE id = ?").get(user.id) as any;
+    const localUser = sqlite.prepare("SELECT * FROM users WHERE id = ?").get(user.id) as
+      | { username?: string; display_name?: string; avatar_url?: string }
+      | undefined;
 
     return NextResponse.json({
       success: true,
+      isAdmin: isUserAdmin(user),
       profile: profile || {
         id: user.id,
         username: localUser?.username || user.user_metadata?.username,
@@ -51,10 +56,10 @@ export async function GET() {
         avatar_url: localUser?.avatar_url || user.user_metadata?.avatar_url,
       },
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     const authRes = handleAuthError(err);
     if (authRes) return authRes;
-    console.error("Profile GET error:", err);
+    log.error("Profile GET error", { error: err });
     return NextResponse.json({ success: false, error: "Failed to fetch profile" }, { status: 500 });
   }
 }
@@ -88,7 +93,7 @@ export async function POST(req: Request) {
         .update(updates)
         .eq("id", user.id);
     } catch (e) {
-      console.warn("Profiles update notice:", e);
+      log.warn("Profiles update notice", { error: e });
     }
 
     // 2. Update local SQLite cache
@@ -115,10 +120,10 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: true, avatarUrl, displayName });
-  } catch (err: any) {
+  } catch (err: unknown) {
     const authRes = handleAuthError(err);
     if (authRes) return authRes;
-    console.error("Profile update error:", err);
+    log.error("Profile update failed", { error: err });
     return NextResponse.json({ success: false, error: "Failed to update profile" }, { status: 500 });
   }
 }

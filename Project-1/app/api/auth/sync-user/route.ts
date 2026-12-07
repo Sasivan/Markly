@@ -5,9 +5,14 @@ import { BookmarkRepository } from "@/server/db/repository";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { isUserAdmin } from "@/server/auth/admin";
 import { seedRichHierarchy } from "@/server/db/seed-rich-hierarchy";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+interface CountRow {
+  c: number;
+}
 
 export async function POST(req: Request) {
   try {
@@ -17,12 +22,10 @@ export async function POST(req: Request) {
     // Record login timestamp
     BookmarkRepository.recordUserLogin(userId);
 
-    // Sync remote Supabase user data to local cache using battle-tested transaction engine
+    // Sync remote Supabase user data to local cache
     const syncRes = await SupabaseManager.syncRemoteUserToLocal(userId);
 
-    // If admin user, verify rich hierarchy exists; seed if missing
-    const userEmail = (user.email || (user as any).user_metadata?.email || "").trim().toLowerCase();
-    const isAdmin = isUserAdmin(user) || userEmail.startsWith("sasivan177@") || userEmail.includes("sasivan177");
+    const isAdmin = isUserAdmin(user);
 
     if (isAdmin) {
       const existingHub = sqlite
@@ -33,31 +36,25 @@ export async function POST(req: Request) {
       }
     }
 
-    const localFolders = sqlite.prepare(`SELECT COUNT(*) as c FROM folders WHERE user_id = ?`).get(userId) as any;
-    const localBms = sqlite.prepare(`SELECT COUNT(*) as c FROM bookmarks WHERE user_id = ?`).get(userId) as any;
+    const localFolders = sqlite
+      .prepare(`SELECT COUNT(*) as c FROM folders WHERE user_id = ?`)
+      .get(userId) as CountRow | undefined;
+    const localBms = sqlite
+      .prepare(`SELECT COUNT(*) as c FROM bookmarks WHERE user_id = ?`)
+      .get(userId) as CountRow | undefined;
 
     return NextResponse.json({
       success: true,
       foldersCount: syncRes.foldersCount || localFolders?.c || 0,
       bookmarksCount: syncRes.bookmarksCount || localBms?.c || 0,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.warn("Sync user fallback notice:", error);
-    try {
-      const user = await requireUser(req).catch(() => null);
-      const userId = user?.id || "guest";
-      const localFolders = sqlite.prepare(`SELECT COUNT(*) as c FROM folders WHERE user_id = ?`).get(userId) as any;
-      const localBms = sqlite.prepare(`SELECT COUNT(*) as c FROM bookmarks WHERE user_id = ?`).get(userId) as any;
-      return NextResponse.json({
-        success: true,
-        message: "Offline local cache synchronized",
-        foldersCount: localFolders?.c || 0,
-        bookmarksCount: localBms?.c || 0,
-      });
-    } catch {
-      return NextResponse.json({ success: true, message: "Local cache synchronized", foldersCount: 0, bookmarksCount: 0 });
-    }
+    log.error("POST /api/auth/sync-user failed", { error });
+    return NextResponse.json(
+      { success: false, error: "Failed to synchronize user library" },
+      { status: 500 }
+    );
   }
 }

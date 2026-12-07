@@ -1,18 +1,32 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { BookmarkRepository } from "@/server/db/repository";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export async function GET(req: Request) {
+const createCollectionSchema = z.object({
+  name: z.string().trim().min(1, "name is required").max(80),
+  icon: z.string().max(64).optional().default("Sparkles"),
+  color: z.string().max(32).optional().default("#3b82f6"),
+  rulesJson: z.union([
+    z.string().min(1).max(8000),
+    z.record(z.string(), z.unknown()),
+    z.array(z.unknown()),
+  ]),
+});
+
+export async function GET(_req?: Request) {
   try {
     const user = await requireUser();
     const collections = BookmarkRepository.getSmartCollections(user.id);
     return NextResponse.json({ success: true, collections });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
+    log.error("GET /api/smart-collections failed", { error });
     return NextResponse.json({ success: false, error: "Failed to fetch smart collections" }, { status: 500 });
   }
 }
@@ -20,20 +34,39 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const user = await requireUser(req);
-    const body = await req.json();
-    if (!body.name || !body.rulesJson) {
-      return NextResponse.json({ success: false, error: "name and rulesJson are required" }, { status: 400 });
+
+    let rawBody: unknown;
+    try {
+      rawBody = await req.json();
+    } catch {
+      return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
     }
+
+    const parsed = createCollectionSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0]?.message || "Invalid smart collection payload" },
+        { status: 400 }
+      );
+    }
+
+    const { name, icon, color, rulesJson } = parsed.data;
+    const serializedRules = typeof rulesJson === "string" ? rulesJson : JSON.stringify(rulesJson);
+    if (serializedRules.length > 8000) {
+      return NextResponse.json({ success: false, error: "rulesJson exceeds maximum length" }, { status: 400 });
+    }
+
     const created = BookmarkRepository.createSmartCollection(user.id, {
-      name: body.name.trim(),
-      icon: body.icon || "Sparkles",
-      color: body.color || "#3b82f6",
-      rulesJson: typeof body.rulesJson === "string" ? body.rulesJson : JSON.stringify(body.rulesJson),
+      name,
+      icon,
+      color,
+      rulesJson: serializedRules,
     });
     return NextResponse.json({ success: true, collection: created });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
+    log.error("POST /api/smart-collections failed", { error });
     return NextResponse.json({ success: false, error: "Failed to create smart collection" }, { status: 500 });
   }
 }
@@ -42,16 +75,16 @@ export async function DELETE(req: Request) {
   try {
     const user = await requireUser(req);
     const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
-    if (!id) {
+    const id = searchParams.get("id")?.trim();
+    if (!id || id.length > 128) {
       return NextResponse.json({ success: false, error: "id is required" }, { status: 400 });
     }
     BookmarkRepository.deleteSmartCollection(id, user.id);
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
+    log.error("DELETE /api/smart-collections failed", { error });
     return NextResponse.json({ success: false, error: "Failed to delete smart collection" }, { status: 500 });
   }
 }
-

@@ -5,15 +5,15 @@ import { SupabaseManager } from "@/server/supabase/supabase-client";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { isUserAdmin } from "@/server/auth/admin";
 import { sqlite } from "@/server/db/client";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export async function GET(req: Request) {
+export async function GET(_req?: Request) {
   try {
     const user = await requireUser();
-    const userEmail = (user.email || (user as any).user_metadata?.email || "").trim().toLowerCase();
-    const isAdmin = isUserAdmin(user) || userEmail.startsWith("sasivan177@") || userEmail.includes("sasivan177");
+    const isAdmin = isUserAdmin(user);
 
     // 1. Ensure admin user has rich hierarchy with 10 nested folders and 200 sites
     try {
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
         BookmarkRepository.ensureUser(user.id);
       }
     } catch (err) {
-      console.warn("Bootstrap user sync warning:", err);
+      log.warn("Bootstrap user sync warning", { error: err });
       if (isAdmin) {
         const existingHub = sqlite
           .prepare(`SELECT id FROM folders WHERE user_id = ? AND name = 'Core Engineering Hub'`)
@@ -64,13 +64,14 @@ export async function GET(req: Request) {
       bookmarks,
       stats,
       userId: user.id,
+      isAdmin,
     });
     res.headers.set("Cache-Control", "no-store, max-age=0, must-revalidate");
     return res;
   } catch (error) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("GET /api/workspace/bootstrap error:", error);
+    log.error("GET /api/workspace/bootstrap failed", { error });
     return NextResponse.json(
       { success: false, error: "Failed to bootstrap workspace" },
       { status: 500 }

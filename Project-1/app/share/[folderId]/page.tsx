@@ -66,8 +66,17 @@ export default function PublicSharePage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const url = `/api/shares/${encodeURIComponent(token)}${pwd ? `?password=${encodeURIComponent(pwd)}` : ""}`;
-      const res = await fetch(url);
+      const endpoint = `/api/shares/${encodeURIComponent(token)}`;
+      const res = await fetch(
+        endpoint,
+        pwd
+          ? {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ password: pwd }),
+            }
+          : undefined
+      );
       const data = await res.json();
 
       if (res.status === 410 || data.isExpired) {
@@ -76,9 +85,8 @@ export default function PublicSharePage() {
         return;
       }
 
-      if (res.status === 404 || !data.success) {
-        setLoadError(data.error || "Collection not found or share has been revoked.");
-        setCollection(null);
+      if (res.status === 429) {
+        setLoadError(data.error || "Too many unlock attempts. Please wait a minute and try again.");
         return;
       }
 
@@ -92,6 +100,12 @@ export default function PublicSharePage() {
           color: data.folder?.color || "#3b82f6",
           items: [],
         });
+        return;
+      }
+
+      if (res.status === 404 || !data.success) {
+        setLoadError(data.error || "Collection not found or share has been revoked.");
+        setCollection(null);
         return;
       }
 

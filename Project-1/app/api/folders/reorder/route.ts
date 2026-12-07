@@ -1,21 +1,39 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { BookmarkRepository } from "@/server/db/repository";
 import { sqlite } from "@/server/db/client";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+const reorderSchema = z.object({
+  folderId: z.string().trim().min(1, "folderId is required").max(128),
+  targetFolderId: z.string().max(128).nullable().optional(),
+  dropPosition: z.enum(["inside", "before", "after", "root"]).optional(),
+});
+
 export async function POST(req: Request) {
   try {
     const user = await requireUser(req);
-    const body = await req.json();
-    const { folderId, targetFolderId, dropPosition } = body;
 
-    // dropPosition: "inside" (nest under targetFolderId) | "before" | "after" | "root"
-    if (!folderId) {
-      return NextResponse.json({ success: false, error: "folderId is required" }, { status: 400 });
+    let rawBody: unknown;
+    try {
+      rawBody = await req.json();
+    } catch {
+      return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
     }
+
+    const parsed = reorderSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0]?.message || "Invalid reorder request" },
+        { status: 400 }
+      );
+    }
+
+    const { folderId, targetFolderId, dropPosition } = parsed.data;
 
     const currentFolder = BookmarkRepository.getFolderById(folderId, user.id);
     if (!currentFolder) {
@@ -33,8 +51,7 @@ export async function POST(req: Request) {
       }
     }
 
-    if (dropPosition === "root" || targetFolderId === null || targetFolderId === "root" || targetFolderId === "__ROOT__") {
-      // Move folder to top root level
+    if (dropPosition === "root" || !targetFolderId || targetFolderId === "root" || targetFolderId === "__ROOT__") {
       await BookmarkRepository.updateFolder(folderId, user.id, {
         parentId: null,
       });
@@ -43,21 +60,17 @@ export async function POST(req: Request) {
       if (!targetFolder) {
         return NextResponse.json({ success: false, error: "Target folder not found" }, { status: 404 });
       }
-      // Nest folder under targetFolderId
       await BookmarkRepository.updateFolder(folderId, user.id, {
         parentId: targetFolderId,
       });
-    } else if (targetFolderId) {
-      // Reorder relative to targetFolderId: get target folder's parent and position
-      const target = sqlite.prepare(`SELECT parent_id, position FROM folders WHERE id = ? AND user_id = ?`).get(targetFolderId, user.id) as {
-        parent_id: string | null;
-        position: number;
-      } | undefined;
+    } else {
+      const target = sqlite
+        .prepare(`SELECT parent_id, position FROM folders WHERE id = ? AND user_id = ?`)
+        .get(targetFolderId, user.id) as { parent_id: string | null; position: number } | undefined;
 
       if (target) {
         const newPos = dropPosition === "before" ? target.position : target.position + 1;
 
-        // Shift siblings belonging to this user
         sqlite.prepare(`
           UPDATE folders
           SET position = position + 1
@@ -77,10 +90,10 @@ export async function POST(req: Request) {
     const allFolders = BookmarkRepository.getAllFolders(user.id);
 
     return NextResponse.json({ success: true, tree: updatedTree, folders: allFolders });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("POST /api/folders/reorder error:", error);
+    log.error("POST /api/folders/reorder failed", { error });
     return NextResponse.json({ success: false, error: "Failed to reorder folders" }, { status: 500 });
   }
 }

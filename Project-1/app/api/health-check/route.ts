@@ -3,7 +3,8 @@ import { BookmarkRepository } from "@/server/db/repository";
 import { validateHostForSSRF } from "@/server/scraper/ssrf";
 import { SupabaseManager } from "@/server/supabase/supabase-client";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
-import { checkRateLimit } from "@/server/scraper/ratelimit";
+import { checkRateLimitAsync } from "@/server/scraper/ratelimit";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -84,7 +85,7 @@ export async function POST(req: Request) {
     const user = await requireUser(req);
 
     // Rate limiting: max 2 health checks per minute per user
-    const rateLimit = checkRateLimit(`health-check:user:${user.id}`, 2, 60 * 1000);
+    const rateLimit = await checkRateLimitAsync(`health-check:user:${user.id}`, 2, 60 * 1000);
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { success: false, error: "Too many health check requests. Please wait a minute." },
@@ -135,10 +136,10 @@ export async function POST(req: Request) {
       deadCount,
       message: `Health check completed: ${aliveCount} reachable, ${deadCount} dead links.`,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("POST /api/health-check error:", error);
+    log.error("POST /api/health-check failed", { error });
     return NextResponse.json({ success: false, error: "Health check failed" }, { status: 500 });
   }
 }

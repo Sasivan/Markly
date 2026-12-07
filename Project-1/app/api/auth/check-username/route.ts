@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { BookmarkRepository } from "@/server/db/repository";
 import { SupabaseManager } from "@/server/supabase/supabase-client";
 import { createClient } from "@/lib/supabase/server";
-import { checkRateLimit, getTrustedClientIp } from "@/server/scraper/ratelimit";
+import { checkRateLimitAsync, getTrustedClientIp } from "@/server/scraper/ratelimit";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,7 @@ export async function GET(req: Request) {
   try {
     // 1. Rate limiting: 20 checks per minute per IP
     const clientIp = getTrustedClientIp(req);
-    const ipLimit = checkRateLimit(`check-username:ip:${clientIp}`, 20, 60 * 1000);
+    const ipLimit = await checkRateLimitAsync(`check-username:ip:${clientIp}`, 20, 60 * 1000);
     if (!ipLimit.allowed) {
       return NextResponse.json(
         { available: false, error: "Too many username checks. Please wait a minute." },
@@ -76,12 +77,12 @@ export async function GET(req: Request) {
         }
       }
     } catch (e) {
-      console.warn("Supabase username check notice:", e);
+      log.warn("Supabase username check notice", { error: e });
     }
 
     return NextResponse.json({ available: true, username });
-  } catch (error: any) {
-    console.error("Check username error:", error);
+  } catch (error: unknown) {
+    log.error("GET /api/auth/check-username failed", { error });
     return NextResponse.json({ available: false, error: "Failed to check username" }, { status: 500 });
   }
 }

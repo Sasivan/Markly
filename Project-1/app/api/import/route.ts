@@ -5,17 +5,20 @@ import { parseCsv } from "@/server/import-export/csv";
 import { normalizeUrl } from "@/server/scraper/url";
 import { SupabaseManager } from "@/server/supabase/supabase-client";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
-import { checkRateLimit } from "@/server/scraper/ratelimit";
+import { checkRateLimitAsync } from "@/server/scraper/ratelimit";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+const MAX_IMPORT_BYTES = 10 * 1024 * 1024; // 10MB cap
 
 export async function POST(req: Request) {
   try {
     const user = await requireUser(req);
 
     // Rate limiting: 5 imports per minute per user
-    const rateLimit = checkRateLimit(`import:user:${user.id}`, 5, 60 * 1000);
+    const rateLimit = await checkRateLimitAsync(`import:user:${user.id}`, 5, 60 * 1000);
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { success: false, error: "Too many import requests. Please wait a minute." },
@@ -27,6 +30,9 @@ export async function POST(req: Request) {
 
     if (!file) {
       return NextResponse.json({ success: false, error: "No file provided" }, { status: 400 });
+    }
+    if (file.size > MAX_IMPORT_BYTES) {
+      return NextResponse.json({ success: false, error: "Import file exceeds 10MB limit" }, { status: 400 });
     }
 
     const text = await file.text();
@@ -162,10 +168,10 @@ export async function POST(req: Request) {
       createdFoldersCount,
       message: `Successfully imported ${importedCount} bookmarks into Markly.`,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("POST /api/import error:", error);
+    log.error("POST /api/import failed", { error });
     return NextResponse.json({ success: false, error: "Failed to parse import file" }, { status: 500 });
   }
 }

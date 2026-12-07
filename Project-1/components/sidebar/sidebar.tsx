@@ -253,24 +253,9 @@ export function Sidebar({
     }
   }, []);
 
-  // Check if current authenticated user has administrator privileges
-  const isUserAdmin = React.useMemo(() => {
-    if (!user) return false;
-    const adminEnv = (process.env.NEXT_PUBLIC_ADMIN_EMAIL || "").replace(/[\r\n"']/g, "").trim().toLowerCase();
-    const uEmail = (user.email || user.user_metadata?.email || "").replace(/[\r\n"']/g, "").trim().toLowerCase();
-    if (uEmail.startsWith("sasivan177@") || uEmail.includes("sasivan177")) return true;
-    if (adminEnv && uEmail && (adminEnv === uEmail || adminEnv.includes(uEmail) || uEmail.includes(adminEnv))) return true;
-    if (
-      user.app_metadata?.role === "admin" ||
-      user.user_metadata?.role === "admin" ||
-      user.role === "admin" ||
-      user.app_metadata?.is_admin === true ||
-      user.user_metadata?.is_admin === true
-    ) {
-      return true;
-    }
-    return false;
-  }, [user]);
+  // Server-resolved administrator flag exposed via AuthContext
+  const { isAdmin } = useAuth();
+  const isUserAdmin = Boolean(user && isAdmin);
 
   // 5.2: Saved Searches state and live sync
   interface SavedSearchItem {

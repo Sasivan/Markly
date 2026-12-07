@@ -1,10 +1,20 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { BookmarkRepository } from "@/server/db/repository";
 import { SupabaseManager } from "@/server/supabase/supabase-client";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+const createFolderSchema = z.object({
+  id: z.string().max(128).optional(),
+  name: z.string().trim().min(1, "Folder name is required").max(120),
+  parentId: z.string().max(128).nullable().optional(),
+  icon: z.string().max(64).optional(),
+  color: z.string().max(32).optional(),
+});
 
 export async function GET(req: Request) {
   try {
@@ -19,7 +29,7 @@ export async function GET(req: Request) {
         BookmarkRepository.ensureUser(user.id);
       }
     } catch (err) {
-      console.warn("Folder cache check warning:", err);
+      log.warn("Folder cache check warning", { error: err });
     }
 
     const tree = BookmarkRepository.getFolderTree(user.id);
@@ -28,7 +38,7 @@ export async function GET(req: Request) {
   } catch (error) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("GET /api/folders error:", error);
+    log.error("GET /api/folders failed", { error });
     return NextResponse.json({ success: false, error: "Failed to fetch folders" }, { status: 500 });
   }
 }
@@ -36,11 +46,21 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const user = await requireUser(req);
-    const body = await req.json();
-    if (!body.name || typeof body.name !== "string") {
-      return NextResponse.json({ success: false, error: "Folder name is required" }, { status: 400 });
+    let rawBody: unknown;
+    try {
+      rawBody = await req.json();
+    } catch {
+      return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    }
+    const parsed = createFolderSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0]?.message || "Folder name is required" },
+        { status: 400 }
+      );
     }
 
+    const body = parsed.data;
     if (body.parentId) {
       const parent = BookmarkRepository.getFolderById(body.parentId, user.id);
       if (!parent) {
@@ -50,7 +70,7 @@ export async function POST(req: Request) {
 
     const folder = BookmarkRepository.createFolder({
       id: body.id || undefined,
-      name: body.name.trim(),
+      name: body.name,
       parentId: body.parentId || null,
       icon: body.icon || "📁",
       color: body.color || "gray",
@@ -63,7 +83,7 @@ export async function POST(req: Request) {
   } catch (error) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("POST /api/folders error:", error);
+    log.error("POST /api/folders failed", { error });
     return NextResponse.json({ success: false, error: "Failed to create folder" }, { status: 500 });
   }
 }

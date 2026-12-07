@@ -1,19 +1,41 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { BookmarkRepository } from "@/server/db/repository";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+const bulkActionSchema = z.object({
+  action: z.enum(["move", "favorite", "archive", "status", "tag", "delete"]),
+  ids: z.array(z.string().min(1).max(128)).min(1, "ids must be a non-empty array").max(500),
+  folderId: z.string().max(128).nullable().optional(),
+  isFavorite: z.boolean().optional(),
+  isArchived: z.boolean().optional(),
+  status: z.enum(["alive", "dead"]).optional(),
+  tagNames: z.array(z.string().max(64)).max(50).optional(),
+});
+
 export async function POST(req: Request) {
   try {
     const user = await requireUser(req);
-    const body = await req.json();
-    const { action, ids, folderId, isFavorite, isArchived, status, tagNames } = body;
-
-    if (!Array.isArray(ids) || ids.length === 0) {
-      return NextResponse.json({ success: false, error: "ids must be a non-empty array" }, { status: 400 });
+    let rawBody: unknown;
+    try {
+      rawBody = await req.json();
+    } catch {
+      return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
     }
+
+    const parsed = bulkActionSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0]?.message || "Invalid bulk action" },
+        { status: 400 }
+      );
+    }
+
+    const { action, ids, folderId, isFavorite, isArchived, status, tagNames } = parsed.data;
 
     switch (action) {
       case "move":
@@ -35,7 +57,7 @@ export async function POST(req: Request) {
         break;
 
       case "status":
-        await BookmarkRepository.bulkUpdate(ids, { status }, user.id);
+        await BookmarkRepository.bulkUpdate(ids, { status: status || "alive" }, user.id);
         break;
 
       case "tag":
@@ -49,16 +71,13 @@ export async function POST(req: Request) {
       case "delete":
         await BookmarkRepository.bulkDelete(ids, user.id);
         break;
-
-      default:
-        return NextResponse.json({ success: false, error: "Invalid action" }, { status: 400 });
     }
 
     return NextResponse.json({ success: true, count: ids.length, action });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("POST /api/bookmarks/bulk error:", error);
+    log.error("POST /api/bookmarks/bulk failed", { error });
     return NextResponse.json(
       { success: false, error: "Failed to perform bulk action" },
       { status: 500 }

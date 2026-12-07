@@ -96,35 +96,8 @@ interface FeedbackViewProps {
 }
 
 export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
-  const { user } = useAuth();
-
-  // Client-side admin check from user session
-  const clientAdmin = React.useMemo(() => {
-    if (!user) return false;
-    const adminEnv = (process.env.NEXT_PUBLIC_ADMIN_EMAIL || "").replace(/[\r\n"']/g, "").trim().toLowerCase();
-    const uEmail = (user.email || user.user_metadata?.email || "").replace(/[\r\n"']/g, "").trim().toLowerCase();
-
-    // Explicit administrator recognition
-    if (uEmail.startsWith("sasivan177@") || uEmail.includes("sasivan177")) {
-      return true;
-    }
-
-    if (adminEnv && uEmail && (adminEnv === uEmail || adminEnv.includes(uEmail) || uEmail.includes(adminEnv))) {
-      return true;
-    }
-
-    if (
-      user.app_metadata?.role === "admin" ||
-      user.user_metadata?.role === "admin" ||
-      user.role === "admin" ||
-      user.app_metadata?.is_admin === true ||
-      user.user_metadata?.is_admin === true
-    ) {
-      return true;
-    }
-
-    return false;
-  }, [user]);
+  const { user, isAdmin: authIsAdmin } = useAuth();
+  const clientAdmin = Boolean(user && authIsAdmin);
 
   const [isAdmin, setIsAdmin] = React.useState(false);
   const [mainTab, setMainTab] = React.useState<"my" | "submit" | "admin">("my");

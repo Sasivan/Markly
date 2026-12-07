@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { BookmarkRepository } from "@/server/db/repository";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -37,12 +38,12 @@ export async function POST(req: Request) {
       success: true,
       copiedCount: result.copiedCount,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("POST /api/bookmarks/bulk-copy error:", error);
+    log.error("POST /api/bookmarks/bulk-copy failed", { error });
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to bulk copy bookmarks" },
+      { success: false, error: "Failed to bulk copy bookmarks" },
       { status: 500 }
     );
   }

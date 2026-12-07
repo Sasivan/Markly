@@ -4,6 +4,7 @@ import { exportToNetscapeHtml } from "@/server/import-export/netscape";
 import { exportToCsv, exportToNotionCsv, exportToRaindropCsv } from "@/server/import-export/csv";
 import { exportToMarkdown, exportToNotionToggleList, exportToObsidianCanvas } from "@/server/import-export/markdown";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -96,10 +97,10 @@ export async function GET(req: Request) {
         "Content-Disposition": `attachment; filename="markly-bookmarks-${timestamp}.json"`,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("GET /api/export error:", error);
+    log.error("GET /api/export failed", { error });
     return NextResponse.json({ success: false, error: "Failed to export data" }, { status: 500 });
   }
 }

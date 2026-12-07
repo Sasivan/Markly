@@ -8,6 +8,7 @@ import { clearStoredAiApiKey } from "@/lib/ai-config";
 interface AuthContextType {
   user: User | null;
   session: Session | null;
+  isAdmin: boolean;
   isLoading: boolean;
   isAuthModalOpen: boolean;
   authModalMode: "login" | "signup";
@@ -25,11 +26,26 @@ const AuthContext = React.createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<User | null>(null);
   const [session, setSession] = React.useState<Session | null>(null);
+  const [isAdmin, setIsAdmin] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isAuthModalOpen, setIsAuthModalOpen] = React.useState(false);
   const [authModalMode, setAuthModalMode] = React.useState<"login" | "signup">("login");
 
   const supabase = React.useMemo(() => getSupabaseBrowserClient(), []);
+
+  const refreshAdminFlag = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/user/profile", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setIsAdmin(Boolean(data?.isAdmin));
+      } else {
+        setIsAdmin(false);
+      }
+    } catch {
+      setIsAdmin(false);
+    }
+  }, []);
 
   // Listen to Auth State Changes & handle OAuth URL Hash
   React.useEffect(() => {
@@ -68,6 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 method: "POST",
               }).catch(() => {});
 
+              await refreshAdminFlag();
               setIsLoading(false);
               return;
             }
@@ -89,6 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (typeof window !== "undefined" && window.location.hash.includes("access_token")) {
             window.history.replaceState(null, "", window.location.pathname);
           }
+          await refreshAdminFlag();
         }
       } catch (err) {
         console.error("Auth init error:", err);
@@ -105,6 +123,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         clearStoredAiApiKey();
         setUser(null);
         setSession(null);
+        setIsAdmin(false);
       } else if (newSession?.user?.id) {
         setSession(newSession);
         setUser(newSession.user);
@@ -113,6 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             localStorage.setItem("markly_user_email", newSession.user.email);
           } catch {}
         }
+        await refreshAdminFlag();
       }
       setIsLoading(false);
     });
@@ -120,7 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       listener.subscription.unsubscribe();
     };
-  }, [supabase]);
+  }, [supabase, refreshAdminFlag]);
 
   const openAuthModal = React.useCallback((mode: "login" | "signup" = "login") => {
     setAuthModalMode(mode);
@@ -178,10 +198,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       closeAuthModal();
 
-      // Trigger automatic sync for this user
+      // Auto-sync user
       fetch("/api/auth/sync-user", {
         method: "POST",
       }).catch(() => {});
+      await refreshAdminFlag();
 
       return { success: true };
     } catch (err: any) {
@@ -294,6 +315,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await supabase.auth.signOut();
       setUser(null);
       setSession(null);
+      setIsAdmin(false);
     } catch (e) {
       console.error("Sign out error:", e);
     }
@@ -306,6 +328,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await supabase.auth.signOut({ scope: "global" });
       setUser(null);
       setSession(null);
+      setIsAdmin(false);
     } catch (e) {
       console.error("Sign out all devices error:", e);
     }
@@ -316,6 +339,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         session,
+        isAdmin,
         isLoading,
         isAuthModalOpen,
         authModalMode,

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { BookmarkRepository } from "@/server/db/repository";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { log } from "@/server/log";
 import { isUserAdmin } from "@/server/auth/admin";
 
 export const dynamic = "force-dynamic";
@@ -44,17 +45,17 @@ export async function POST(
       feedbackId: id,
       userId: user.id,
       userEmail: user.email,
-      userName: isAdmin ? "Markly Support (Sasivan)" : (user.user_metadata?.display_name || user.user_metadata?.full_name || user.email?.split("@")[0] || "User"),
+      userName: isAdmin ? "Markly Support" : (user.user_metadata?.display_name || user.user_metadata?.full_name || user.email?.split("@")[0] || "User"),
       userAvatar: user.user_metadata?.avatar_url || null,
       isAdmin,
       message: parsed.data.message,
     });
 
     return NextResponse.json({ success: true, reply }, { status: 201 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("POST /api/feedback/[id]/reply error:", error);
+    log.error("POST /api/feedback/[id]/reply failed", { error });
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
 }

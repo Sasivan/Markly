@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { sqlite } from "@/server/db/client";
+import { log } from "@/server/log";
 
 export interface SupabaseConfig {
   url: string;
@@ -44,7 +45,7 @@ export class SupabaseManager {
       });
       return this.cachedClient;
     } catch (e) {
-      console.error("Error initializing Supabase client:", e);
+      log.error("Error initializing Supabase client", { error: e });
       return null;
     }
   }
@@ -224,7 +225,7 @@ export class SupabaseManager {
           await client.from("folders").delete().in("id", tombstonedFlds.map((t) => t.id));
         }
       } catch (e) {
-        console.warn("Supabase tombstone purge warning:", e);
+        log.warn("Supabase tombstone purge warning", { error: e });
       }
 
       // 2. Upsert Folders
@@ -345,7 +346,7 @@ export class SupabaseManager {
             await client.from("folders").update({ parent_id: newParentId }).eq("parent_id", folder.id);
             await client.from("bookmarks").update({ folder_id: newParentId }).eq("folder_id", folder.id);
           } catch (fkErr) {
-            console.warn("Supabase reparent before folder delete warning:", fkErr);
+            log.warn("Supabase reparent before folder delete warning", { error: fkErr });
           }
         } else {
           // delete_all: cascade delete bookmarks and child folders in Supabase
@@ -353,13 +354,13 @@ export class SupabaseManager {
             await client.from("bookmarks").delete().eq("folder_id", folder.id);
             await client.from("folders").delete().eq("parent_id", folder.id);
           } catch (cascadeErr) {
-            console.warn("Supabase cascade delete before folder delete warning:", cascadeErr);
+            log.warn("Supabase cascade delete before folder delete warning", { error: cascadeErr });
           }
         }
 
         const res = await client.from("folders").delete().eq("id", folder.id);
         if (res.error) {
-          console.warn("Supabase syncFolder delete notice:", res.error.message);
+          log.warn("Supabase syncFolder delete notice", { message: res.error.message });
         }
       } else {
         await client.from("folders").upsert({
@@ -375,7 +376,7 @@ export class SupabaseManager {
         });
       }
     } catch (e) {
-      console.error("Supabase syncFolder error:", e);
+      log.error("Supabase syncFolder error", { error: e });
     }
   }
 
@@ -431,7 +432,7 @@ export class SupabaseManager {
         }
       }
     } catch (e) {
-      console.error("Supabase syncBookmark error:", e);
+      log.error("Supabase syncBookmark error", { error: e });
     }
   }
 
@@ -764,8 +765,8 @@ export class SupabaseManager {
         bookmarksCount,
       };
     } catch (err: any) {
-      console.warn("syncRemoteUserToLocal warning:", err.message);
-      return { success: false, foldersCount: 0, bookmarksCount: 0, error: err.message };
+      log.warn("syncRemoteUserToLocal warning", { message: err?.message });
+      return { success: false, foldersCount: 0, bookmarksCount: 0, error: err?.message };
     } finally {
       try {
         sqlite.pragma("foreign_keys = ON");

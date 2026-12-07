@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { BookmarkRepository } from "@/server/db/repository";
 import { SupabaseManager } from "@/server/supabase/supabase-client";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -21,10 +22,10 @@ export async function GET(
     }
 
     return NextResponse.json({ success: true, bookmark });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("GET /api/bookmarks/[id] error:", error);
+    log.error("GET /api/bookmarks/[id] failed", { error });
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
 }
@@ -69,10 +70,10 @@ export async function PATCH(
 
     const bookmark = BookmarkRepository.getBookmarkById(id, user.id);
     return NextResponse.json({ success: true, bookmark });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("PATCH /api/bookmarks/[id] error:", error);
+    log.error("PATCH /api/bookmarks/[id] failed", { error });
     return NextResponse.json(
       { success: false, error: "Failed to update bookmark" },
       { status: 500 }
@@ -97,10 +98,10 @@ export async function DELETE(
     SupabaseManager.invalidateUserSyncCache(user.id);
 
     return NextResponse.json({ success: true, deletedId: id });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("DELETE /api/bookmarks/[id] error:", error);
+    log.error("DELETE /api/bookmarks/[id] failed", { error });
     return NextResponse.json(
       { success: false, error: "Failed to delete bookmark" },
       { status: 500 }

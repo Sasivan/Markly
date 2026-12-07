@@ -2,6 +2,8 @@ import { db, sqlite } from "./client";
 import { folders, bookmarks, tags, bookmarkTags, users, feedbacks, feedbackReplies, type Folder, type Bookmark, type Tag, type BookmarkWithDetails, type FolderTreeNode, type Feedback, type FeedbackReply, type FeedbackWithReplies } from "./schema";
 import { eq, and, desc, asc, isNull, inArray, like, or, sql } from "drizzle-orm";
 import { SupabaseManager } from "@/server/supabase/supabase-client";
+import { generateShareId, generateShareToken } from "@/server/auth/share-password";
+import { log } from "@/server/log";
 import { seedRichHierarchy } from "./seed-rich-hierarchy";
 
 export const DEFAULT_USER_ID = "usr_default_markly";
@@ -24,7 +26,7 @@ export class BookmarkRepository {
       }
       this.ensureUserStarterData(DEFAULT_USER_ID);
     } catch (e) {
-      console.warn("ensureDefaultUser notice:", e);
+      log.warn("ensureDefaultUser notice:", e);
     }
   }
 
@@ -48,7 +50,7 @@ export class BookmarkRepository {
         sqlite.prepare(`UPDATE users SET username = ? WHERE id = ?`).run(username, userId);
       }
     } catch (e) {
-      console.warn("ensureUser notice:", e);
+      log.warn("ensureUser notice:", e);
     }
   }
 
@@ -62,7 +64,7 @@ export class BookmarkRepository {
         SELECT * FROM users WHERE LOWER(username) = LOWER(?)
       `).get(username.trim()) as any;
     } catch (e) {
-      console.warn("getUserByUsername error:", e);
+      log.warn("getUserByUsername error:", e);
       return null;
     }
   }
@@ -77,7 +79,7 @@ export class BookmarkRepository {
         SELECT * FROM users WHERE id = ?
       `).get(id.trim()) as any;
     } catch (e) {
-      console.warn("getUserById error:", e);
+      log.warn("getUserById error:", e);
       return null;
     }
   }
@@ -94,7 +96,7 @@ export class BookmarkRepository {
         WHERE id = ?
       `).run(Date.now(), userId);
     } catch (e) {
-      console.warn("recordUserLogin notice:", e);
+      log.warn("recordUserLogin notice:", e);
     }
   }
 
@@ -142,7 +144,7 @@ export class BookmarkRepository {
         sqlite.prepare(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`).run(...params);
       }
     } catch (e) {
-      console.warn("updateUserProfile notice:", e);
+      log.warn("updateUserProfile notice:", e);
     }
   }
 
@@ -357,7 +359,7 @@ export class BookmarkRepository {
         ]).catch(() => {});
       }
     } catch (e) {
-      console.warn("ensureUserStarterData notice:", e);
+      log.warn("ensureUserStarterData notice:", e);
     }
   }
 
@@ -394,7 +396,7 @@ export class BookmarkRepository {
         } as Folder;
       }
     } catch (e) {
-      console.warn("ensureUnsortedFolder notice:", e);
+      log.warn("ensureUnsortedFolder notice:", e);
     }
 
     return {
@@ -662,7 +664,7 @@ export class BookmarkRepository {
         await SupabaseManager.syncFolder(updated, "upsert");
         SupabaseManager.invalidateUserSyncCache(userId);
       } catch (syncErr) {
-        console.warn("Supabase updateFolder sync notice:", syncErr);
+        log.warn("Supabase updateFolder sync notice:", syncErr);
       }
     }
     return updated || null;
@@ -827,7 +829,7 @@ export class BookmarkRepository {
         this.copyBookmark(id, targetFolderId, userId);
         copiedCount++;
       } catch (e) {
-        console.warn(`Failed to copy bookmark ${id}:`, e);
+        log.warn(`Failed to copy bookmark ${id}:`, e);
       }
     }
 
@@ -897,7 +899,7 @@ export class BookmarkRepository {
         const bmIds = bmsInside.map((b) => b.id);
         await client.from("bookmarks").update({ status: "trash" }).in("id", bmIds);
       } catch (err) {
-        console.warn("Supabase batch soft-delete bookmarks error:", err);
+        log.warn("Supabase batch soft-delete bookmarks error:", err);
       }
     }
 
@@ -932,7 +934,7 @@ export class BookmarkRepository {
           try {
             await client.from("folders").update({ parent_id: "__TRASH__", name: `__TRASH__:${f.name}` }).eq("id", f.id);
           } catch (sfErr) {
-            console.warn("Supabase folder soft-delete notice:", sfErr);
+            log.warn("Supabase folder soft-delete notice:", sfErr);
           }
         }
       }
@@ -1428,13 +1430,13 @@ export class BookmarkRepository {
         try {
           await client.from("bookmarks").update({ status: "trash" }).eq("id", id).eq("user_id", userId);
         } catch (sErr) {
-          console.warn("Supabase soft-delete bookmark notice:", sErr);
+          log.warn("Supabase soft-delete bookmark notice:", sErr);
         }
       }
       SupabaseManager.invalidateUserSyncCache(userId);
       return true;
     } catch (e) {
-      console.error("deleteBookmark error:", e);
+      log.error("deleteBookmark error:", e);
       return false;
     }
   }
@@ -1492,7 +1494,7 @@ export class BookmarkRepository {
         sqlite.prepare(`UPDATE recycle_bin SET retention_days = ?`).run(validDays);
       }
     } catch (e) {
-      console.warn("Failed to update recycle bin retention:", e);
+      log.warn("Failed to update recycle bin retention:", e);
     }
   }
 
@@ -1561,7 +1563,7 @@ export class BookmarkRepository {
             }
           }
         } catch (cloudErr) {
-          console.warn("Recycle bin cloud hydration notice:", cloudErr);
+          log.warn("Recycle bin cloud hydration notice:", cloudErr);
         }
       }
 
@@ -1601,7 +1603,7 @@ export class BookmarkRepository {
         };
       });
     } catch (e) {
-      console.error("getRecycleBinItems error:", e);
+      log.error("getRecycleBinItems error:", e);
       return [];
     }
   }
@@ -1670,7 +1672,7 @@ export class BookmarkRepository {
             sqlite.prepare(`DELETE FROM deleted_bookmarks WHERE id = ? AND user_id = ?`).run(b.id, userId);
             sqlite.prepare(`DELETE FROM recycle_bin WHERE item_id = ? AND item_type = 'bookmark' AND user_id = ?`).run(b.id, userId);
           } catch (bmRestoreErr) {
-            console.warn("Restore folder child bookmark error:", bmRestoreErr);
+            log.warn("Restore folder child bookmark error:", bmRestoreErr);
           }
         }
       }
@@ -1688,7 +1690,7 @@ export class BookmarkRepository {
             await client.from("bookmarks").update({ status: "alive" }).in("id", bIds).eq("user_id", userId);
           }
         } catch (sfErr) {
-          console.warn("Supabase folder restore notice:", sfErr);
+          log.warn("Supabase folder restore notice:", sfErr);
         }
       }
 
@@ -1883,7 +1885,7 @@ export class BookmarkRepository {
 
         await client.from("bookmarks").update(supaPayload).in("id", ids).eq("user_id", userId);
       } catch (err) {
-        console.warn("bulkUpdate Supabase error:", err);
+        log.warn("bulkUpdate Supabase error:", err);
       }
     }
 
@@ -2144,7 +2146,7 @@ export class BookmarkRepository {
           .eq("id", bookmarkId)
           .eq("user_id", userId);
       } catch (err) {
-        console.warn("recordVisit Supabase update notice:", err);
+        log.warn("recordVisit Supabase update notice:", err);
       }
     }
 
@@ -2569,7 +2571,7 @@ export class BookmarkRepository {
 
       return res.changes > 0;
     } catch (e) {
-      console.error("deleteFeedback error:", e);
+      log.error("deleteFeedback error:", e);
       return false;
     }
   }
@@ -2600,7 +2602,7 @@ export class BookmarkRepository {
         if (bm) return { exists: true, bookmark: bm };
       }
     } catch (e) {
-      console.warn("checkDuplicateUrl error:", e);
+      log.warn("checkDuplicateUrl error:", e);
     }
     return { exists: false };
   }
@@ -2697,16 +2699,20 @@ export class BookmarkRepository {
       `).run(options?.passwordHash || null, options?.expiresAt || null, now, existing.id);
 
       return {
-        ...existing,
-        passwordHash: options?.passwordHash || null,
+        id: existing.id,
+        userId: existing.user_id,
+        folderId: existing.folder_id,
+        shareToken: existing.share_token,
+        hasPassword: Boolean(options?.passwordHash),
         expiresAt: options?.expiresAt || null,
+        viewCount: existing.view_count,
+        createdAt: existing.created_at,
         updatedAt: now,
       };
     }
 
-    const id = `sh_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const randomBytes = Math.random().toString(36).substring(2, 10) + Math.random().toString(36).substring(2, 10);
-    const shareToken = `s_${randomBytes}`;
+    const id = generateShareId();
+    const shareToken = generateShareToken();
 
     sqlite.prepare(`
       INSERT INTO shares (id, user_id, folder_id, share_token, password_hash, expires_at, view_count, created_at, updated_at)
@@ -2718,12 +2724,25 @@ export class BookmarkRepository {
       userId,
       folderId,
       shareToken,
-      passwordHash: options?.passwordHash || null,
+      hasPassword: Boolean(options?.passwordHash),
       expiresAt: options?.expiresAt || null,
       viewCount: 0,
       createdAt: now,
       updatedAt: now,
     };
+  }
+
+  static upgradeSharePasswordHash(shareId: string, newPasswordHash: string) {
+    try {
+      sqlite.prepare(`
+        UPDATE shares
+        SET password_hash = ?, updated_at = ?
+        WHERE id = ?
+      `).run(newPasswordHash, Date.now(), shareId);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   static getUserShares(userId: string) {
@@ -2736,14 +2755,29 @@ export class BookmarkRepository {
         JOIN folders f ON f.id = s.folder_id
         WHERE s.user_id = ?
         ORDER BY s.created_at DESC
-      `).all(userId) as any[];
+      `).all(userId) as Array<{
+        id: string;
+        user_id: string;
+        folder_id: string;
+        share_token: string;
+        password_hash: string | null;
+        expires_at: number | null;
+        view_count: number;
+        created_at: number;
+        updated_at: number;
+        folder_name: string;
+        folder_icon: string;
+        folder_color: string;
+        items_count: number;
+      }>;
 
       return rows.map((r) => ({
         id: r.id,
         userId: r.user_id,
         folderId: r.folder_id,
         shareToken: r.share_token,
-        passwordHash: r.password_hash,
+        hasPassword: Boolean(r.password_hash),
+        isPasswordProtected: Boolean(r.password_hash),
         expiresAt: r.expires_at,
         viewCount: r.view_count,
         createdAt: r.created_at,

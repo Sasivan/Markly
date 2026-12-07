@@ -100,27 +100,11 @@ export function AppHeader({
   activeView = "home",
   activeFolder,
 }: AppHeaderProps) {
-  const { user, signOut, signOutAllDevices, openAuthModal } = useAuth();
+  const { user, isAdmin, signOut, signOutAllDevices, openAuthModal } = useAuth();
   const [customAvatar, setCustomAvatar] = React.useState<string | null>(null);
   const [presetHubOpen, setPresetHubOpen] = React.useState(false);
 
-  const isUserAdmin = React.useMemo(() => {
-    if (!user) return false;
-    const adminEnv = (process.env.NEXT_PUBLIC_ADMIN_EMAIL || "").replace(/[\r\n"']/g, "").trim().toLowerCase();
-    const uEmail = (user.email || user.user_metadata?.email || "").replace(/[\r\n"']/g, "").trim().toLowerCase();
-    if (uEmail.startsWith("sasivan177@") || uEmail.includes("sasivan177")) return true;
-    if (adminEnv && uEmail && (adminEnv === uEmail || adminEnv.includes(uEmail) || uEmail.includes(adminEnv))) return true;
-    if (
-      user.app_metadata?.role === "admin" ||
-      user.user_metadata?.role === "admin" ||
-      user.role === "admin" ||
-      user.app_metadata?.is_admin === true ||
-      user.user_metadata?.is_admin === true
-    ) {
-      return true;
-    }
-    return false;
-  }, [user]);
+  const isUserAdmin = Boolean(user && isAdmin);
 
   React.useEffect(() => {
     if (typeof window !== "undefined") {

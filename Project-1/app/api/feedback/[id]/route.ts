@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { BookmarkRepository } from "@/server/db/repository";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { isUserAdmin } from "@/server/auth/admin";
+import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -32,10 +33,10 @@ export async function DELETE(
     }
 
     return NextResponse.json({ success: true, id });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
-    console.error("DELETE /api/feedback/[id] error:", error);
+    log.error("DELETE /api/feedback/[id] failed", { error });
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
 }

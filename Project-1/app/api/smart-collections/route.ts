@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { jsonPrivateWithETag } from "@/server/timing";
 import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +19,11 @@ const createCollectionSchema = z.object({
   ]),
 });
 
-export async function GET(_req?: Request) {
+export async function GET(req?: Request) {
   try {
     const user = await requireUser();
     const collections = await getRepository().getSmartCollections(user.id);
-    return NextResponse.json({ success: true, collections });
+    return jsonPrivateWithETag(req, { success: true, collections });
   } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;

@@ -2,6 +2,7 @@ import { db, sqlite } from "./client";
 import { folders, bookmarks, tags, bookmarkTags, users, feedbacks, feedbackReplies, type Folder, type Bookmark, type Tag, type BookmarkWithDetails, type FolderTreeNode, type Feedback, type FeedbackReply, type FeedbackWithReplies } from "./schema";
 import { eq, and, desc, asc, isNull, inArray, like, or, sql } from "drizzle-orm";
 import { generateShareId, generateShareToken } from "@/server/auth/share-password";
+import { decodeBookmarkCursor, encodeBookmarkCursor } from "./analytics-helpers";
 import { normalizeUrl } from "@/server/scraper/url";
 import { log } from "@/server/log";
 import { seedRichHierarchy } from "./seed-rich-hierarchy";
@@ -989,7 +990,7 @@ export class BookmarkRepository {
   /**
    * Get filtered and enriched bookmarks
    */
-  static getBookmarks(options: {
+  static buildBookmarksWhereClause(options: {
     userId: string;
     folderId?: string | null;
     includeSubfolders?: boolean;
@@ -999,19 +1000,11 @@ export class BookmarkRepository {
     status?: "alive" | "dead" | "pending";
     tag?: string;
     search?: string;
-  }): BookmarkWithDetails[] {
+  }): { whereSql: string; params: (string | number)[] } {
     const userId = options.userId;
     if (!userId) throw new Error("userId is required");
 
-    let query = `
-      SELECT 
-        b.id, b.user_id, b.folder_id, b.url, b.canonical_url, b.title, b.description,
-        b.icon_url, b.image_url, b.domain, b.is_favorite, b.is_archived, b.status,
-        b.visit_count, b.last_visited_at, b.last_clicked_at, b.created_at, b.search_text,
-        b.notes, b.cached_content,
-        f.name as folder_name
-      FROM bookmarks b
-      LEFT JOIN folders f ON b.folder_id = f.id
+    let whereSql = `
       WHERE b.user_id = ?
         AND (b.status IS NULL OR b.status != 'trash')
         AND b.id NOT IN (SELECT id FROM deleted_bookmarks)
@@ -1019,26 +1012,21 @@ export class BookmarkRepository {
 
     const params: (string | number)[] = [userId];
 
-    // Filter by view type
     if (options.view === "favorites") {
-      query += ` AND b.is_favorite = 1 AND b.is_archived = 0`;
+      whereSql += ` AND b.is_favorite = 1 AND b.is_archived = 0`;
     } else if (options.view === "recent") {
-      query += ` AND b.is_archived = 0`;
+      whereSql += ` AND b.is_archived = 0`;
     } else if (options.view === "unsorted") {
-      query += ` AND (b.folder_id IS NULL OR b.folder_id = '' OR b.folder_id = '__UNSORTED__' OR b.folder_id LIKE 'fld_unsorted_%') AND b.is_archived = 0`;
+      whereSql += ` AND (b.folder_id IS NULL OR b.folder_id = '' OR b.folder_id = '__UNSORTED__' OR b.folder_id LIKE 'fld_unsorted_%') AND b.is_archived = 0`;
     } else if (options.view === "archive") {
-      query += ` AND b.is_archived = 1`;
-    } else if (options.includeArchived) {
-      // Include all bookmarks (both active and archived) for full workspace in-memory state
-    } else {
-      // Default: exclude archived unless in archive view or includeArchived requested
-      query += ` AND b.is_archived = 0`;
+      whereSql += ` AND b.is_archived = 1`;
+    } else if (!options.includeArchived) {
+      whereSql += ` AND b.is_archived = 0`;
     }
 
-    // Folder filtering
     if (options.folderId !== undefined && options.folderId !== null && options.folderId !== "") {
       if (options.folderId === "__UNSORTED__" || options.folderId.startsWith("fld_unsorted_")) {
-        query += ` AND (b.folder_id = ? OR b.folder_id = '__UNSORTED__' OR b.folder_id IS NULL OR b.folder_id = '')`;
+        whereSql += ` AND (b.folder_id = ? OR b.folder_id = '__UNSORTED__' OR b.folder_id IS NULL OR b.folder_id = '')`;
         params.push(options.folderId);
       } else {
         const hasChildren = sqlite.prepare("SELECT 1 FROM folders WHERE parent_id = ? AND user_id = ?").get(options.folderId, userId);
@@ -1046,34 +1034,31 @@ export class BookmarkRepository {
           const folderIds = this.getDescendantFolderIds(options.folderId, userId);
           if (folderIds.length > 0) {
             const placeholders = folderIds.map(() => "?").join(",");
-            query += ` AND b.folder_id IN (${placeholders})`;
+            whereSql += ` AND b.folder_id IN (${placeholders})`;
             params.push(...folderIds);
           } else {
-            query += ` AND b.folder_id = ?`;
+            whereSql += ` AND b.folder_id = ?`;
             params.push(options.folderId);
           }
         } else {
-          query += ` AND b.folder_id = ?`;
+          whereSql += ` AND b.folder_id = ?`;
           params.push(options.folderId);
         }
       }
     }
 
-    // Domain filter
     if (options.domain) {
-      query += ` AND b.domain = ?`;
+      whereSql += ` AND b.domain = ?`;
       params.push(options.domain);
     }
 
-    // Status filter
     if (options.status) {
-      query += ` AND b.status = ?`;
+      whereSql += ` AND b.status = ?`;
       params.push(options.status);
     }
 
-    // Tag filter
     if (options.tag) {
-      query += ` AND b.id IN (
+      whereSql += ` AND b.id IN (
         SELECT bt.bookmark_id FROM bookmark_tags bt
         JOIN tags t ON bt.tag_id = t.id
         WHERE t.name = ? AND t.user_id = ?
@@ -1081,10 +1066,9 @@ export class BookmarkRepository {
       params.push(options.tag, userId);
     }
 
-    // Full-text / fuzzy search
     if (options.search && options.search.trim() !== "") {
       const term = `%${options.search.trim().toLowerCase()}%`;
-      query += ` AND (
+      whereSql += ` AND (
         LOWER(b.title) LIKE ? OR
         LOWER(b.description) LIKE ? OR
         LOWER(b.domain) LIKE ? OR
@@ -1094,14 +1078,11 @@ export class BookmarkRepository {
       params.push(term, term, term, term, term);
     }
 
-    // Default sorting
-    if (options.view === "recent") {
-      query += ` ORDER BY COALESCE(b.last_clicked_at, b.last_visited_at, b.created_at) DESC LIMIT 50`;
-    } else {
-      query += ` ORDER BY b.created_at DESC`;
-    }
+    return { whereSql, params };
+  }
 
-    interface RawBookmarkRow {
+  static hydrateBookmarkRows(
+    rows: Array<{
       id: string;
       user_id: string;
       folder_id: string | null;
@@ -1123,20 +1104,8 @@ export class BookmarkRepository {
       notes?: string | null;
       cached_content?: string | null;
       folder_name: string | null;
-    }
-
-    interface RawTagRow {
-      id: string;
-      user_id: string;
-      name: string;
-      color: string;
-      created_at: number;
-      bookmark_id: string;
-    }
-
-    const rows = sqlite.prepare(query).all(...params) as RawBookmarkRow[];
-
-    // Fetch tags for these bookmarks
+    }>
+  ): BookmarkWithDetails[] {
     const bookmarkIds = rows.map((r) => r.id);
     const tagMap = new Map<string, Tag[]>();
 
@@ -1147,7 +1116,14 @@ export class BookmarkRepository {
         FROM bookmark_tags bt
         JOIN tags t ON bt.tag_id = t.id
         WHERE bt.bookmark_id IN (${placeholders})
-      `).all(...bookmarkIds) as RawTagRow[];
+      `).all(...bookmarkIds) as Array<{
+        id: string;
+        user_id: string;
+        name: string;
+        color: string;
+        created_at: number;
+        bookmark_id: string;
+      }>;
 
       for (const tr of tagRows) {
         if (!tagMap.has(tr.bookmark_id)) {
@@ -1187,6 +1163,113 @@ export class BookmarkRepository {
       folderName: r.folder_name,
       tags: tagMap.get(r.id) || [],
     }));
+  }
+
+  static getBookmarks(options: {
+    userId: string;
+    folderId?: string | null;
+    includeSubfolders?: boolean;
+    includeArchived?: boolean;
+    view?: "all" | "favorites" | "recent" | "unsorted" | "archive" | "trash";
+    domain?: string;
+    status?: "alive" | "dead" | "pending";
+    tag?: string;
+    search?: string;
+  }): BookmarkWithDetails[] {
+    const { whereSql, params } = this.buildBookmarksWhereClause(options);
+    const orderClause =
+      options.view === "recent"
+        ? ` ORDER BY COALESCE(b.last_clicked_at, b.last_visited_at, b.created_at) DESC, b.id DESC LIMIT 50`
+        : ` ORDER BY b.created_at DESC, b.id DESC`;
+
+    const query = `
+      SELECT 
+        b.id, b.user_id, b.folder_id, b.url, b.canonical_url, b.title, b.description,
+        b.icon_url, b.image_url, b.domain, b.is_favorite, b.is_archived, b.status,
+        b.visit_count, b.last_visited_at, b.last_clicked_at, b.created_at, b.search_text,
+        b.notes, b.cached_content,
+        f.name as folder_name
+      FROM bookmarks b
+      LEFT JOIN folders f ON b.folder_id = f.id
+      ${whereSql}
+      ${orderClause}
+    `;
+
+    const rows = sqlite.prepare(query).all(...params) as Parameters<typeof BookmarkRepository.hydrateBookmarkRows>[0];
+    return this.hydrateBookmarkRows(rows);
+  }
+
+  static getBookmarksPaginated(options: {
+    userId: string;
+    folderId?: string | null;
+    includeSubfolders?: boolean;
+    includeArchived?: boolean;
+    view?: "all" | "favorites" | "recent" | "unsorted" | "archive" | "trash";
+    domain?: string;
+    status?: "alive" | "dead" | "pending";
+    tag?: string;
+    search?: string;
+    limit?: number;
+    cursor?: string | null;
+  }) {
+    const limit = Math.min(200, Math.max(1, options.limit || 50));
+    const { whereSql, params } = this.buildBookmarksWhereClause(options);
+    const countRow = sqlite
+      .prepare(`SELECT COUNT(*) as count FROM bookmarks b ${whereSql}`)
+      .get(...params) as { count: number };
+    const totalCount = countRow?.count || 0;
+
+    const decoded = decodeBookmarkCursor(options.cursor);
+    const sortExpr =
+      options.view === "recent"
+        ? "COALESCE(b.last_clicked_at, b.last_visited_at, b.created_at)"
+        : "b.created_at";
+
+    let cursorClause = "";
+    const queryParams = [...params];
+    if (decoded) {
+      cursorClause = ` AND (${sortExpr} < ? OR (${sortExpr} = ? AND b.id < ?))`;
+      queryParams.push(decoded.c, decoded.c, decoded.id);
+    }
+
+    const query = `
+      SELECT 
+        b.id, b.user_id, b.folder_id, b.url, b.canonical_url, b.title, b.description,
+        b.icon_url, b.image_url, b.domain, b.is_favorite, b.is_archived, b.status,
+        b.visit_count, b.last_visited_at, b.last_clicked_at, b.created_at, b.search_text,
+        b.notes, b.cached_content,
+        f.name as folder_name
+      FROM bookmarks b
+      LEFT JOIN folders f ON b.folder_id = f.id
+      ${whereSql}
+      ${cursorClause}
+      ORDER BY ${sortExpr} DESC, b.id DESC
+      LIMIT ?
+    `;
+
+    const rawRows = sqlite
+      .prepare(query)
+      .all(...queryParams, limit + 1) as Parameters<typeof BookmarkRepository.hydrateBookmarkRows>[0];
+
+    const hasMore = rawRows.length > limit;
+    const pageRows = hasMore ? rawRows.slice(0, limit) : rawRows;
+    const bookmarks = this.hydrateBookmarkRows(pageRows);
+
+    const lastRow = pageRows[pageRows.length - 1];
+    const lastSortKey = lastRow
+      ? options.view === "recent"
+        ? lastRow.last_clicked_at ?? lastRow.last_visited_at ?? lastRow.created_at
+        : lastRow.created_at
+      : 0;
+    const nextCursor =
+      hasMore && lastRow ? encodeBookmarkCursor(lastSortKey, lastRow.id) : null;
+
+    return {
+      bookmarks,
+      totalCount,
+      nextCursor,
+      hasMore,
+    };
   }
 
   /**
@@ -1910,65 +1993,99 @@ export class BookmarkRepository {
    */
   static getDomainStats(domain: string, userId: string) {
     const cleanDomain = domain.toLowerCase().replace(/^www\./, "");
-    const allBookmarks = this.getBookmarks({ userId, domain: cleanDomain });
 
-    const totalBookmarks = allBookmarks.length;
-    const totalVisits = allBookmarks.reduce((sum, b) => sum + (b.visitCount || 0), 0);
-    const lastVisitedAt = allBookmarks.reduce((latest, b) => Math.max(latest, b.lastVisitedAt || 0), 0);
-
-    const folderCountMap = new Map<string, { id: string; name: string; count: number }>();
-    for (const b of allBookmarks) {
-      const fId = b.folderId || "unsorted";
-      const fName = b.folderName || "Unsorted";
-      if (!folderCountMap.has(fId)) {
-        folderCountMap.set(fId, { id: fId, name: fName, count: 0 });
-      }
-      folderCountMap.get(fId)!.count++;
-    }
-    const folderDistribution = Array.from(folderCountMap.values());
-
-    const healthCounts = {
-      alive: allBookmarks.filter((b) => b.status === "alive").length,
-      dead: allBookmarks.filter((b) => b.status === "dead").length,
-      pending: allBookmarks.filter((b) => b.status === "pending").length,
+    const summary = sqlite.prepare(`
+      SELECT
+        COUNT(*) as totalBookmarks,
+        COALESCE(SUM(COALESCE(visit_count, 0)), 0) as totalVisits,
+        MAX(last_visited_at) as lastVisitedAt,
+        SUM(CASE WHEN status = 'alive' THEN 1 ELSE 0 END) as aliveCount,
+        SUM(CASE WHEN status = 'dead' THEN 1 ELSE 0 END) as deadCount,
+        SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pendingCount,
+        MAX(icon_url) as iconUrl
+      FROM bookmarks
+      WHERE user_id = ? AND domain = ? AND is_archived = 0 AND (status IS NULL OR status != 'trash')
+    `).get(userId, cleanDomain) as {
+      totalBookmarks: number;
+      totalVisits: number;
+      lastVisitedAt: number | null;
+      aliveCount: number;
+      deadCount: number;
+      pendingCount: number;
+      iconUrl: string | null;
     };
 
-    const tagCountMap = new Map<string, { name: string; color: string; count: number }>();
-    for (const b of allBookmarks) {
-      for (const t of b.tags) {
-        if (!tagCountMap.has(t.name)) {
-          tagCountMap.set(t.name, { name: t.name, color: t.color, count: 0 });
-        }
-        tagCountMap.get(t.name)!.count++;
-      }
-    }
-    const tagDistribution = Array.from(tagCountMap.values()).sort((a, b) => b.count - a.count);
+    const folderDistribution = sqlite.prepare(`
+      SELECT
+        COALESCE(b.folder_id, 'unsorted') as id,
+        COALESCE(f.name, 'Unsorted') as name,
+        COUNT(*) as count
+      FROM bookmarks b
+      LEFT JOIN folders f ON b.folder_id = f.id
+      WHERE b.user_id = ? AND b.domain = ? AND b.is_archived = 0 AND (b.status IS NULL OR b.status != 'trash')
+      GROUP BY COALESCE(b.folder_id, 'unsorted'), COALESCE(f.name, 'Unsorted')
+      ORDER BY count DESC
+    `).all(userId, cleanDomain) as Array<{ id: string; name: string; count: number }>;
 
-    const mostAccessed = [...allBookmarks].sort((a, b) => (b.visitCount || 0) - (a.visitCount || 0)).slice(0, 10);
-    const recentlyAdded = [...allBookmarks].sort((a, b) => b.createdAt - a.createdAt).slice(0, 10);
+    const tagDistribution = sqlite.prepare(`
+      SELECT t.name, t.color, COUNT(bt.bookmark_id) as count
+      FROM tags t
+      JOIN bookmark_tags bt ON t.id = bt.tag_id
+      JOIN bookmarks b ON bt.bookmark_id = b.id
+      WHERE t.user_id = ? AND b.user_id = ? AND b.domain = ? AND b.is_archived = 0
+      GROUP BY t.id
+      ORDER BY count DESC
+      LIMIT 15
+    `).all(userId, userId, cleanDomain) as Array<{ name: string; color: string; count: number }>;
 
     const timeline = sqlite.prepare(`
       SELECT strftime('%Y-%m-%d', datetime(b.created_at / 1000, 'unixepoch')) as date, COUNT(*) as count
       FROM bookmarks b
-      WHERE b.user_id = ? AND b.domain = ? AND b.is_archived = 0
+      WHERE b.user_id = ? AND b.domain = ? AND b.is_archived = 0 AND (b.status IS NULL OR b.status != 'trash')
       GROUP BY date
       ORDER BY date ASC
-    `).all(userId, cleanDomain) as { date: string; count: number }[];
+    `).all(userId, cleanDomain) as Array<{ date: string; count: number }>;
+
+    const recentRows = sqlite.prepare(`
+      SELECT b.*, f.name as folder_name
+      FROM bookmarks b
+      LEFT JOIN folders f ON b.folder_id = f.id
+      WHERE b.user_id = ? AND b.domain = ? AND b.is_archived = 0 AND (b.status IS NULL OR b.status != 'trash')
+      ORDER BY b.created_at DESC
+      LIMIT 100
+    `).all(userId, cleanDomain) as Parameters<typeof BookmarkRepository.hydrateBookmarkRows>[0];
+
+    const mostRows = sqlite.prepare(`
+      SELECT b.*, f.name as folder_name
+      FROM bookmarks b
+      LEFT JOIN folders f ON b.folder_id = f.id
+      WHERE b.user_id = ? AND b.domain = ? AND b.is_archived = 0 AND (b.status IS NULL OR b.status != 'trash')
+      ORDER BY COALESCE(b.visit_count, 0) DESC, b.created_at DESC
+      LIMIT 10
+    `).all(userId, cleanDomain) as Parameters<typeof BookmarkRepository.hydrateBookmarkRows>[0];
+
+    const bookmarksList = this.hydrateBookmarkRows(recentRows);
+    const mostAccessed = this.hydrateBookmarkRows(mostRows);
+    const recentlyAdded = bookmarksList.slice(0, 10);
 
     return {
       domain: cleanDomain,
-      iconUrl: allBookmarks[0]?.iconUrl || null,
-      totalBookmarks,
-      totalVisits,
-      lastVisitedAt: lastVisitedAt > 0 ? lastVisitedAt : null,
+      iconUrl: summary?.iconUrl || null,
+      totalBookmarks: summary?.totalBookmarks || 0,
+      totalVisits: summary?.totalVisits || 0,
+      lastVisitedAt: summary?.lastVisitedAt && summary.lastVisitedAt > 0 ? summary.lastVisitedAt : null,
       foldersCount: folderDistribution.length,
       folderDistribution,
-      healthCounts,
+      healthCounts: {
+        alive: summary?.aliveCount || 0,
+        dead: summary?.deadCount || 0,
+        pending: summary?.pendingCount || 0,
+      },
       tagDistribution,
       mostAccessed,
       recentlyAdded,
       timeline,
-      bookmarks: allBookmarks,
+      bookmarks: bookmarksList,
     };
   }
 

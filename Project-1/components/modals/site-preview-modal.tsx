@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { bookmarksApi } from "@/lib/api";
 import {
   Dialog,
   DialogContent,
@@ -282,16 +283,11 @@ export function SitePreviewModal({
     if (!bookmark) return;
     setNotesSaving(true);
     try {
-      const res = await fetch(`/api/bookmarks/${bookmark.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notes: personalNotes.trim() }),
-      });
-      const data = await res.json();
+      const data = await bookmarksApi.update(bookmark.id, { notes: personalNotes.trim() });
       if (data.success && data.bookmark) {
         setNotesSuccess(true);
         setIsEditingNotes(false);
-        onUpdateBookmark?.(data.bookmark);
+        onUpdateBookmark?.(data.bookmark as any);
         setTimeout(() => setNotesSuccess(false), 3000);
       }
     } catch (e) {
@@ -307,18 +303,13 @@ export function SitePreviewModal({
     setIsHealing(true);
     const waybackUrl = `https://web.archive.org/web/${bookmark.url}`;
     try {
-      const res = await fetch(`/api/bookmarks/${bookmark.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status: "alive",
-          description: bookmark.description ? `${bookmark.description}\n\n[Wayback Archive Backup](${waybackUrl})` : `Archived snapshot available on Wayback Machine: ${waybackUrl}`,
-        }),
+      const data = await bookmarksApi.update(bookmark.id, {
+        status: "alive",
+        description: bookmark.description ? `${bookmark.description}\n\n[Wayback Archive Backup](${waybackUrl})` : `Archived snapshot available on Wayback Machine: ${waybackUrl}`,
       });
-      const data = await res.json();
       if (data.success && data.bookmark) {
         setHealSuccess(true);
-        onUpdateBookmark?.(data.bookmark);
+        onUpdateBookmark?.(data.bookmark as any);
         setTimeout(() => setHealSuccess(false), 3000);
       }
     } catch (e) {
@@ -357,14 +348,9 @@ export function SitePreviewModal({
     const targetId = newFolderId ? newFolderId : null;
     setFolderSaving(true);
     try {
-      const res = await fetch(`/api/bookmarks/${bookmark.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ folderId: targetId }),
-      });
-      const data = await res.json();
+      const data = await bookmarksApi.update(bookmark.id, { folderId: targetId });
       if (data.success && data.bookmark) {
-        onUpdateBookmark?.(data.bookmark);
+        onUpdateBookmark?.(data.bookmark as any);
         onMoveBookmark?.(bookmark.id, targetId);
       }
     } catch (e) {
@@ -378,15 +364,10 @@ export function SitePreviewModal({
   const handleSaveTags = async (tagsToSave: string[]) => {
     setTagsSaving(true);
     try {
-      const res = await fetch(`/api/bookmarks/${bookmark.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tagNames: tagsToSave }),
-      });
-      const data = await res.json();
+      const data = await bookmarksApi.update(bookmark.id, { tagNames: tagsToSave });
       if (data.success && data.bookmark) {
         setCurrentTags(tagsToSave);
-        onUpdateBookmark?.(data.bookmark);
+        onUpdateBookmark?.(data.bookmark as any);
       }
     } catch (e) {
       console.error("Failed to update tags:", e);
@@ -436,16 +417,11 @@ export function SitePreviewModal({
   const handleSaveDescription = async () => {
     setIsSaving(true);
     try {
-      const res = await fetch(`/api/bookmarks/${bookmark.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ description: description.trim() }),
-      });
-      const data = await res.json();
+      const data = await bookmarksApi.update(bookmark.id, { description: description.trim() });
       if (data.success && data.bookmark) {
         setSaveSuccess(true);
         setIsEditingDescription(false);
-        onUpdateBookmark?.(data.bookmark);
+        onUpdateBookmark?.(data.bookmark as any);
         setTimeout(() => setSaveSuccess(false), 3000);
       }
     } catch (e) {

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { bookmarksApi, foldersApi } from "@/lib/api";
 import {
   Sparkles,
   Copy,
@@ -231,20 +232,12 @@ export function LibraryCleanupWizard({
       }
 
       if (idsToDelete.length > 0) {
-        await fetch("/api/bookmarks/bulk", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "delete", ids: idsToDelete }),
-        });
+        await bookmarksApi.bulkAction({ action: "delete", ids: idsToDelete });
       }
 
       if (idsToMove.length > 0) {
         const targetFolder = destinationFolderId === "unsorted" ? null : destinationFolderId;
-        await fetch("/api/bookmarks/bulk", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "move", ids: idsToMove, folderId: targetFolder }),
-        });
+        await bookmarksApi.bulkAction({ action: "move", ids: idsToMove, folderId: targetFolder });
       }
 
       setSuccessMessage(`Merged ${idsToDelete.length} duplicates across ${activeGroups.length} URLs.`);
@@ -265,11 +258,7 @@ export function LibraryCleanupWizard({
     setSuccessMessage(null);
     try {
       const ids = brokenLinks.map((b) => b.id);
-      await fetch("/api/bookmarks/bulk", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "delete", ids }),
-      });
+      await bookmarksApi.bulkAction({ action: "delete", ids });
       setSuccessMessage(`Moved ${brokenLinks.length} broken links to Recycle Bin.`);
       onRefreshData();
       if (typeof window !== "undefined") {
@@ -288,9 +277,7 @@ export function LibraryCleanupWizard({
     setSuccessMessage(null);
     try {
       for (const folder of emptyFolders) {
-        await fetch(`/api/folders/${folder.id}?mode=delete_all`, {
-          method: "DELETE",
-        });
+        await foldersApi.remove(folder.id, "delete_all");
       }
       setSuccessMessage(`Purged ${emptyFolders.length} empty folders.`);
       onRefreshData();

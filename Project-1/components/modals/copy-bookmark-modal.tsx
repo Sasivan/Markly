@@ -4,6 +4,7 @@ import * as React from "react";
 import { Folder as FolderIcon, X, Search, Check, Copy, ChevronRight, ChevronDown, Loader2 } from "lucide-react";
 import type { BookmarkWithDetails, Folder, FolderTreeNode } from "@/server/db/schema";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
+import { bookmarksApi } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -79,16 +80,11 @@ export function CopyBookmarkModal({
   const handleCopy = async () => {
     setIsSubmitting(true);
     try {
-      const res = await fetch(`/api/bookmarks/${bookmark.id}/copy`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          targetFolderId: selectedFolderId,
-          customTitle: title.trim() || `${bookmark.title} (Copy)`,
-        }),
+      const res = await bookmarksApi.copy(bookmark.id, {
+        targetFolderId: selectedFolderId,
+        customTitle: title.trim() || `${bookmark.title} (Copy)`,
       });
-
-      if (!res.ok) throw new Error("Copy bookmark failed");
+      if (!res.success) throw new Error("Copy bookmark failed");
 
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("markly-workspace-updated"));

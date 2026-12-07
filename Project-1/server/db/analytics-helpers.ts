@@ -6,6 +6,31 @@ import type {
   GraphNodeDTO,
 } from "./types";
 
+export interface BookmarkCursor {
+  c: number;
+  id: string;
+}
+
+export function encodeBookmarkCursor(c: number, id: string): string {
+  return Buffer.from(JSON.stringify({ c, id }), "utf8").toString("base64url");
+}
+
+export function decodeBookmarkCursor(cursor?: string | null): BookmarkCursor | null {
+  if (!cursor) return null;
+  try {
+    const raw = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    if (
+      typeof raw?.c === "number" &&
+      Number.isFinite(raw.c) &&
+      typeof raw?.id === "string" &&
+      raw.id.length > 0
+    ) {
+      return { c: raw.c, id: raw.id };
+    }
+  } catch {}
+  return null;
+}
+
 export function collectDescendantFolderIds(
   rootFolderId: string,
   allFolders: Array<{ id: string; parentId: string | null }>

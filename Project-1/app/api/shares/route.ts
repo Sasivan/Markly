@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { hashSharePassword } from "@/server/auth/share-password";
+import { jsonPrivateWithETag } from "@/server/timing";
 import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
@@ -14,11 +15,11 @@ const createShareSchema = z.object({
   expiresIn: z.enum(["never", "24h", "7d", "30d"]).optional(),
 });
 
-export async function GET(_req?: Request) {
+export async function GET(req?: Request) {
   try {
     const user = await requireUser();
     const shares = await getRepository().getUserShares(user.id);
-    return NextResponse.json({ success: true, shares });
+    return jsonPrivateWithETag(req, { success: true, shares });
   } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;

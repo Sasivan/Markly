@@ -28,6 +28,7 @@ import {
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
 import type { BookmarkWithDetails, Folder } from "@/server/db/schema";
+import { foldersApi } from "@/lib/api";
 
 interface SessionsViewProps {
   folders: Folder[];
@@ -125,7 +126,7 @@ export function SessionsView({
   const executeDeleteSession = async () => {
     if (!deleteSessionTarget) return;
     try {
-      await fetch(`/api/folders/${deleteSessionTarget.id}?mode=delete_all`, { method: "DELETE" });
+      await foldersApi.remove(deleteSessionTarget.id, "delete_all");
       onRefreshData();
       window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
     } catch (err) {
@@ -141,11 +142,7 @@ export function SessionsView({
       return;
     }
     try {
-      await fetch(`/api/folders/${folderId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: editName.trim() }),
-      });
+      await foldersApi.update(folderId, { name: editName.trim() });
       setEditingFolderId(null);
       onRefreshData();
       window.dispatchEvent(new CustomEvent("markly-workspace-updated"));

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { bookmarksApi } from "@/lib/api";
 import {
   BarChart3,
   Globe,
@@ -179,7 +180,7 @@ export function LibraryInsightsView({
       return;
     }
     try {
-      await fetch(`/api/bookmarks/${bm.id}/visit`, { method: "POST" });
+      await bookmarksApi.recordVisit(bm.id);
       onRefreshData?.();
     } catch (e) {
       console.error(e);

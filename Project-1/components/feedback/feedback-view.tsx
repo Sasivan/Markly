@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { ApiError, feedbackApi } from "@/lib/api";
 import {
   MessageSquarePlus,
   Send,
@@ -164,20 +165,14 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
   const loadFeedbacks = async () => {
     try {
       setIsLoading(true);
-      const res = await fetch("/api/feedback", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        const userIsAdmin = Boolean(data.isAdmin || clientAdmin);
-        setIsAdmin(userIsAdmin);
-        if (userIsAdmin) {
-          setMainTab("admin");
-        }
-        setMyFeedback(data.myFeedback || []);
-        setAllFeedback(data.allFeedback || []);
-      } else if (clientAdmin) {
-        setIsAdmin(true);
+      const data = await feedbackApi.list();
+      const userIsAdmin = Boolean(data.isAdmin || clientAdmin);
+      setIsAdmin(userIsAdmin);
+      if (userIsAdmin) {
         setMainTab("admin");
       }
+      setMyFeedback((data.myFeedback || []) as FeedbackWithReplies[]);
+      setAllFeedback((data.allFeedback || []) as FeedbackWithReplies[]);
     } catch (e) {
       console.error("Failed to load feedbacks:", e);
       if (clientAdmin) {
@@ -232,15 +227,9 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
 
     try {
       setIsSubmitting(true);
-      const res = await fetch("/api/feedback", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, message, category }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setFormError(data.error || "Failed to submit feedback.");
+      const data = await feedbackApi.create({ title, message, category });
+      if (!data.success) {
+        setFormError("Failed to submit feedback.");
         return;
       }
 
@@ -249,8 +238,10 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
       setMessage("");
       setCategory("general");
       await loadFeedbacks();
-    } catch {
-      setFormError("Network error. Please try again.");
+    } catch (err) {
+      setFormError(
+        err instanceof ApiError ? err.message : "Network error. Please try again."
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -261,13 +252,8 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
 
     try {
       setIsReplying(true);
-      const res = await fetch(`/api/feedback/${feedbackId}/reply`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: replyMessage }),
-      });
-
-      if (res.ok) {
+      const data = await feedbackApi.reply(feedbackId, replyMessage);
+      if (data.success) {
         setReplyMessage("");
         setActiveReplyId(null);
         await loadFeedbacks();
@@ -281,13 +267,8 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
 
   const handleStatusChange = async (feedbackId: string, newStatus: string) => {
     try {
-      const res = await fetch(`/api/feedback/${feedbackId}/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
-      });
-
-      if (res.ok) {
+      const data = await feedbackApi.updateStatus(feedbackId, newStatus);
+      if (data.success) {
         await loadFeedbacks();
       }
     } catch (e) {
@@ -298,10 +279,8 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
   const handleDeleteTicket = async () => {
     if (!ticketToDelete) return;
     try {
-      const res = await fetch(`/api/feedback/${ticketToDelete.id}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
+      const data = await feedbackApi.remove(ticketToDelete.id);
+      if (data.success) {
         setTicketToDelete(null);
         await loadFeedbacks();
       }

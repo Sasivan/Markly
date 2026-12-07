@@ -135,6 +135,12 @@ export class SqliteRepository implements IRepository {
     return BookmarkRepository.getBookmarks(options);
   }
 
+  async getBookmarksPaginated(
+    options: Parameters<IRepository["getBookmarksPaginated"]>[0]
+  ) {
+    return BookmarkRepository.getBookmarksPaginated(options);
+  }
+
   async getBookmarkById(bookmarkId: string, userId: string) {
     return BookmarkRepository.getBookmarkById(bookmarkId, userId);
   }

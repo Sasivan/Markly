@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Download, Upload, Activity, FileText, Check, AlertCircle, Loader2, Bookmark, Puzzle, Sparkles, Copy, RotateCcw } from "lucide-react";
 import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
 import { ModalFormatControls } from "@/components/ui/modal-format-controls";
+import { workspaceApi } from "@/lib/api";
 
 interface ImportExportModalProps {
   open: boolean;
@@ -50,16 +51,12 @@ export function ImportExportModal({ open, onOpenChange, onRefreshData }: ImportE
     formData.append("file", file);
 
     try {
-      const res = await fetch("/api/import", {
-        method: "POST",
-        body: formData,
-      });
-      const data = await res.json();
+      const data = await workspaceApi.importFile(formData);
       if (data.success) {
-        setImportResult(data.message);
+        setImportResult(data.message || "Bookmarks imported successfully.");
         onRefreshData();
       } else {
-        setImportResult(`Import failed: ${data.error}`);
+        setImportResult("Import failed.");
       }
     } catch (err: any) {
       setImportResult(`Error: ${err.message}`);
@@ -72,13 +69,12 @@ export function ImportExportModal({ open, onOpenChange, onRefreshData }: ImportE
     setCheckingHealth(true);
     setHealthResult(null);
     try {
-      const res = await fetch("/api/health-check", { method: "POST" });
-      const data = await res.json();
+      const data = await workspaceApi.healthCheck();
       if (data.success) {
-        setHealthResult(data.message);
+        setHealthResult(data.message || "Health check complete.");
         onRefreshData();
       } else {
-        setHealthResult(`Check failed: ${data.error}`);
+        setHealthResult("Check failed.");
       }
     } catch (err: any) {
       setHealthResult(`Error: ${err.message}`);

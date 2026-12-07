@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { bookmarksApi } from "@/lib/api";
 import {
   Compass,
   Folder as FolderIcon,
@@ -814,7 +815,7 @@ export function WorkspaceHome({
       const now = Date.now();
       bm.lastVisitedAt = now;
       bm.lastClickedAt = now;
-      await fetch(`/api/bookmarks/${bm.id}/visit`, { method: "POST", keepalive: true });
+      await bookmarksApi.recordVisit(bm.id);
       onRefreshData?.();
     } catch (e) {
       console.error("Visit error:", e);

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { apiRequest, authApi, profileApi } from "@/lib/api";
 import {
   User,
   Mail,
@@ -202,10 +203,9 @@ export function ProfileView({
     const timer = setTimeout(async () => {
       try {
         const uId = user?.id || "";
-        const res = await fetch(
+        const data = await apiRequest<{ available: boolean; error?: string }>(
           `/api/auth/check-username?username=${encodeURIComponent(clean)}${uId ? `&userId=${encodeURIComponent(uId)}` : ""}`
         );
-        const data = await res.json();
         if (data.available) {
           setUsernameCheck({ state: "available", message: `@${clean} is available!` });
         } else {
@@ -234,11 +234,7 @@ export function ProfileView({
           },
         });
       }
-      fetch("/api/user/profile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ displayName, avatarUrl: newUrl }),
-      }).catch(() => {});
+      profileApi.update({ displayName, avatarUrl: newUrl }).catch(() => {});
 
       if (typeof window !== "undefined") {
         localStorage.setItem("markly_user_avatar", newUrl);
@@ -277,14 +273,12 @@ export function ProfileView({
         if (error) throw error;
 
         // Sync with server profile database & SQLite cache
-        fetch("/api/user/profile", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+        profileApi
+          .update({
             displayName: displayName.trim(),
             avatarUrl: avatarUrl.trim() || undefined,
-          }),
-        }).catch(() => {});
+          })
+          .catch(() => {});
       } else if (typeof window !== "undefined") {
         localStorage.setItem(
           "markly_guest_profile",
@@ -356,14 +350,12 @@ export function ProfileView({
         if (error) throw error;
 
         // Sync with server profile database & SQLite cache
-        fetch("/api/user/profile", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+        profileApi
+          .update({
             displayName: displayName.trim(),
             avatarUrl: avatarUrl.trim() || undefined,
-          }),
-        }).catch(() => {});
+          })
+          .catch(() => {});
       }
 
       setIsEditingUsername(false);
@@ -472,25 +464,15 @@ export function ProfileView({
     setStatusMessage(null);
 
     try {
-      const res = await fetch("/api/auth/sync-user", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      let data: any = null;
-      try {
-        data = await res.json();
-      } catch {
-        data = { error: `Server response: ${res.status}` };
-      }
-      if (res.ok && data?.success) {
+      const data = await authApi.syncUser();
+      if (data?.success) {
         setStatusMessage({
           type: "success",
           text: `Synced successfully! (${data.bookmarksCount || 0} bookmarks, ${data.foldersCount || 0} folders)`,
         });
         if (onRefreshData) onRefreshData();
       } else {
-        throw new Error(data?.error || `Sync could not complete (${res.status})`);
+        throw new Error("Sync could not complete");
       }
     } catch (err: any) {
       setStatusMessage({

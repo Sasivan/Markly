@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { isUserAdmin } from "@/server/auth/admin";
+import { jsonPrivateWithETag } from "@/server/timing";
 import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export async function GET(req: Request) {
       isAdmin ? repo.getFeedbacks() : Promise.resolve([]),
     ]);
 
-    return NextResponse.json({
+    return jsonPrivateWithETag(req, {
       success: true,
       isAdmin,
       myFeedback,

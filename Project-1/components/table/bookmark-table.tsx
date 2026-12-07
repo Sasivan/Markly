@@ -6,13 +6,13 @@ import {
   getCoreRowModel,
   getSortedRowModel,
   getFilteredRowModel,
-  getPaginationRowModel,
   type ColumnDef,
   type SortingState,
   type VisibilityState,
   type RowSelectionState,
   flexRender,
 } from "@tanstack/react-table";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   Search,
   SlidersHorizontal,
@@ -75,6 +75,7 @@ import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { FolderVisualAnalytics, type FolderFilter } from "@/components/folder/folder-visual-analytics";
 import type { BookmarkWithDetails, Folder as FolderType } from "@/server/db/schema";
+import { bookmarksApi } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/utils";
 
 interface BookmarkTableProps {
@@ -101,6 +102,10 @@ interface BookmarkTableProps {
   onControlledViewModeChange?: (mode: "table" | "board" | "cards" | "list" | "compact") => void;
   activeFolderId?: string | null;
   activeView?: string;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  totalCount?: number;
+  onLoadMore?: () => void;
 }
 
 // Notion-Style Multi-Column Filter Rules
@@ -177,6 +182,10 @@ export function BookmarkTable({
   onControlledViewModeChange,
   activeFolderId,
   activeView,
+  hasMore = false,
+  isLoadingMore = false,
+  totalCount,
+  onLoadMore,
 }: BookmarkTableProps) {
   const TABLE_COLUMN_OPTIONS = [
     { id: "title", label: "Title & URL" },
@@ -785,11 +794,7 @@ export function BookmarkTable({
       return;
     }
     try {
-      await fetch(`/api/bookmarks/${bookmark.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isFavorite: !bookmark.isFavorite }),
-      });
+      await bookmarksApi.update(bookmark.id, { isFavorite: !bookmark.isFavorite });
       onRefreshData();
     } catch (e) {
       console.error("Toggle favorite error:", e);
@@ -813,7 +818,7 @@ export function BookmarkTable({
       onDeleteBookmark(targetId, deleteTarget.title);
     } else {
       try {
-        await fetch(`/api/bookmarks/${targetId}`, { method: "DELETE" });
+        await bookmarksApi.remove(targetId);
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("markly-recycle-bin-updated"));
         }
@@ -832,11 +837,7 @@ export function BookmarkTable({
       onBulkDeleteBookmarks(ids);
     } else {
       try {
-        await fetch("/api/bookmarks/bulk", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "delete", ids }),
-        });
+        await bookmarksApi.bulkAction({ action: "delete", ids });
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("markly-recycle-bin-updated"));
         }
@@ -854,11 +855,7 @@ export function BookmarkTable({
 
   const handleSaveEdit = async (id: string, updates: any) => {
     try {
-      await fetch(`/api/bookmarks/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updates),
-      });
+      await bookmarksApi.update(id, updates);
       onRefreshData();
     } catch (e) {
       console.error("Save edit error:", e);
@@ -872,11 +869,7 @@ export function BookmarkTable({
     }
     const nextArchived = !bm.isArchived;
     try {
-      await fetch(`/api/bookmarks/${bm.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isArchived: nextArchived }),
-      });
+      await bookmarksApi.update(bm.id, { isArchived: nextArchived });
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
       }
@@ -886,9 +879,9 @@ export function BookmarkTable({
     }
   };
 
-  // Bulk Actions
+  // Bulk Actions (preserve selected IDs across loaded pages and virtualized scroll viewport)
   const selectedIds = React.useMemo(() => {
-    return Object.keys(rowSelection).filter(Boolean);
+    return Object.keys(rowSelection).filter((id) => Boolean(rowSelection[id]));
   }, [rowSelection]);
 
   // 4.3: Drag-and-Drop Batch Organization
@@ -908,11 +901,7 @@ export function BookmarkTable({
       onBulkMoveBookmarks(ids, folderId);
     } else {
       try {
-        await fetch("/api/bookmarks/bulk", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "move", ids, folderId }),
-        });
+        await bookmarksApi.bulkAction({ action: "move", ids, folderId });
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
         }
@@ -995,11 +984,7 @@ export function BookmarkTable({
       onBulkCopyBookmarks(ids, targetFolderId);
     } else {
       try {
-        await fetch("/api/bookmarks/bulk-copy", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ids, targetFolderId }),
-        });
+        await bookmarksApi.bulkCopy({ ids, targetFolderId });
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
         }
@@ -1017,11 +1002,7 @@ export function BookmarkTable({
       onBulkFavoriteBookmarks(ids, isFavorite);
     } else {
       try {
-        await fetch("/api/bookmarks/bulk", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "favorite", ids, isFavorite }),
-        });
+        await bookmarksApi.bulkAction({ action: "favorite", ids, isFavorite });
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
         }
@@ -1039,11 +1020,7 @@ export function BookmarkTable({
       onBulkArchiveBookmarks(ids, isArchived);
     } else {
       try {
-        await fetch("/api/bookmarks/bulk", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "archive", ids, isArchived }),
-        });
+        await bookmarksApi.bulkAction({ action: "archive", ids, isArchived });
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
         }
@@ -1111,7 +1088,7 @@ export function BookmarkTable({
       const now = Date.now();
       bm.lastVisitedAt = now;
       bm.lastClickedAt = now;
-      fetch(`/api/bookmarks/${bm.id}/visit`, { method: "POST", keepalive: true }).catch(() => { });
+      bookmarksApi.recordVisit(bm.id).catch(() => { });
     },
     [onRecordVisit]
   );
@@ -1125,9 +1102,10 @@ export function BookmarkTable({
           <div onClick={(e) => e.stopPropagation()} className="flex items-center justify-center">
             <input
               type="checkbox"
-              checked={table.getIsAllPageRowsSelected()}
+              aria-label="Select all loaded bookmarks"
+              checked={table.getIsAllRowsSelected()}
               onClick={(e) => e.stopPropagation()}
-              onChange={(e) => table.toggleAllPageRowsSelected(e.target.checked)}
+              onChange={(e) => table.toggleAllRowsSelected(e.target.checked)}
               className="rounded text-primary h-3.5 w-3.5 cursor-pointer"
             />
           </div>
@@ -1440,13 +1418,34 @@ export function BookmarkTable({
     },
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: {
-      pagination: {
-        pageSize: 50,
-      },
-    },
   });
+
+  const tableRows = table.getRowModel().rows;
+  const tableContainerRef = React.useRef<HTMLDivElement>(null);
+  const rowVirtualizer = useVirtualizer({
+    count: tableRows.length,
+    getScrollElement: () => tableContainerRef.current,
+    estimateSize: () => 46,
+    overscan: 12,
+    initialRect: { width: 1000, height: 600 },
+  });
+  const virtualRows = rowVirtualizer.getVirtualItems();
+  const paddingTop = virtualRows.length > 0 ? virtualRows[0].start : 0;
+  const paddingBottom =
+    virtualRows.length > 0
+      ? Math.max(0, rowVirtualizer.getTotalSize() - virtualRows[virtualRows.length - 1].end)
+      : 0;
+
+  const handleTableScroll = React.useCallback(
+    (e: React.UIEvent<HTMLDivElement>) => {
+      if (!hasMore || isLoadingMore || !onLoadMore) return;
+      const el = e.currentTarget;
+      if (el.scrollHeight - el.scrollTop - el.clientHeight < 240) {
+        onLoadMore();
+      }
+    },
+    [hasMore, isLoadingMore, onLoadMore]
+  );
 
   return (
     <div className="space-y-3">
@@ -2132,7 +2131,11 @@ export function BookmarkTable({
       {/* Main View Display */}
       {viewMode === "table" ? (
         <div className="rounded-xl border border-border bg-card shadow-surface overflow-hidden">
-          <div className="overflow-x-auto mk-scroll-x mk-scroll max-h-[75vh]">
+          <div
+            ref={tableContainerRef}
+            onScroll={handleTableScroll}
+            className="overflow-x-auto overflow-y-auto mk-scroll-x mk-scroll max-h-[75vh]"
+          >
             <table className="w-full min-w-[720px] table-fixed text-left text-xs border-collapse lg:min-w-0">
               <thead className="sticky top-0 z-20 bg-card border-b border-border">
                 {table.getHeaderGroups().map((headerGroup) => (
@@ -2150,7 +2153,7 @@ export function BookmarkTable({
                 ))}
               </thead>
               <tbody className="divide-y divide-border">
-                {table.getRowModel().rows.length === 0 ? (
+                {tableRows.length === 0 ? (
                   <tr>
                     <td colSpan={columns.length} className="py-16 text-center">
                       <div className="mx-auto flex max-w-xs flex-col items-center gap-1.5">
@@ -2162,50 +2165,88 @@ export function BookmarkTable({
                     </td>
                   </tr>
                 ) : (
-                  table.getRowModel().rows.map((row, index) => (
-                    <ContextMenu key={row.id}>
-                      <ContextMenuTrigger
-                        render={
-                          <tr
-                            data-bookmark-index={index}
-                            draggable={true}
-                            onDragStart={(e) => handleBookmarkDragStart(e, row.original.id)}
-                            onClick={() => {
-                              setFocusedIndex(index);
-                              onOpenPreview?.(row.original);
-                            }}
-                            className={`hover:bg-accent/45 transition-colors group cursor-pointer ${row.getIsSelected() ? "bg-primary/5" : ""
-                              } ${focusedIndex === index ? "bg-accent/50 shadow-[inset_2px_0_0_var(--primary)]" : ""}`}
-                          />
-                        }
-                      >
-                        {row.getVisibleCells().map((cell) => {
-                          const isInteractiveCell =
-                            cell.column.id === "select" ||
-                            cell.column.id === "favorite" ||
-                            cell.column.id === "actions";
-                          return (
-                            <td
-                              key={cell.id}
-                              className="overflow-hidden py-2 px-1.5 align-middle xl:px-2.5"
-                              onClick={(e) => {
-                                if (isInteractiveCell) e.stopPropagation();
-                              }}
-                            >
-                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                            </td>
-                          );
-                        })}
-                      </ContextMenuTrigger>
-                      <ContextMenuContent className="w-48">
-                        {renderBookmarkMenuItems(row.original, ContextMenuGroup, ContextMenuItem, ContextMenuSeparator)}
-                      </ContextMenuContent>
-                    </ContextMenu>
-                  ))
+                  <>
+                    {paddingTop > 0 && (
+                      <tr aria-hidden="true" className="border-0">
+                        <td colSpan={columns.length} style={{ height: `${paddingTop}px`, padding: 0 }} />
+                      </tr>
+                    )}
+                    {virtualRows.map((virtualRow) => {
+                      const row = tableRows[virtualRow.index];
+                      if (!row) return null;
+                      const index = virtualRow.index;
+                      return (
+                        <ContextMenu key={row.id}>
+                          <ContextMenuTrigger
+                            render={
+                              <tr
+                                data-index={virtualRow.index}
+                                data-bookmark-index={index}
+                                draggable={true}
+                                onDragStart={(e) => handleBookmarkDragStart(e, row.original.id)}
+                                onClick={() => {
+                                  setFocusedIndex(index);
+                                  onOpenPreview?.(row.original);
+                                }}
+                                className={`hover:bg-accent/45 transition-colors group cursor-pointer ${row.getIsSelected() ? "bg-primary/5" : ""
+                                  } ${focusedIndex === index ? "bg-accent/50 shadow-[inset_2px_0_0_var(--primary)]" : ""}`}
+                              />
+                            }
+                          >
+                            {row.getVisibleCells().map((cell) => {
+                              const isInteractiveCell =
+                                cell.column.id === "select" ||
+                                cell.column.id === "favorite" ||
+                                cell.column.id === "actions";
+                              return (
+                                <td
+                                  key={cell.id}
+                                  className="overflow-hidden py-2 px-1.5 align-middle xl:px-2.5"
+                                  onClick={(e) => {
+                                    if (isInteractiveCell) e.stopPropagation();
+                                  }}
+                                >
+                                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                </td>
+                              );
+                            })}
+                          </ContextMenuTrigger>
+                          <ContextMenuContent className="w-48">
+                            {renderBookmarkMenuItems(row.original, ContextMenuGroup, ContextMenuItem, ContextMenuSeparator)}
+                          </ContextMenuContent>
+                        </ContextMenu>
+                      );
+                    })}
+                    {paddingBottom > 0 && (
+                      <tr aria-hidden="true" className="border-0">
+                        <td colSpan={columns.length} style={{ height: `${paddingBottom}px`, padding: 0 }} />
+                      </tr>
+                    )}
+                  </>
                 )}
               </tbody>
             </table>
           </div>
+          {(hasMore || (totalCount !== undefined && totalCount > tableRows.length)) && (
+            <div className="flex items-center justify-between border-t border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+              <span>
+                Showing {tableRows.length}
+                {totalCount !== undefined ? ` of ${totalCount}` : ""} bookmarks
+              </span>
+              {hasMore && onLoadMore && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isLoadingMore}
+                  onClick={onLoadMore}
+                  className="h-7 text-xs"
+                >
+                  {isLoadingMore ? "Loading..." : "Load more"}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       ) : viewMode === "board" ? (
         /* Notion-Style Kanban Board View */

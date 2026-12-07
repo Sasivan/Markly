@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getRepository } from "@/server/db";
 import type { BookmarkViewFilter } from "@/server/db/types";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { jsonPrivateWithETag, withServerTiming } from "@/server/timing";
 import { log } from "@/server/log";
 
 const createBookmarkSchema = z.object({
@@ -22,52 +23,89 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET(req: Request) {
-  try {
-    const user = await requireUser();
-    const { searchParams } = new URL(req.url);
-    const folderId = searchParams.get("folderId");
-    const includeSubfolders = searchParams.get("includeSubfolders") === "true";
-    const includeArchived = searchParams.get("includeArchived") === "true";
-    const rawView = searchParams.get("view") || "all";
-    const view = (
-      rawView === "home" || rawView === "database" || rawView === "collections"
-        ? "all"
-        : rawView
-    ) as BookmarkViewFilter;
-    const domain = searchParams.get("domain") || undefined;
-    const status = (searchParams.get("status") || undefined) as
-      | "alive"
-      | "dead"
-      | "pending"
-      | undefined;
-    const tag = searchParams.get("tag") || undefined;
-    const search = searchParams.get("search") || undefined;
+  return withServerTiming("/api/bookmarks", req, async () => {
+    try {
+      const user = await requireUser();
+      const { searchParams } = new URL(req.url);
+      const folderId = searchParams.get("folderId");
+      const includeSubfolders = searchParams.get("includeSubfolders") === "true";
+      const includeArchived = searchParams.get("includeArchived") === "true";
+      const rawView = searchParams.get("view") || "all";
+      const view = (
+        rawView === "home" || rawView === "database" || rawView === "collections"
+          ? "all"
+          : rawView
+      ) as BookmarkViewFilter;
+      const domain = searchParams.get("domain") || undefined;
+      const status = (searchParams.get("status") || undefined) as
+        | "alive"
+        | "dead"
+        | "pending"
+        | undefined;
+      const tag = searchParams.get("tag") || undefined;
+      const search = searchParams.get("search") || undefined;
+      const fetchAll = searchParams.get("all") === "true";
+      const rawLimit = parseInt(searchParams.get("limit") || "50", 10);
+      const limit = Math.min(200, Math.max(1, Number.isFinite(rawLimit) ? rawLimit : 50));
+      const cursor = searchParams.get("cursor") || null;
 
-    const repo = getRepository();
-    await repo.ensureUser(user.id, user.email || undefined);
+      const repo = getRepository();
+      await repo.ensureUser(user.id, user.email || undefined);
 
-    const bookmarks = await repo.getBookmarks({
-      folderId: folderId === "null" ? null : folderId,
-      includeSubfolders,
-      includeArchived,
-      view,
-      domain,
-      status,
-      tag,
-      search,
-      userId: user.id,
-    });
+      if (fetchAll) {
+        const bookmarks = await repo.getBookmarks({
+          folderId: folderId === "null" ? null : folderId,
+          includeSubfolders,
+          includeArchived,
+          view,
+          domain,
+          status,
+          tag,
+          search,
+          userId: user.id,
+        });
+        return jsonPrivateWithETag(req, {
+          success: true,
+          count: bookmarks.length,
+          totalCount: bookmarks.length,
+          nextCursor: null,
+          hasMore: false,
+          bookmarks,
+        });
+      }
 
-    return NextResponse.json({ success: true, count: bookmarks.length, bookmarks });
-  } catch (error) {
-    const authRes = handleAuthError(error);
-    if (authRes) return authRes;
-    log.error("GET /api/bookmarks failed", { error });
-    return NextResponse.json(
-      { success: false, error: "Failed to fetch bookmarks" },
-      { status: 500 }
-    );
-  }
+      const paged = await repo.getBookmarksPaginated({
+        folderId: folderId === "null" ? null : folderId,
+        includeSubfolders,
+        includeArchived,
+        view,
+        domain,
+        status,
+        tag,
+        search,
+        userId: user.id,
+        limit,
+        cursor,
+      });
+
+      return jsonPrivateWithETag(req, {
+        success: true,
+        count: paged.bookmarks.length,
+        totalCount: paged.totalCount,
+        nextCursor: paged.nextCursor,
+        hasMore: paged.hasMore,
+        bookmarks: paged.bookmarks,
+      });
+    } catch (error) {
+      const authRes = handleAuthError(error);
+      if (authRes) return authRes;
+      log.error("GET /api/bookmarks failed", { error });
+      return NextResponse.json(
+        { success: false, error: "Failed to fetch bookmarks" },
+        { status: 500 }
+      );
+    }
+  });
 }
 
 export async function POST(req: Request) {

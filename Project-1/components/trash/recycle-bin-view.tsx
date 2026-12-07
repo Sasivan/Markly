@@ -28,6 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { useAuth } from "@/components/auth/auth-context";
+import { recycleBinApi } from "@/lib/api";
 
 interface RecycleBinItem {
   id: string;
@@ -106,10 +107,9 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
 
   const fetchItems = React.useCallback(async () => {
     try {
-      const res = await fetch("/api/recycle-bin");
-      const data = await res.json();
+      const data = await recycleBinApi.list();
       if (data.success) {
-        setItems(data.items || []);
+        setItems((data.items || []) as RecycleBinItem[]);
         if (typeof window !== "undefined") {
           const userKey = user ? `markly_recycle_bin_retention_${user.id}` : null;
           const stored = userKey ? localStorage.getItem(userKey) || localStorage.getItem("markly_recycle_bin_retention") : localStorage.getItem("markly_recycle_bin_retention");
@@ -187,11 +187,7 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
         } catch {}
       }
       try {
-        await fetch("/api/recycle-bin", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ retentionDays: days }),
-        });
+        await recycleBinApi.updateRetention(days);
       } catch {}
       const label = days === 0 ? "∞ Permanent (Never automatically deleted)" : `${days} day${days > 1 ? "s" : ""}`;
       setNotice({ text: `Retention setting saved permanently: ${label}.`, type: "success" });
@@ -204,8 +200,7 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
   const handleRestore = async (item: RecycleBinItem) => {
     setActionLoadingId(item.id);
     try {
-      const res = await fetch(`/api/recycle-bin/${item.id}`, { method: "POST" });
-      const data = await res.json();
+      const data = await recycleBinApi.restore(item.id);
       if (data.success) {
         setItems((prev) => prev.filter((i) => i.id !== item.id));
         setNotice({
@@ -215,7 +210,7 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
         onRefreshWorkspace();
         setTimeout(() => setNotice(null), 3500);
       } else {
-        setNotice({ text: data.error || "Failed to restore item.", type: "error" });
+        setNotice({ text: "Failed to restore item.", type: "error" });
       }
     } catch (err: any) {
       setNotice({ text: err.message || "Failed to restore item.", type: "error" });
@@ -227,8 +222,7 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
   const handlePermanentDelete = async (item: RecycleBinItem) => {
     setActionLoadingId(item.id);
     try {
-      const res = await fetch(`/api/recycle-bin/${item.id}`, { method: "DELETE" });
-      const data = await res.json();
+      const data = await recycleBinApi.permanentDelete(item.id);
       if (data.success) {
         setItems((prev) => prev.filter((i) => i.id !== item.id));
         setNotice({
@@ -247,8 +241,7 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
   const handleEmptyRecycleBin = async () => {
     setEmptying(true);
     try {
-      const res = await fetch("/api/recycle-bin", { method: "DELETE" });
-      const data = await res.json();
+      const data = await recycleBinApi.empty();
       if (data.success) {
         setItems([]);
         setShowEmptyConfirm(false);

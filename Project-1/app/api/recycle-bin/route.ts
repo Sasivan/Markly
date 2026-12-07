@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { jsonPrivateWithETag } from "@/server/timing";
 import { log } from "@/server/log";
 
 const retentionSchema = z.object({
@@ -27,7 +28,7 @@ export async function GET(req: Request) {
       repo.getRecycleBinRetentionDays(user.id),
     ]);
 
-    return NextResponse.json({
+    return jsonPrivateWithETag(req, {
       success: true,
       items,
       retentionDays,

@@ -30,11 +30,12 @@ import {
   pgUserSettings,
 } from "./pg-schema";
 import {
-  buildDomainStats,
   buildFolderTreeFromFlat,
   buildGraphData,
   collectDescendantFolderIds,
   computeFolderPathFromList,
+  decodeBookmarkCursor,
+  encodeBookmarkCursor,
 } from "./analytics-helpers";
 import type {
   Bookmark,
@@ -1009,7 +1010,7 @@ export class PostgresRepository implements IRepository {
     }
   }
 
-  async getBookmarks(options: GetBookmarksOptions): Promise<BookmarkWithDetails[]> {
+  private async buildBookmarkConditions(options: GetBookmarksOptions) {
     const userId = options.userId;
     if (!userId) throw new Error("userId is required");
 
@@ -1086,7 +1087,7 @@ export class PostgresRepository implements IRepository {
         .innerJoin(pgTags, eq(pgBookmarkTags.tagId, pgTags.id))
         .where(and(eq(pgTags.name, options.tag), eq(pgTags.userId, userId)));
       const matchedIds = tagMatches.map((m) => m.bookmarkId);
-      if (matchedIds.length === 0) return [];
+      if (matchedIds.length === 0) return { conditions: null };
       conditions.push(inArray(pgBookmarks.id, matchedIds));
     }
 
@@ -1105,6 +1106,14 @@ export class PostgresRepository implements IRepository {
       );
     }
 
+    return { conditions };
+  }
+
+  async getBookmarks(options: GetBookmarksOptions): Promise<BookmarkWithDetails[]> {
+    const userId = options.userId;
+    const { conditions } = await this.buildBookmarkConditions(options);
+    if (!conditions) return [];
+
     const baseQuery = this.db
       .select({
         bookmark: pgBookmarks,
@@ -1120,10 +1129,11 @@ export class PostgresRepository implements IRepository {
             .orderBy(
               desc(
                 sql`coalesce(${pgBookmarks.lastClickedAt}, ${pgBookmarks.lastVisitedAt}, ${pgBookmarks.createdAt})`
-              )
+              ),
+              desc(pgBookmarks.id)
             )
             .limit(50)
-        : await baseQuery.orderBy(desc(pgBookmarks.createdAt));
+        : await baseQuery.orderBy(desc(pgBookmarks.createdAt), desc(pgBookmarks.id));
 
     const tagMap = await this.loadTagMapForBookmarks(
       this.db,
@@ -1138,6 +1148,82 @@ export class PostgresRepository implements IRepository {
         tagMap.get(r.bookmark.id) || []
       )
     );
+  }
+
+  async getBookmarksPaginated(options: GetBookmarksOptions) {
+    const userId = options.userId;
+    const limit = Math.min(200, Math.max(1, options.limit || 50));
+    const { conditions } = await this.buildBookmarkConditions(options);
+    if (!conditions) {
+      return { bookmarks: [], totalCount: 0, nextCursor: null, hasMore: false };
+    }
+
+    const baseWhere = and(...conditions);
+    const countRows = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(pgBookmarks)
+      .where(baseWhere);
+    const totalCount = Number(countRows[0]?.count ?? 0);
+
+    const decoded = decodeBookmarkCursor(options.cursor);
+    const sortExpr =
+      options.view === "recent"
+        ? sql`coalesce(${pgBookmarks.lastClickedAt}, ${pgBookmarks.lastVisitedAt}, ${pgBookmarks.createdAt})`
+        : pgBookmarks.createdAt;
+
+    const pagedConditions = [...conditions];
+    if (decoded) {
+      pagedConditions.push(
+        or(
+          sql`${sortExpr} < ${decoded.c}`,
+          and(sql`${sortExpr} = ${decoded.c}`, sql`${pgBookmarks.id} < ${decoded.id}`)
+        )!
+      );
+    }
+
+    const rawRows = await this.db
+      .select({
+        bookmark: pgBookmarks,
+        folderName: pgFolders.name,
+      })
+      .from(pgBookmarks)
+      .leftJoin(pgFolders, eq(pgBookmarks.folderId, pgFolders.id))
+      .where(and(...pagedConditions))
+      .orderBy(desc(sortExpr), desc(pgBookmarks.id))
+      .limit(limit + 1);
+
+    const hasMore = rawRows.length > limit;
+    const pageRows = hasMore ? rawRows.slice(0, limit) : rawRows;
+
+    const tagMap = await this.loadTagMapForBookmarks(
+      this.db,
+      pageRows.map((r) => r.bookmark.id),
+      userId
+    );
+
+    const bookmarks = pageRows.map((r) =>
+      this.mapBookmarkRow(
+        r.bookmark,
+        r.folderName ?? null,
+        tagMap.get(r.bookmark.id) || []
+      )
+    );
+
+    const lastItem = pageRows[pageRows.length - 1]?.bookmark;
+    const lastSortKey = lastItem
+      ? options.view === "recent"
+        ? lastItem.lastClickedAt ?? lastItem.lastVisitedAt ?? lastItem.createdAt
+        : lastItem.createdAt
+      : 0;
+    const nextCursor =
+      hasMore && lastItem ? encodeBookmarkCursor(lastSortKey, lastItem.id) : null;
+
+    return {
+      bookmarks,
+      totalCount,
+      nextCursor,
+      hasMore,
+    };
   }
 
   async getBookmarkById(
@@ -2050,21 +2136,67 @@ export class PostgresRepository implements IRepository {
 
   async getDomainStats(domain: string, userId: string): Promise<DomainStatsResult> {
     const cleanDomain = domain.toLowerCase().replace(/^www\./, "");
-    const [allBookmarks, timelineRows] = await Promise.all([
-      this.getBookmarks({ userId, domain: cleanDomain }),
+    const domainWhere = and(
+      eq(pgBookmarks.userId, userId),
+      eq(pgBookmarks.domain, cleanDomain),
+      eq(pgBookmarks.isArchived, false),
+      sql`${pgBookmarks.status} != 'trash'`
+    );
+
+    const [
+      summaryRows,
+      folderDistRows,
+      tagDistRows,
+      timelineRows,
+      recentRows,
+      mostRows,
+    ] = await Promise.all([
+      this.db
+        .select({
+          totalBookmarks: sql<number>`count(*)::int`,
+          totalVisits: sql<number>`coalesce(sum(coalesce(${pgBookmarks.visitCount}, 0)), 0)::int`,
+          lastVisitedAt: sql<number | null>`max(${pgBookmarks.lastVisitedAt})`,
+          aliveCount: sql<number>`sum(case when ${pgBookmarks.status} = 'alive' then 1 else 0 end)::int`,
+          deadCount: sql<number>`sum(case when ${pgBookmarks.status} = 'dead' then 1 else 0 end)::int`,
+          pendingCount: sql<number>`sum(case when ${pgBookmarks.status} = 'pending' then 1 else 0 end)::int`,
+          iconUrl: sql<string | null>`max(${pgBookmarks.iconUrl})`,
+        })
+        .from(pgBookmarks)
+        .where(domainWhere),
+      this.db
+        .select({
+          id: sql<string>`coalesce(${pgBookmarks.folderId}, 'unsorted')`,
+          name: sql<string>`coalesce(${pgFolders.name}, 'Unsorted')`,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(pgBookmarks)
+        .leftJoin(pgFolders, eq(pgBookmarks.folderId, pgFolders.id))
+        .where(domainWhere)
+        .groupBy(
+          sql`coalesce(${pgBookmarks.folderId}, 'unsorted')`,
+          sql`coalesce(${pgFolders.name}, 'Unsorted')`
+        )
+        .orderBy(desc(sql`count(*)`)),
+      this.db
+        .select({
+          name: pgTags.name,
+          color: pgTags.color,
+          count: sql<number>`count(${pgBookmarkTags.bookmarkId})::int`,
+        })
+        .from(pgTags)
+        .innerJoin(pgBookmarkTags, eq(pgTags.id, pgBookmarkTags.tagId))
+        .innerJoin(pgBookmarks, eq(pgBookmarkTags.bookmarkId, pgBookmarks.id))
+        .where(and(eq(pgTags.userId, userId), domainWhere))
+        .groupBy(pgTags.id, pgTags.name, pgTags.color)
+        .orderBy(desc(sql`count(${pgBookmarkTags.bookmarkId})`))
+        .limit(15),
       this.db
         .select({
           date: sql<string>`to_char(to_timestamp(${pgBookmarks.createdAt} / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
           count: sql<number>`count(*)::int`,
         })
         .from(pgBookmarks)
-        .where(
-          and(
-            eq(pgBookmarks.userId, userId),
-            eq(pgBookmarks.domain, cleanDomain),
-            eq(pgBookmarks.isArchived, false)
-          )
-        )
+        .where(domainWhere)
         .groupBy(
           sql`to_char(to_timestamp(${pgBookmarks.createdAt} / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD')`
         )
@@ -2073,13 +2205,65 @@ export class PostgresRepository implements IRepository {
             sql`to_char(to_timestamp(${pgBookmarks.createdAt} / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD')`
           )
         ),
+      this.db
+        .select({ bookmark: pgBookmarks, folderName: pgFolders.name })
+        .from(pgBookmarks)
+        .leftJoin(pgFolders, eq(pgBookmarks.folderId, pgFolders.id))
+        .where(domainWhere)
+        .orderBy(desc(pgBookmarks.createdAt))
+        .limit(100),
+      this.db
+        .select({ bookmark: pgBookmarks, folderName: pgFolders.name })
+        .from(pgBookmarks)
+        .leftJoin(pgFolders, eq(pgBookmarks.folderId, pgFolders.id))
+        .where(domainWhere)
+        .orderBy(desc(pgBookmarks.visitCount), desc(pgBookmarks.createdAt))
+        .limit(10),
     ]);
 
-    return buildDomainStats(
-      cleanDomain,
-      allBookmarks,
-      timelineRows.map((t) => ({ date: t.date, count: Number(t.count) }))
+    const combinedIds = Array.from(
+      new Set([
+        ...recentRows.map((r) => r.bookmark.id),
+        ...mostRows.map((r) => r.bookmark.id),
+      ])
     );
+    const tagMap = await this.loadTagMapForBookmarks(this.db, combinedIds, userId);
+
+    const recentBookmarks = recentRows.map((r) =>
+      this.mapBookmarkRow(r.bookmark, r.folderName ?? null, tagMap.get(r.bookmark.id) || [])
+    );
+    const mostAccessed = mostRows.map((r) =>
+      this.mapBookmarkRow(r.bookmark, r.folderName ?? null, tagMap.get(r.bookmark.id) || [])
+    );
+    const sum = summaryRows[0];
+
+    return {
+      domain: cleanDomain,
+      iconUrl: sum?.iconUrl ?? null,
+      totalBookmarks: Number(sum?.totalBookmarks ?? 0),
+      totalVisits: Number(sum?.totalVisits ?? 0),
+      lastVisitedAt: sum?.lastVisitedAt && Number(sum.lastVisitedAt) > 0 ? Number(sum.lastVisitedAt) : null,
+      foldersCount: folderDistRows.length,
+      folderDistribution: folderDistRows.map((f) => ({
+        id: f.id,
+        name: f.name,
+        count: Number(f.count),
+      })),
+      healthCounts: {
+        alive: Number(sum?.aliveCount ?? 0),
+        dead: Number(sum?.deadCount ?? 0),
+        pending: Number(sum?.pendingCount ?? 0),
+      },
+      tagDistribution: tagDistRows.map((t) => ({
+        name: t.name,
+        color: t.color,
+        count: Number(t.count),
+      })),
+      mostAccessed,
+      recentlyAdded: recentBookmarks.slice(0, 10),
+      timeline: timelineRows.map((t) => ({ date: t.date, count: Number(t.count) })),
+      bookmarks: recentBookmarks,
+    };
   }
 
   async getGraphData(options: {

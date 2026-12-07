@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { workspaceApi } from "@/lib/api";
 import {
   ZoomIn,
   ZoomOut,
@@ -138,18 +139,15 @@ export function KnowledgeGraph({
   const fetchGraphData = React.useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({
+      const data = await workspaceApi.graph({
         mode,
-        depth: depth.toString(),
+        depth,
+        folderId,
+        domain,
       });
-      if (folderId) params.append("folderId", folderId);
-      if (domain) params.append("domain", domain);
-
-      const res = await fetch(`/api/graph?${params.toString()}`);
-      const data = await res.json();
       if (data.success && data.graph) {
-        let rawNodes: GraphNode[] = data.graph.nodes || [];
-        let rawEdges: GraphEdge[] = data.graph.edges || [];
+        let rawNodes: GraphNode[] = (data.graph.nodes || []) as GraphNode[];
+        let rawEdges: GraphEdge[] = (data.graph.edges || []) as GraphEdge[];
 
         if (onlyFavorites || onlyAlive || excludeArchived) {
           const allowedIds = new Set<string>();

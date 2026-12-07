@@ -28,6 +28,15 @@ export interface GetBookmarksOptions {
   status?: "alive" | "dead" | "pending";
   tag?: string;
   search?: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface PaginatedBookmarksResult {
+  bookmarks: BookmarkWithDetails[];
+  totalCount: number;
+  nextCursor: string | null;
+  hasMore: boolean;
 }
 
 export interface CreateFolderInput {
@@ -330,6 +339,9 @@ export interface IRepository {
     userId: string
   ): Promise<{ exists: boolean; bookmark?: BookmarkWithDetails }>;
   getBookmarks(options: GetBookmarksOptions): Promise<BookmarkWithDetails[]>;
+  getBookmarksPaginated(
+    options: GetBookmarksOptions
+  ): Promise<PaginatedBookmarksResult>;
   getBookmarkById(
     bookmarkId: string,
     userId: string

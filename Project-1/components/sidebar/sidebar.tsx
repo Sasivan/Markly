@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { apiRequest, bookmarksApi, foldersApi, smartCollectionsApi } from "@/lib/api";
 import {
   Folder,
   Star,
@@ -308,8 +309,7 @@ export function Sidebar({
 
   const fetchSmartCollections = React.useCallback(async () => {
     try {
-      const res = await fetch("/api/smart-collections");
-      const d = await res.json();
+      const d = await smartCollectionsApi.list();
       if (d.success && Array.isArray(d.collections)) {
         setSmartCollections(d.collections);
       }
@@ -323,7 +323,7 @@ export function Sidebar({
   const handleDeleteSmartCollection = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     try {
-      await fetch(`/api/smart-collections?id=${id}`, { method: "DELETE" });
+      await smartCollectionsApi.remove(id);
       setSmartCollections((prev) => prev.filter((c) => c.id !== id));
       if (activeSmartCollectionId === id) {
         setActiveSmartCollectionId(null);
@@ -393,20 +393,15 @@ export function Sidebar({
         await onCreateFolder(name, icon, color, parentId);
         return;
       }
-      const res = await fetch("/api/folders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim() || "New Folder",
-          parentId: parentId || null,
-          icon: icon || "Folder",
-          color: color || "#3b82f6",
-        }),
+      const data = await foldersApi.create({
+        name: name.trim() || "New Folder",
+        parentId: parentId || null,
+        icon: icon || "Folder",
+        color: color || "#3b82f6",
       });
-      const data = await res.json();
       if (data.success && data.folder) {
         onRefreshData();
-        onSelectFolder(data.folder.id);
+        onSelectFolder((data.folder as { id: string }).id);
       }
     } catch (err) {
       console.error("Create folder error:", err);
@@ -419,11 +414,7 @@ export function Sidebar({
         await onRenameFolder(folderId, newName);
         return;
       }
-      await fetch(`/api/folders/${folderId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newName }),
-      });
+      await foldersApi.update(folderId, { name: newName });
       onRefreshData();
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
@@ -439,11 +430,7 @@ export function Sidebar({
         await onCustomizeFolder(folderId, updates);
         return;
       }
-      await fetch(`/api/folders/${folderId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updates),
-      });
+      await foldersApi.update(folderId, updates);
       onRefreshData();
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
@@ -455,9 +442,8 @@ export function Sidebar({
 
   const handleDuplicateFolder = async (folderId: string) => {
     try {
-      await fetch(`/api/folders/${folderId}`, {
+      await apiRequest(`/api/folders/${encodeURIComponent(folderId)}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
       });
       onRefreshData();
       if (typeof window !== "undefined") {
@@ -474,9 +460,7 @@ export function Sidebar({
         await onDeleteFolder(folderId, mode);
         return;
       }
-      await fetch(`/api/folders/${folderId}?mode=${encodeURIComponent(mode)}`, {
-        method: "DELETE",
-      });
+      await foldersApi.remove(folderId, mode);
       if (activeFolderId === folderId) {
         onSelectFolder(null);
         onSelectView("all");
@@ -505,14 +489,10 @@ export function Sidebar({
     }
 
     try {
-      await fetch("/api/folders/reorder", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          folderId: draggedFolderId,
-          targetFolderId: targetFolderId === "root" ? null : targetFolderId,
-          dropPosition: position,
-        }),
+      await foldersApi.reorder({
+        folderId: draggedFolderId,
+        targetFolderId: targetFolderId === "root" ? null : targetFolderId,
+        dropPosition: position,
       });
       onRefreshData();
       if (typeof window !== "undefined") {
@@ -529,12 +509,7 @@ export function Sidebar({
 
   const handleCopyFolder = async (folderId: string, targetParentId: string | null, customName?: string) => {
     try {
-      const res = await fetch(`/api/folders/${folderId}/copy`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetParentId, name: customName }),
-      });
-      const data = await res.json();
+      const data = await foldersApi.copy(folderId, { targetParentId, name: customName });
       if (data.success) {
         onRefreshData();
         setCopyTarget(null);
@@ -565,12 +540,8 @@ export function Sidebar({
       try {
         const ids = JSON.parse(bookmarksJson);
         if (Array.isArray(ids) && ids.length > 0) {
-          const res = await fetch("/api/bookmarks/bulk", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "move", ids, folderId: null }),
-          });
-          if (res.ok) {
+          const data = await bookmarksApi.bulkAction({ action: "move", ids, folderId: null });
+          if (data.success) {
             window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
           }
         }

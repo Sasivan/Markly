@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { createClient } from "@/lib/supabase/server";
+import { jsonPrivateWithETag } from "@/server/timing";
 import {
   safeParseStoredWidgets,
   MAX_CUSTOM_WIDGETS,
@@ -71,13 +72,13 @@ export async function GET(req: Request) {
     }
 
     if (!data || data.length === 0) {
-      return NextResponse.json({ success: true, widgets: [] });
+      return jsonPrivateWithETag(req, { success: true, widgets: [] });
     }
 
     const rawConfigs = data.map((row: any) => row.config);
     const sanitized = safeParseStoredWidgets(rawConfigs);
 
-    return NextResponse.json({ success: true, widgets: sanitized });
+    return jsonPrivateWithETag(req, { success: true, widgets: sanitized });
   } catch (error: any) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;

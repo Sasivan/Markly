@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { ModalFormatControls } from "@/components/ui/modal-format-controls";
 import { useResizableModal } from "@/lib/use-resizable-modal";
+import { extensionApi } from "@/lib/api";
 
 interface ChromeExtensionModalProps {
   open: boolean;
@@ -61,9 +62,7 @@ export function ChromeExtensionModal({
       const zip = new JSZip();
       const files = ["manifest.json", "popup.html", "popup.js", "background.js"];
       for (const f of files) {
-        const res = await fetch(`/extension/${f}`);
-        if (!res.ok) throw new Error(`Failed to load ${f}`);
-        const content = await res.text();
+        const content = await extensionApi.readAssetText(f);
         zip.file(f, content);
       }
       const blob = await zip.generateAsync({ type: "blob" });

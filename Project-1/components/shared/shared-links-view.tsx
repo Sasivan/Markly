@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/select";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import type { Folder, BookmarkWithDetails } from "@/server/db/schema";
+import { bookmarksApi, foldersApi, sharesApi } from "@/lib/api";
 
 export interface SharedFolderRecord {
   folderId: string;
@@ -74,8 +75,7 @@ export function SharedLinksView({
   const loadSharedRecords = React.useCallback(async () => {
     if (typeof window === "undefined") return;
     try {
-      const res = await fetch("/api/shares");
-      const data = await res.json();
+      const data = await sharesApi.list();
       if (data.success && Array.isArray(data.shares)) {
         const records = data.shares.map((s: any) => ({
           folderId: s.folderId,
@@ -107,7 +107,7 @@ export function SharedLinksView({
   // Unshare action (permanently deletes share row in DB)
   const handleUnshare = async (folderId: string) => {
     try {
-      await fetch(`/api/shares?folderId=${encodeURIComponent(folderId)}`, { method: "DELETE" });
+      await sharesApi.revoke(folderId);
       setSharedList((prev) => prev.filter((s) => s.folderId !== folderId));
       window.dispatchEvent(new CustomEvent("markly-shared-updated"));
     } catch (e) {
@@ -167,32 +167,23 @@ export function SharedLinksView({
       }
 
       // Create target folder
-      const folderRes = await fetch("/api/folders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: `${parsed.name} (Imported)`,
-          icon: parsed.icon || "Folder",
-          color: parsed.color || "#2563eb",
-        }),
+      const folderData = await foldersApi.create({
+        name: `${parsed.name} (Imported)`,
+        icon: parsed.icon || "Folder",
+        color: parsed.color || "#2563eb",
       });
-      const folderData = await folderRes.json();
-      const newFolderId = folderData?.folder?.id || null;
+      const newFolderId = (folderData?.folder as { id?: string } | undefined)?.id || null;
 
       // Import bookmarks
       let importedCount = 0;
       for (const item of parsed.items) {
         try {
-          await fetch("/api/bookmarks", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              title: item.title,
-              url: item.url,
-              folderId: newFolderId,
-              description: item.description || "",
-              tags: item.tags || [],
-            }),
+          await bookmarksApi.create({
+            title: item.title,
+            url: item.url,
+            folderId: newFolderId,
+            description: item.description || "",
+            tags: item.tags || [],
           });
           importedCount++;
         } catch {

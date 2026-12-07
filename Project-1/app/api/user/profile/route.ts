@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { isUserAdmin } from "@/server/auth/admin";
+import { jsonPrivateWithETag } from "@/server/timing";
 import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ const ProfileUpdateSchema = z.object({
     .optional(),
 });
 
-export async function GET() {
+export async function GET(req?: Request) {
   try {
     const user = await requireUser();
     const supabase = await createClient();
@@ -42,7 +43,7 @@ export async function GET() {
 
     const dbUser = await getRepository().getUserById(user.id);
 
-    return NextResponse.json({
+    return jsonPrivateWithETag(req, {
       success: true,
       isAdmin: isUserAdmin(user),
       profile: profile || {

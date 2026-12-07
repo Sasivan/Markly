@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useAuth } from "@/components/auth/auth-context";
+import { apiRequest } from "@/lib/api";
 import {
   Dialog,
   DialogContent,
@@ -194,22 +195,23 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
         cleanModel = "gemini-flash-latest";
       }
 
-      const res = await fetch(
+      const data = await apiRequest<{
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        error?: { message?: string };
+      }>(
         `https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent`,
         {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
             "x-goog-api-key": trimmedKey,
           },
-          body: JSON.stringify({
+          body: {
             contents: [{ parts: [{ text: "Say 'Ready'" }] }],
-          }),
+          },
         }
       );
 
-      const data = await res.json();
-      if (res.ok && data.candidates?.[0]?.content?.parts?.[0]?.text) {
+      if (data.candidates?.[0]?.content?.parts?.[0]?.text) {
         setTestStatus({
           success: true,
           message: `Verified! Google Gemini API key is valid and connected to ${cleanModel}.`,

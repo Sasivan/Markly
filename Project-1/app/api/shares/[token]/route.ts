@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getRepository } from "@/server/db";
 import { hashSharePassword, verifySharePassword } from "@/server/auth/share-password";
 import { checkRateLimitAsync, getTrustedClientIp } from "@/server/scraper/ratelimit";
+import { setPrivateNoStore } from "@/server/timing";
 import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
@@ -44,17 +45,19 @@ async function resolveSharePayload(token: string, providedPassword: string, clie
 
   if (share.passwordHash) {
     if (!providedPassword.trim()) {
-      return NextResponse.json({
-        success: true,
-        isPasswordProtected: true,
-        folder: {
-          name: folder.name,
-          icon: folder.icon,
-          color: folder.color,
-        },
-        itemsCount: bookmarks.length,
-        items: [],
-      });
+      return setPrivateNoStore(
+        NextResponse.json({
+          success: true,
+          isPasswordProtected: true,
+          folder: {
+            name: folder.name,
+            icon: folder.icon,
+            color: folder.color,
+          },
+          itemsCount: bookmarks.length,
+          items: [],
+        })
+      );
     }
 
     const rateLimit = await checkRateLimitAsync(
@@ -63,32 +66,36 @@ async function resolveSharePayload(token: string, providedPassword: string, clie
       60 * 1000
     );
     if (!rateLimit.allowed) {
-      return NextResponse.json(
-        {
-          success: false,
-          isPasswordProtected: true,
-          error: `Too many unlock attempts. Try again in ${rateLimit.resetInSec}s.`,
-        },
-        { status: 429 }
+      return setPrivateNoStore(
+        NextResponse.json(
+          {
+            success: false,
+            isPasswordProtected: true,
+            error: `Too many unlock attempts. Try again in ${rateLimit.resetInSec}s.`,
+          },
+          { status: 429 }
+        )
       );
     }
 
     const verification = verifySharePassword(providedPassword, share.passwordHash);
     if (!verification.valid) {
-      return NextResponse.json(
-        {
-          success: isExplicitUnlockAttempt ? false : true,
-          isPasswordProtected: true,
-          error: "Incorrect password",
-          folder: {
-            name: folder.name,
-            icon: folder.icon,
-            color: folder.color,
+      return setPrivateNoStore(
+        NextResponse.json(
+          {
+            success: isExplicitUnlockAttempt ? false : true,
+            isPasswordProtected: true,
+            error: "Incorrect password",
+            folder: {
+              name: folder.name,
+              icon: folder.icon,
+              color: folder.color,
+            },
+            itemsCount: bookmarks.length,
+            items: [],
           },
-          itemsCount: bookmarks.length,
-          items: [],
-        },
-        { status: isExplicitUnlockAttempt ? 401 : 200 }
+          { status: isExplicitUnlockAttempt ? 401 : 200 }
+        )
       );
     }
 
@@ -111,22 +118,30 @@ async function resolveSharePayload(token: string, providedPassword: string, clie
     tags: b.tags?.map((t) => (typeof t === "string" ? t : t.name)) || [],
   }));
 
-  return NextResponse.json({
-    success: true,
-    share: {
-      token: share.shareToken,
-      viewCount: share.viewCount + 1,
-      expiresAt: share.expiresAt,
-      isPasswordProtected: Boolean(share.passwordHash),
+  return NextResponse.json(
+    {
+      success: true,
+      share: {
+        token: share.shareToken,
+        viewCount: share.viewCount + 1,
+        expiresAt: share.expiresAt,
+        isPasswordProtected: Boolean(share.passwordHash),
+      },
+      folder: {
+        id: folder.id,
+        name: folder.name,
+        icon: folder.icon,
+        color: folder.color,
+      },
+      items: sanitizedItems,
     },
-    folder: {
-      id: folder.id,
-      name: folder.name,
-      icon: folder.icon,
-      color: folder.color,
-    },
-    items: sanitizedItems,
-  });
+    {
+      headers:
+        !share.passwordHash && !isExplicitUnlockAttempt
+          ? { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" }
+          : { "Cache-Control": "private, no-store, max-age=0, must-revalidate" },
+    }
+  );
 }
 
 export async function GET(

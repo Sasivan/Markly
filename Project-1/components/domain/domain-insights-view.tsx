@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { bookmarksApi, workspaceApi } from "@/lib/api";
 import {
   ArrowLeft,
   Globe,
@@ -88,16 +89,12 @@ export function DomainInsightsView({
     setIsBatchOperating(true);
     try {
       const ids = data.bookmarks.map((b: any) => b.id);
-      const res = await fetch("/api/bookmarks/bulk", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "move",
-          ids,
-          folderId: targetFolderId === "__UNSORTED__" ? null : targetFolderId,
-        }),
+      const res = await bookmarksApi.bulkAction({
+        action: "move",
+        ids,
+        folderId: targetFolderId === "__UNSORTED__" ? null : targetFolderId,
       });
-      if (res.ok) {
+      if (res.success) {
         setBatchMsg(`Moved ${ids.length} bookmarks to selected folder.`);
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
@@ -120,11 +117,7 @@ export function DomainInsightsView({
         data.bookmarks.map(async (b: any) => {
           const existingTags = (b.tags || []).map((t: any) => t.name);
           if (!existingTags.includes(tagName)) {
-            await fetch(`/api/bookmarks/${b.id}`, {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ tags: [...existingTags, tagName] }),
-            });
+            await bookmarksApi.update(b.id, { tags: [...existingTags, tagName] });
           }
         })
       );
@@ -142,23 +135,27 @@ export function DomainInsightsView({
   };
 
   React.useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
     setLoading(true);
 
-    fetch(`/api/domain/${encodeURIComponent(domain)}`)
-      .then((res) => res.json())
+    workspaceApi
+      .domainStats(domain, controller.signal)
       .then((json) => {
-        if (isMounted && json.success) {
+        if (!controller.signal.aborted && json.success) {
           setData(json.domainStats);
         }
       })
-      .catch((err) => console.error("Error fetching domain stats:", err))
+      .catch((err) => {
+        if (!controller.signal.aborted) {
+          console.error("Error fetching domain stats:", err);
+        }
+      })
       .finally(() => {
-        if (isMounted) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
 
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, [domain]);
 

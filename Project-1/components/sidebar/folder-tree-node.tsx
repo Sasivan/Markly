@@ -3,6 +3,7 @@
 import * as React from "react";
 import { ChevronRight, ChevronDown, MoreHorizontal, Plus, Edit2, Palette, Copy, Trash2, GripVertical, FolderInput, Share2 } from "lucide-react";
 import type { FolderTreeNode } from "@/server/db/schema";
+import { bookmarksApi } from "@/lib/api";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import {
   DropdownMenu,
@@ -140,16 +141,12 @@ export function FolderTreeNodeComponent({
       try {
         const ids = JSON.parse(bookmarksJson);
         if (Array.isArray(ids) && ids.length > 0) {
-          const res = await fetch("/api/bookmarks/bulk", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "move",
-              ids,
-              folderId: node.id,
-            }),
+          const data = await bookmarksApi.bulkAction({
+            action: "move",
+            ids,
+            folderId: node.id,
           });
-          if (res.ok) {
+          if (data.success) {
             window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
           }
         }

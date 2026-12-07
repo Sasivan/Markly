@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { sharesApi } from "@/lib/api";
 import {
   Dialog,
   DialogContent,
@@ -85,19 +86,15 @@ export function ShareCollectionModal({
     if (!folder || !open || typeof window === "undefined") return;
     setIsGenerating(true);
     try {
-      const res = await fetch("/api/shares", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          folderId: folder.id,
-          password: password.trim() || undefined,
-          expiresIn: expiration,
-        }),
+      const data = await sharesApi.createOrUpdate({
+        folderId: folder.id,
+        password: password.trim() || undefined,
+        expiresIn: expiration,
       });
-      const data = await res.json();
       if (data.success && data.share) {
-        setShareToken(data.share.shareToken);
-        setShareUrl(`${window.location.origin}/share/${data.share.shareToken}`);
+        const token = (data.share as { shareToken: string }).shareToken;
+        setShareToken(token);
+        setShareUrl(`${window.location.origin}/share/${token}`);
         window.dispatchEvent(new CustomEvent("markly-shared-updated"));
       }
     } catch (e) {
@@ -115,7 +112,7 @@ export function ShareCollectionModal({
     if (!folder) return;
     setIsRevoking(true);
     try {
-      await fetch(`/api/shares?folderId=${folder.id}`, { method: "DELETE" });
+      await sharesApi.revoke(folder.id);
       setShareToken(null);
       setShareUrl("");
       window.dispatchEvent(new CustomEvent("markly-shared-updated"));

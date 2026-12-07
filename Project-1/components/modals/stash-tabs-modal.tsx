@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { bookmarksApi } from "@/lib/api";
 import {
   Layers,
   Clipboard,
@@ -111,20 +112,15 @@ export function StashTabsModal({ isOpen, onClose, onSuccess }: StashTabsModalPro
     setError(null);
 
     try {
-      const res = await fetch("/api/bookmarks/stash-tabs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          folderName: folderName.trim() || `Session Stash (${new Date().toLocaleDateString()})`,
-          tabs: detectedTabs,
-          color: folderColor,
-          icon: folderIcon,
-        }),
+      const data = await bookmarksApi.stashTabs({
+        folderName: folderName.trim() || `Session Stash (${new Date().toLocaleDateString()})`,
+        tabs: detectedTabs,
+        color: folderColor,
+        icon: folderIcon,
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed to stash tabs");
+      if (!data.success) {
+        throw new Error("Failed to stash tabs");
       }
 
       setSuccessCount(data.bookmarksCount || detectedTabs.length);

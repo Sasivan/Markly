@@ -34,6 +34,7 @@ import type { BookmarkWithDetails, Folder } from "@/server/db/schema";
 import { FolderTreeSelect } from "@/components/modals/folder-tree-select";
 import { useAuth } from "@/components/auth/auth-context";
 import { getAiRequestHeaders } from "@/lib/ai-config";
+import { bookmarksApi } from "@/lib/api";
 
 interface EditBookmarkModalProps {
   bookmark: BookmarkWithDetails | null;
@@ -110,19 +111,14 @@ export function EditBookmarkModal({
     setScrapeNotice(null);
 
     try {
-      const res = await fetch("/api/scrape", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...getAiRequestHeaders(user?.id),
-        },
-        body: JSON.stringify({
+      const data = (await bookmarksApi.scrape(
+        {
           url: targetUrl,
           saveImmediately: false,
-        }),
-      });
+        },
+        getAiRequestHeaders(user?.id)
+      )) as any;
 
-      const data = await res.json();
       const meta = data.scraped || data.metadata;
       if (data.success && meta) {
         const newImg = meta.ogImage || meta.imageUrl;

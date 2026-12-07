@@ -4,6 +4,7 @@ import * as React from "react";
 import type { User, Session } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { clearStoredAiApiKey } from "@/lib/ai-config";
+import { ApiError, authApi, profileApi } from "@/lib/api";
 
 interface AuthContextType {
   user: User | null;
@@ -35,13 +36,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshAdminFlag = React.useCallback(async () => {
     try {
-      const res = await fetch("/api/user/profile", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        setIsAdmin(Boolean(data?.isAdmin));
-      } else {
-        setIsAdmin(false);
-      }
+      const data = await profileApi.get();
+      setIsAdmin(Boolean(data?.isAdmin));
     } catch {
       setIsAdmin(false);
     }
@@ -80,9 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               window.history.replaceState(null, "", window.location.pathname);
 
               // Auto-sync user data in the background (session cookie identifies user)
-              fetch("/api/auth/sync-user", {
-                method: "POST",
-              }).catch(() => {});
+              authApi.syncUser().catch(() => {});
 
               await refreshAdminFlag();
               setIsLoading(false);
@@ -162,15 +156,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: false, error: "Please enter your password." };
       }
 
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: cleanInput, password: pass }),
-      });
+      let data: { success: boolean; user?: unknown; error?: string };
+      try {
+        data = await authApi.login(cleanInput, pass);
+      } catch (err) {
+        return {
+          success: false,
+          error:
+            err instanceof ApiError
+              ? err.message
+              : "Invalid username/email or password.",
+        };
+      }
 
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
+      if (!data.success) {
         return {
           success: false,
           error: data.error || "Invalid username/email or password.",
@@ -188,10 +187,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           } catch {}
         }
       } else if (data.user) {
-        setUser(data.user);
-        if (typeof window !== "undefined" && data.user.email) {
+        setUser(data.user as User);
+        if (typeof window !== "undefined" && (data.user as { email?: string }).email) {
           try {
-            localStorage.setItem("markly_user_email", data.user.email);
+            localStorage.setItem("markly_user_email", (data.user as { email: string }).email);
           } catch {}
         }
       }
@@ -199,9 +198,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       closeAuthModal();
 
       // Auto-sync user
-      fetch("/api/auth/sync-user", {
-        method: "POST",
-      }).catch(() => {});
+      authApi.syncUser().catch(() => {});
       await refreshAdminFlag();
 
       return { success: true };
@@ -219,8 +216,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // 1. Verify username uniqueness before signup
       if (cleanUsername) {
         try {
-          const checkRes = await fetch(`/api/auth/check-username?username=${encodeURIComponent(cleanUsername)}`);
-          const checkData = await checkRes.json();
+          const checkData = await authApi.checkUsername(cleanUsername);
           if (!checkData.available) {
             return {
               success: false,
@@ -273,9 +269,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         // Trigger automatic sync & minimal starter pack creation
-        fetch("/api/auth/sync-user", {
-          method: "POST",
-        }).catch(() => {});
+        authApi.syncUser().catch(() => {});
 
         closeAuthModal();
         return { success: true };

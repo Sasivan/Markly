@@ -5,6 +5,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/components/auth/auth-context";
+import { authApi } from "@/lib/api";
 import { Sparkles, AlertCircle, RefreshCw, Lock, Mail, User as UserIcon, ArrowRight, ShieldCheck, CheckCircle2, XCircle, Loader2, Eye, EyeOff } from "lucide-react";
 
 export function AuthModal() {
@@ -75,8 +76,7 @@ export function AuthModal() {
     setUsernameStatus({ state: "checking", message: "Verifying uniqueness..." });
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/auth/check-username?username=${encodeURIComponent(clean)}`);
-        const data = await res.json();
+        const data = await authApi.checkUsername(clean);
         if (data.available) {
           setUsernameStatus({ state: "available", message: `@${clean} is available!` });
         } else {

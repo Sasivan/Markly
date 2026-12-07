@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
+import { jsonPrivateWithETag } from "@/server/timing";
 import { log } from "@/server/log";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ const createFolderSchema = z.object({
   color: z.string().max(32).optional(),
 });
 
-export async function GET(_req?: Request) {
+export async function GET(req?: Request) {
   try {
     const user = await requireUser();
     const repo = getRepository();
@@ -25,7 +26,7 @@ export async function GET(_req?: Request) {
       repo.getFolderTree(user.id),
       repo.getAllFolders(user.id),
     ]);
-    return NextResponse.json({ success: true, tree, folders: flat });
+    return jsonPrivateWithETag(req, { success: true, tree, folders: flat });
   } catch (error) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;

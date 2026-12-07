@@ -57,6 +57,14 @@ import { SessionsView } from "@/components/sessions/sessions-view";
 import { VisualsPageView } from "@/components/viz/visuals-page-view";
 import { SearchResultsView } from "@/components/search/search-results-view";
 import { useAuth } from "@/components/auth/auth-context";
+import { useQueryClient } from "@tanstack/react-query";
+import { bookmarksApi, foldersApi } from "@/lib/api";
+import {
+  queryKeys,
+  useBootstrapQuery,
+  useDebouncedValue,
+  useInfiniteBookmarksQuery,
+} from "@/lib/queries";
 import type { Folder as FolderType, FolderTreeNode, BookmarkWithDetails } from "@/server/db/schema";
 
 // Fast in-memory tree builder for 0ms optimistic folder updates
@@ -140,6 +148,7 @@ export function MarklyWorkspace({
   initialSidebarCollapsed = false,
 }: MarklyWorkspaceProps) {
   const { user, openAuthModal } = useAuth();
+  const queryClient = useQueryClient();
   const [guestBannerDismissed, setGuestBannerDismissed] = React.useState(false);
   const [folderTree, setFolderTree] = React.useState<FolderTreeNode[]>(initialFolderTree);
   const [folders, setFolders] = React.useState<FolderType[]>(initialFolders);
@@ -200,6 +209,7 @@ export function MarklyWorkspace({
 
   // Search state across header and table
   const [globalSearch, setGlobalSearch] = React.useState("");
+  const debouncedGlobalSearch = useDebouncedValue(globalSearch, 200);
 
   // Modals state
   const [addModalOpen, setAddModalOpen] = React.useState(false);
@@ -575,23 +585,56 @@ export function MarklyWorkspace({
     }
   }, [activeFolderId, folders]);
 
-  // Refresh data function: single unified bootstrap request for 0ms atomic state hydration
+  const bootstrapQuery = useBootstrapQuery(Boolean(user));
+
+  React.useEffect(() => {
+    const data = bootstrapQuery.data;
+    if (user && data?.success) {
+      setFolderTree(data.tree as FolderTreeNode[]);
+      setFolders(data.folders);
+      setBookmarks(data.bookmarks);
+      setStats(data.stats);
+    }
+  }, [user, bootstrapQuery.data]);
+
+  const isTableViewActive =
+    !activeDomain &&
+    (activeView === "all" ||
+      activeView === "collections" ||
+      activeView === "favorites" ||
+      activeView === "recent" ||
+      activeView === "unsorted" ||
+      activeView === "archive");
+
+  const paginatedBookmarksQuery = useInfiniteBookmarksQuery(
+    {
+      folderId: activeFolderId,
+      includeSubfolders,
+      includeArchived: activeView === "archive" || Boolean(activeFolderId),
+      view: activeView === "collections" ? "all" : activeView,
+      domain: activeDomainFilter || undefined,
+      tag: activeTagFilter || undefined,
+      status: activeStatusFilter || undefined,
+      search: debouncedGlobalSearch || undefined,
+      limit: 50,
+    },
+    Boolean(user) && isTableViewActive && activeView !== "recent"
+  );
+
+  // Refresh data function: single unified React Query invalidation + refetch
   const refreshData = React.useCallback(async () => {
     if (!user) return; // Do not fetch from server in guest mode
     try {
-      const res = await fetch("/api/workspace/bootstrap");
-      const data = await res.json();
-
-      if (data.success) {
-        setFolderTree(data.tree);
-        setFolders(data.folders);
-        setBookmarks(data.bookmarks);
-        setStats(data.stats);
-      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.bookmarksRoot() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.folders() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.stats() }),
+        bootstrapQuery.refetch(),
+      ]);
     } catch (e) {
       console.error("Failed to refresh workspace bootstrap:", e);
     }
-  }, [user]);
+  }, [user, queryClient, bootstrapQuery]);
 
   // Sync guest bookmarks to cloud upon login
   const prevUserRef = React.useRef(user);
@@ -601,10 +644,8 @@ export function MarklyWorkspace({
       if (guestBookmarks.length > 0) {
         Promise.all(
           guestBookmarks.map((gb) =>
-            fetch("/api/bookmarks", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
+            bookmarksApi
+              .create({
                 url: gb.url,
                 title: gb.title,
                 description: gb.description,
@@ -612,8 +653,8 @@ export function MarklyWorkspace({
                 isFavorite: gb.isFavorite,
                 isArchived: gb.isArchived,
                 tagNames: gb.tags?.map((t) => t.name) || [],
-              }),
-            }).catch(() => {})
+              })
+              .catch(() => {})
           )
         ).then(() => {
           refreshData();
@@ -624,12 +665,6 @@ export function MarklyWorkspace({
     }
     prevUserRef.current = user;
   }, [user, bookmarks, refreshData]);
-
-  React.useEffect(() => {
-    if (user) {
-      refreshData();
-    }
-  }, [user, refreshData]);
 
   // Sync all open tabs & views on any CRUD operation
   React.useEffect(() => {
@@ -722,7 +757,7 @@ export function MarklyWorkspace({
 
     // 2. Persist to SQLite and sync to Supabase in the background
     try {
-      await fetch(`/api/bookmarks/${bm.id}/visit`, { method: "POST", keepalive: true });
+      await bookmarksApi.recordVisit(bm.id);
     } catch (err) {
       console.error("Visit recording error:", err);
     }
@@ -758,20 +793,15 @@ export function MarklyWorkspace({
 
       // 2. Persist to API in the background with the exact same ID
       try {
-        const res = await fetch("/api/folders", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: folderId,
-            name: name.trim() || "New Folder",
-            parentId: cleanParentId,
-            icon: icon || "📁",
-            color: color || "#3b82f6",
-          }),
+        const data = await foldersApi.create({
+          id: folderId,
+          name: name.trim() || "New Folder",
+          parentId: cleanParentId,
+          icon: icon || "📁",
+          color: color || "#3b82f6",
         });
-        const data = await res.json();
         if (data.success && data.folder) {
-          const realFolder: FolderType = data.folder;
+          const realFolder = data.folder as FolderType;
           setFolders((prev) => prev.map((f) => (f.id === folderId ? realFolder : f)));
         }
         if (typeof window !== "undefined") {
@@ -781,7 +811,7 @@ export function MarklyWorkspace({
         console.error("Create folder error:", err);
       }
     },
-    [folders, bookmarks, user?.id]
+    [folders, bookmarks, user]
   );
 
   const handleDeleteFolderOptimistic = React.useCallback(
@@ -817,7 +847,7 @@ export function MarklyWorkspace({
 
       // 3. Persist deletion in background
       try {
-        await fetch(`/api/folders/${folderId}?mode=delete_all`, { method: "DELETE" });
+        await foldersApi.remove(folderId, mode);
 
         // 4. Notify any open views that recycle bin was updated only AFTER server has committed deletion
         if (typeof window !== "undefined") {
@@ -841,11 +871,7 @@ export function MarklyWorkspace({
       if (!user) return; // Guest mode in-memory only
 
       try {
-        await fetch(`/api/folders/${folderId}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: newName }),
-        });
+        await foldersApi.update(folderId, { name: newName });
       } catch (err) {
         console.error("Rename folder error:", err);
         refreshData();
@@ -867,11 +893,7 @@ export function MarklyWorkspace({
       window.dispatchEvent(new CustomEvent("markly-icon-changed", { detail: { icon: updates.icon } }));
 
       try {
-        await fetch(`/api/folders/${folderId}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(updates),
-        });
+        await foldersApi.update(folderId, updates);
       } catch (err) {
         console.error("Customize folder error:", err);
       }
@@ -892,14 +914,10 @@ export function MarklyWorkspace({
       if (!user) return; // Guest mode in-memory only
 
       try {
-        await fetch("/api/folders/reorder", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            folderId,
-            targetFolderId: newParentId,
-            dropPosition: newParentId ? "inside" : "root",
-          }),
+        await foldersApi.reorder({
+          folderId,
+          targetFolderId: newParentId,
+          dropPosition: newParentId ? "inside" : "root",
         });
         refreshData();
         if (typeof window !== "undefined") {
@@ -916,12 +934,10 @@ export function MarklyWorkspace({
   const handleCopyFolder = React.useCallback(
     async (folderId: string, targetParentId: string | null, customName?: string) => {
       try {
-        const res = await fetch(`/api/folders/${folderId}/copy`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ targetParentId, name: customName }),
+        const data = await foldersApi.copy(folderId, {
+          targetParentId,
+          name: customName,
         });
-        const data = await res.json();
         if (data.success) {
           refreshData();
           setPanelCopyFolder(null);
@@ -964,26 +980,18 @@ export function MarklyWorkspace({
       try {
         const existing = folders.find((f) => f.id === folderId);
         if (updates.parentId !== undefined && updates.parentId !== existing?.parentId) {
-          await fetch("/api/folders/reorder", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              folderId,
-              targetFolderId: updates.parentId,
-              dropPosition: updates.parentId ? "inside" : "root",
-            }),
+          await foldersApi.reorder({
+            folderId,
+            targetFolderId: updates.parentId,
+            dropPosition: updates.parentId ? "inside" : "root",
           });
         }
 
-        await fetch(`/api/folders/${folderId}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: updates.name,
-            icon: updates.icon,
-            color: updates.color,
-            parentId: updates.parentId,
-          }),
+        await foldersApi.update(folderId, {
+          name: updates.name,
+          icon: updates.icon,
+          color: updates.color,
+          parentId: updates.parentId,
         });
 
         if (typeof window !== "undefined") {
@@ -1006,7 +1014,8 @@ export function MarklyWorkspace({
 
       // 2. Await delete on server first
       try {
-        await fetch(`/api/bookmarks/${id}`, { method: "DELETE" });
+        await bookmarksApi.remove(id);
+        await queryClient.invalidateQueries({ queryKey: queryKeys.bookmarksRoot() });
 
         // 3. Notify Recycle Bin only AFTER server has committed the deletion
         if (typeof window !== "undefined") {
@@ -1018,7 +1027,7 @@ export function MarklyWorkspace({
         refreshData();
       }
     },
-    [user, refreshData]
+    [user, queryClient, refreshData]
   );
 
   const handleToggleFavoriteOptimistic = React.useCallback(
@@ -1033,17 +1042,14 @@ export function MarklyWorkspace({
 
       // 2. Persist to API
       try {
-        await fetch(`/api/bookmarks/${bm.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ isFavorite: nextFav }),
-        });
+        await bookmarksApi.update(bm.id, { isFavorite: nextFav });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.bookmarksRoot() });
       } catch (e) {
         console.error("Toggle favorite error:", e);
         refreshData();
       }
     },
-    [user, refreshData]
+    [user, queryClient, refreshData]
   );
 
   const handleToggleArchiveOptimistic = React.useCallback(
@@ -1058,17 +1064,14 @@ export function MarklyWorkspace({
 
       // 2. Persist to API
       try {
-        await fetch(`/api/bookmarks/${bm.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ isArchived: nextArchive }),
-        });
+        await bookmarksApi.update(bm.id, { isArchived: nextArchive });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.bookmarksRoot() });
       } catch (e) {
         console.error("Toggle archive error:", e);
         refreshData();
       }
     },
-    [user, refreshData]
+    [user, queryClient, refreshData]
   );
 
   const handleMoveBookmarkOptimistic = React.useCallback(
@@ -1082,17 +1085,14 @@ export function MarklyWorkspace({
 
       // 2. Persist to API
       try {
-        await fetch(`/api/bookmarks/${bookmarkId}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ folderId }),
-        });
+        await bookmarksApi.update(bookmarkId, { folderId });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.bookmarksRoot() });
       } catch (e) {
         console.error("Move bookmark error:", e);
         refreshData();
       }
     },
-    [user, refreshData]
+    [user, queryClient, refreshData]
   );
 
   const handleBulkDeleteBookmarksOptimistic = React.useCallback(
@@ -1105,11 +1105,8 @@ export function MarklyWorkspace({
 
       // 2. Await bulk delete on server first
       try {
-        await fetch("/api/bookmarks/bulk", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "delete", ids }),
-        });
+        await bookmarksApi.bulkAction({ action: "delete", ids });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.bookmarksRoot() });
 
         // 3. Notify Recycle Bin only AFTER server has committed the deletion
         if (typeof window !== "undefined") {
@@ -1120,7 +1117,7 @@ export function MarklyWorkspace({
         refreshData();
       }
     },
-    [user, refreshData]
+    [user, queryClient, refreshData]
   );
 
   const handleBulkMoveBookmarksOptimistic = React.useCallback(
@@ -1135,11 +1132,8 @@ export function MarklyWorkspace({
 
       // 2. Persist to API
       try {
-        await fetch("/api/bookmarks/bulk", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "move", ids, folderId }),
-        });
+        await bookmarksApi.bulkAction({ action: "move", ids, folderId });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.bookmarksRoot() });
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
         }
@@ -1148,7 +1142,7 @@ export function MarklyWorkspace({
         refreshData();
       }
     },
-    [user, refreshData]
+    [user, queryClient, refreshData]
   );
 
   const handleBulkFavoriteBookmarksOptimistic = React.useCallback(
@@ -1163,11 +1157,8 @@ export function MarklyWorkspace({
 
       // 2. Persist to API
       try {
-        await fetch("/api/bookmarks/bulk", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "favorite", ids, isFavorite }),
-        });
+        await bookmarksApi.bulkAction({ action: "favorite", ids, isFavorite });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.bookmarksRoot() });
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
         }
@@ -1176,7 +1167,7 @@ export function MarklyWorkspace({
         refreshData();
       }
     },
-    [user, refreshData]
+    [user, queryClient, refreshData]
   );
 
   const handleBulkArchiveBookmarksOptimistic = React.useCallback(
@@ -1191,11 +1182,8 @@ export function MarklyWorkspace({
 
       // 2. Persist to API
       try {
-        await fetch("/api/bookmarks/bulk", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "archive", ids, isArchived }),
-        });
+        await bookmarksApi.bulkAction({ action: "archive", ids, isArchived });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.bookmarksRoot() });
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
         }
@@ -1204,7 +1192,7 @@ export function MarklyWorkspace({
         refreshData();
       }
     },
-    [user, refreshData]
+    [user, queryClient, refreshData]
   );
 
   return (
@@ -1278,11 +1266,7 @@ export function MarklyWorkspace({
         open={Boolean(editingBookmark)}
         onOpenChange={(open) => !open && setEditingBookmark(null)}
         onSave={async (id, updates) => {
-          await fetch(`/api/bookmarks/${id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(updates),
-          });
+          await bookmarksApi.update(id, updates);
           setEditingBookmark(null);
           refreshData();
         }}
@@ -1523,11 +1507,7 @@ export function MarklyWorkspace({
               }}
               onEditBookmark={(bm) => setEditingBookmark(bm)}
               onToggleFavorite={async (bm) => {
-                await fetch(`/api/bookmarks/${bm.id}`, {
-                  method: "PATCH",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ isFavorite: !bm.isFavorite }),
-                });
+                await bookmarksApi.update(bm.id, { isFavorite: !bm.isFavorite });
                 refreshData();
               }}
             />
@@ -1556,11 +1536,7 @@ export function MarklyWorkspace({
                   }}
                   onEditBookmark={(bm) => setEditingBookmark(bm)}
                   onToggleFavorite={async (bm) => {
-                    await fetch(`/api/bookmarks/${bm.id}`, {
-                      method: "PATCH",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ isFavorite: !bm.isFavorite }),
-                    });
+                    await bookmarksApi.update(bm.id, { isFavorite: !bm.isFavorite });
                     refreshData();
                   }}
                 />
@@ -2060,7 +2036,11 @@ export function MarklyWorkspace({
 
               {/* TanStack Table Section (Bottom Zone) */}
               <BookmarkTable
-                data={filteredBookmarks}
+                data={
+                  user && activeView !== "recent" && paginatedBookmarksQuery.data?.pages
+                    ? paginatedBookmarksQuery.data.pages.flatMap((p) => p.bookmarks)
+                    : filteredBookmarks
+                }
                 allBookmarks={bookmarks}
                 folders={folders}
                 onRefreshData={refreshData}
@@ -2081,6 +2061,18 @@ export function MarklyWorkspace({
                 onControlledViewModeChange={setFolderViewMode}
                 activeFolderId={activeFolderId}
                 activeView={activeView}
+                hasMore={Boolean(user && activeView !== "recent" && paginatedBookmarksQuery.hasNextPage)}
+                isLoadingMore={Boolean(paginatedBookmarksQuery.isFetchingNextPage)}
+                totalCount={
+                  user && activeView !== "recent"
+                    ? paginatedBookmarksQuery.data?.pages?.[0]?.totalCount
+                    : undefined
+                }
+                onLoadMore={() => {
+                  if (paginatedBookmarksQuery.hasNextPage) {
+                    paginatedBookmarksQuery.fetchNextPage();
+                  }
+                }}
               />
             </>
           )}

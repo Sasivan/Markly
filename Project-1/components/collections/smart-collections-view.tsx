@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { apiRequest, foldersApi, smartCollectionsApi } from "@/lib/api";
 import {
   Sparkles,
   Plus,
@@ -113,14 +114,13 @@ export function SmartCollectionsView({
     try {
       setLoading(true);
       setError(null);
-      const res = await fetch("/api/smart-collections");
-      const json = await res.json();
+      const json = await smartCollectionsApi.list();
       if (json.success && Array.isArray(json.collections)) {
         setCollections(json.collections);
         if (newId) {
           setSelectedCollectionId(newId);
         } else if (json.collections.length > 0 && !selectedCollectionId) {
-          setSelectedCollectionId(json.collections[0].id);
+          setSelectedCollectionId((json.collections[0] as any).id);
         }
       }
     } catch {
@@ -144,33 +144,28 @@ export function SmartCollectionsView({
 
     try {
       // 1. Create a real static folder
-      const res = await fetch("/api/folders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: `${selectedCollection.name} (Folder)`,
-          color: selectedCollection.color || "#8b5cf6",
-          icon: selectedCollection.icon || "Folder",
-        }),
+      const data = await foldersApi.create({
+        name: `${selectedCollection.name} (Folder)`,
+        color: selectedCollection.color || "#8b5cf6",
+        icon: selectedCollection.icon || "Folder",
       });
-      const data = await res.json();
-      if (!res.ok || !data.success || !data.folder) {
-        throw new Error(data.error || "Failed to create folder");
+      if (!data.success || !data.folder) {
+        throw new Error("Failed to create folder");
       }
+      const createdFolder = data.folder as { id: string };
 
       // 2. Copy matching bookmarks into the new folder
       const ids = matchingBookmarks.map((b) => b.id);
-      await fetch("/api/bookmarks/bulk", {
+      await apiRequest("/api/bookmarks/bulk", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           action: "copy",
           ids,
-          folderId: data.folder.id,
-        }),
+          folderId: createdFolder.id,
+        },
       });
 
-      setCreatedFolderId(data.folder.id);
+      setCreatedFolderId(createdFolder.id);
       setConvertSuccess(true);
       window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
       setTimeout(() => setConvertSuccess(false), 5000);
@@ -189,8 +184,7 @@ export function SmartCollectionsView({
   const executeDelete = async () => {
     if (!deleteTarget) return;
     try {
-      const res = await fetch(`/api/smart-collections?id=${deleteTarget.id}`, { method: "DELETE" });
-      const json = await res.json();
+      const json = await smartCollectionsApi.remove(deleteTarget.id);
       if (json.success) {
         setCollections((prev) => prev.filter((c) => c.id !== deleteTarget.id));
         if (selectedCollectionId === deleteTarget.id) {

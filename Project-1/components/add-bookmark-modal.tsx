@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { apiRequest, bookmarksApi, foldersApi } from "@/lib/api";
 import {
   Dialog,
   DialogContent,
@@ -159,16 +160,12 @@ export function AddBookmarkModal({
 
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch("/api/bookmarks", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: trimmed, checkDuplicateOnly: true }),
-        });
-        const d = await res.json();
+        const d = await bookmarksApi.checkDuplicate(trimmed);
         if (d.success && d.exists && d.bookmark) {
-          const folderObj = folders.find((f) => f.id === d.bookmark.folderId);
+          const existing = d.bookmark as any;
+          const folderObj = folders.find((f) => f.id === existing.folderId);
           setDuplicateWarning({
-            existingBookmark: d.bookmark,
+            existingBookmark: existing,
             folderName: folderObj ? folderObj.name : "Unsorted (Inbox)",
           });
         } else {
@@ -246,19 +243,17 @@ export function AddBookmarkModal({
     }
 
     try {
-      fetch("/api/folders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      foldersApi
+        .create({
           id: tempFolderId,
           name: folderName,
           parentId: optimisticFolder.parentId,
           icon: "folder",
           color: "#3b82f6",
-        }),
-      }).catch((err) => {
-        console.warn("Background folder save warning:", err);
-      });
+        })
+        .catch((err) => {
+          console.warn("Background folder save warning:", err);
+        });
     } catch {}
   };
 
@@ -372,11 +367,11 @@ export function AddBookmarkModal({
         Object.assign(headers, getAiRequestHeaders(user?.id));
       }
 
-      const res = await fetch("/api/scrape", {
+      const data = await apiRequest<any>("/api/scrape", {
         method: "POST",
         headers,
         signal: AbortSignal.timeout(4500),
-        body: JSON.stringify({
+        body: {
           url: trimmed,
           folderId: selectedFolderId || null,
           isFavorite,
@@ -387,10 +382,8 @@ export function AddBookmarkModal({
           forceDuplicate: force,
           customTitle: customTitle.trim() || undefined,
           customDescription: customDescription.trim() || undefined,
-        }),
+        },
       });
-
-      const data = await res.json();
 
       // Check if duplicate was detected
       if (data.isDuplicate) {
@@ -404,23 +397,18 @@ export function AddBookmarkModal({
 
       let finalBookmark = data.bookmark;
 
-      if (!res.ok || !data.success || !finalBookmark) {
+      if (!data.success || !finalBookmark) {
         // High-reliability fallback: save directly to database
-        const fbRes = await fetch("/api/bookmarks", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            url: trimmed,
-            title: customTitle.trim() || undefined,
-            description: customDescription.trim() || undefined,
-            folderId: selectedFolderId || null,
-            isFavorite,
-            isArchived: bookmarkStatus === "archived",
-            status: bookmarkStatus,
-            tagNames: parsedTags,
-          }),
+        const fbData = await bookmarksApi.create({
+          url: trimmed,
+          title: customTitle.trim() || undefined,
+          description: customDescription.trim() || undefined,
+          folderId: selectedFolderId || null,
+          isFavorite,
+          isArchived: bookmarkStatus === "archived",
+          status: bookmarkStatus,
+          tagNames: parsedTags,
         });
-        const fbData = await fbRes.json();
         if (fbData.success && fbData.bookmark) {
           finalBookmark = fbData.bookmark;
         } else {
@@ -475,24 +463,18 @@ export function AddBookmarkModal({
           .map((t) => t.trim().toLowerCase())
           .filter(Boolean);
 
-        const fbRes = await fetch("/api/bookmarks", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            url: trimmed,
-            title: customTitle.trim() || domain,
-            description: customDescription.trim() || "",
-            folderId: selectedFolderId || null,
-            isFavorite,
-            isArchived: bookmarkStatus === "archived",
-            status: bookmarkStatus,
-            tagNames: parsedTags,
-          }),
+        const fbData = await bookmarksApi.create({
+          url: trimmed,
+          title: customTitle.trim() || domain,
+          description: customDescription.trim() || "",
+          folderId: selectedFolderId || null,
+          isFavorite,
+          isArchived: bookmarkStatus === "archived",
+          status: bookmarkStatus,
+          tagNames: parsedTags,
         });
-
-        const fbData = await fbRes.json();
         if (fbData.success && fbData.bookmark) {
-          if (onBookmarkAdded) onBookmarkAdded(fbData.bookmark);
+          if (onBookmarkAdded) onBookmarkAdded(fbData.bookmark as any);
           setLoading(false);
           onOpenChange(false);
           return;

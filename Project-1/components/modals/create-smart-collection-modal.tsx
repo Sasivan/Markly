@@ -16,6 +16,7 @@ import { UniversalIconPicker } from "@/components/ui/universal-icon-picker";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
 import { ModalFormatControls } from "@/components/ui/modal-format-controls";
+import { smartCollectionsApi } from "@/lib/api";
 
 interface CreateSmartCollectionModalProps {
   isOpen: boolean;
@@ -112,19 +113,14 @@ export function CreateSmartCollectionModal({
 
     try {
       const rules = [{ field: ruleField, operator: "equals", value: ruleValue }];
-      const res = await fetch("/api/smart-collections", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          color,
-          icon,
-          rulesJson: JSON.stringify(rules),
-        }),
-      });
+      const data = (await smartCollectionsApi.create({
+        name: name.trim(),
+        color,
+        icon,
+        rulesJson: JSON.stringify(rules),
+      })) as any;
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
+      if (!data.success) {
         throw new Error(data.error || "Failed to create smart collection");
       }
 

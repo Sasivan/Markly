@@ -234,9 +234,8 @@ export function FolderTreeNodeComponent({
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              onClick={() => !isEditing && onSelect(node.id, hasChildren)}
               style={{ paddingLeft: `${depth * 14 + 6}px` }}
-              className={`group relative flex items-center gap-1.5 py-1 pr-2 rounded-md cursor-pointer transition-colors duration-150 ease-out text-xs ${
+              className={`group relative flex items-center gap-1.5 py-1 pr-2 rounded-md transition-colors duration-150 ease-out text-xs ${
                 isActive
                   ? "bg-accent font-medium text-accent-foreground"
                   : "hover:bg-accent/70 text-muted-foreground hover:text-foreground"
@@ -261,7 +260,7 @@ export function FolderTreeNodeComponent({
           }}
           aria-label={expanded ? `Collapse ${node.name}` : `Expand ${node.name}`}
           aria-expanded={expanded}
-          className={`h-4 w-4 rounded flex items-center justify-center hover:bg-background/60 text-muted-foreground transition-opacity ${
+          className={`relative z-10 h-4 w-4 rounded flex items-center justify-center hover:bg-background/60 text-muted-foreground transition-opacity ${
             hasChildren ? "opacity-100" : "opacity-0 group-hover:opacity-30 cursor-default"
           }`}
         >
@@ -289,18 +288,20 @@ export function FolderTreeNodeComponent({
             onBlur={handleRenameSubmit}
             onKeyDown={handleKeyDown}
             onClick={(e) => e.stopPropagation()}
-            className="flex-1 bg-background border border-primary px-1.5 py-0.5 text-xs rounded text-foreground focus:outline-none"
+            className="relative z-10 flex-1 bg-background border border-primary px-1.5 py-0.5 text-xs rounded text-foreground focus:outline-none"
           />
         ) : (
-          <span
+          <button
+            type="button"
+            onClick={() => onSelect(node.id, hasChildren)}
             onDoubleClick={(e) => {
               e.stopPropagation();
               setIsEditing(true);
             }}
-            className="truncate flex-1 font-medium"
+            className="truncate flex-1 font-medium text-left cursor-pointer rounded after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {node.name}
-          </span>
+            <span className="truncate">{node.name}</span>
+          </button>
         )}
 
         {/* Bookmark Count badge */}
@@ -312,7 +313,7 @@ export function FolderTreeNodeComponent({
 
         {/* Action Menu Trigger (...) & Quick Add Bookmark */}
         {!isEditing && (
-          <div className="flex items-center gap-0.5">
+          <div className="relative z-10 flex items-center gap-0.5">
             {onAddBookmarkToFolder && (
               <button
                 type="button"

@@ -301,14 +301,16 @@ export function HomeCustomWidgetRenderer(p: CustomWidgetRendererProps) {
             return (
               <div className={`grid ${densityClass} max-h-52 overflow-y-auto p-1.5 bg-secondary/15 rounded-lg border border-border/40`}>
                 {wallItems.map((bm) => (
-                  <div
+                  <button
+                    type="button"
                     key={bm.id}
                     onClick={() => p.onOpenPreview?.(bm)}
-                    className="p-1 rounded bg-card border border-border flex items-center justify-center cursor-pointer hover:border-primary transition-colors"
+                    className="p-1 rounded bg-card border border-border flex items-center justify-center cursor-pointer hover:border-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     title={`${bm.title} (${bm.domain})`}
+                    aria-label={`Preview ${bm.title} (${bm.domain})`}
                   >
                     <BookmarkIcon src={bm.iconUrl} alt={bm.title} domain={bm.domain} className="h-4 w-4 object-contain" />
-                  </div>
+                  </button>
                 ))}
               </div>
             );

@@ -211,6 +211,7 @@ export function CopyBookmarkModal({
             {searchQuery && (
               <button
                 type="button"
+                aria-label="Clear folder search"
                 onClick={() => setSearchQuery("")}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
               >
@@ -221,19 +222,20 @@ export function CopyBookmarkModal({
 
           <div className="max-h-52 overflow-y-auto rounded-md border border-border p-1.5 space-y-0.5 mk-scroll">
             {/* Unsorted Option */}
-            <div
+            <button
+              type="button"
               onClick={() => setSelectedFolderId(null)}
-              className={`flex items-center justify-between px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors ${selectedFolderId === null
+              className={`w-full text-left flex items-center justify-between px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selectedFolderId === null
                 ? "bg-primary/10 text-primary font-medium border border-primary/20"
                 : "hover:bg-secondary text-foreground"
                 }`}
             >
-              <div className="flex items-center gap-2">
+              <span className="flex items-center gap-2">
                 <FolderIconRenderer icon="inbox" className="h-4 w-4" />
                 <span>Unsorted (Inbox)</span>
-              </div>
+              </span>
               {selectedFolderId === null && <Check className="h-3.5 w-3.5 text-primary" />}
-            </div>
+            </button>
 
             <div className="h-px bg-border/60 my-1" />
 

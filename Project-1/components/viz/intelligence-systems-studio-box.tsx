@@ -203,7 +203,7 @@ export function IntelligenceSystemsStudioBox({
         intelConfig: intelConfigPayload,
       });
     }
-    setSavedPresetMsg("Pinned to Dashboard Home!");
+    setSavedPresetMsg("Pinned to dashboard home.");
     setTimeout(() => setSavedPresetMsg(null), 3000);
   };
 
@@ -329,6 +329,7 @@ export function IntelligenceSystemsStudioBox({
             <label className="mk-eyebrow block mb-1">Scope</label>
             <Select
               value={scope}
+              aria-label="Intelligence system scope"
               onChange={(e) => setScope(e.target.value as "all" | "favorites" | "recent")}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium"
             >
@@ -354,6 +355,7 @@ export function IntelligenceSystemsStudioBox({
               <label className="mk-eyebrow block mb-1">Graph Depth</label>
               <Select
                 value={graphDepth}
+                aria-label="Graph depth"
                 onChange={(e) => setGraphDepth(Number(e.target.value))}
                 className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium"
               >
@@ -370,6 +372,7 @@ export function IntelligenceSystemsStudioBox({
               <label className="mk-eyebrow block mb-1">Tag Sort</label>
               <Select
                 value={tagSort}
+                aria-label="Tag sort order"
                 onChange={(e) => setTagSort(e.target.value as "count" | "alpha")}
                 className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium"
               >
@@ -384,6 +387,7 @@ export function IntelligenceSystemsStudioBox({
               <label className="mk-eyebrow block mb-1">Wall Density</label>
               <Select
                 value={wallDensity}
+                aria-label="Wall density"
                 onChange={(e) => setWallDensity(e.target.value as "compact" | "standard" | "cozy")}
                 className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium"
               >

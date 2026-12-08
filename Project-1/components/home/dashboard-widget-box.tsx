@@ -372,14 +372,19 @@ export function DashboardWidgetBox(props: DashboardWidgetBoxProps) {
                 {icon}
               </div>
               <div
-                className="relative flex items-center gap-1.5 cursor-pointer select-text group/title max-w-72 sm:max-w-90"
-                onClick={state.toggleCollapsed}
+                className="relative flex items-center gap-1.5 select-text group/title max-w-72 sm:max-w-90"
                 onMouseEnter={handleTitleMouseEnter}
                 onMouseLeave={handleTitleMouseLeave}
               >
-                <h2 className="text-xs font-semibold text-foreground truncate group-hover/title:text-primary transition-colors">
-                  {title}
-                </h2>
+                <button
+                  type="button"
+                  onClick={state.toggleCollapsed}
+                  className="text-left cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-w-0"
+                >
+                  <h2 className="text-xs font-semibold text-foreground truncate group-hover/title:text-primary transition-colors">
+                    {title}
+                  </h2>
+                </button>
                 {badgeText !== undefined && (
                   <span className="text-3xs font-mono px-1.5 py-0.5 rounded bg-secondary text-muted-foreground border border-border/60 tabular-nums">
                     {badgeText}
@@ -470,6 +475,7 @@ export function DashboardWidgetBox(props: DashboardWidgetBoxProps) {
                 <button
                   type="button"
                   onClick={state.handleResetBoxDimensions}
+                  aria-label="Reset custom size"
                   className="h-6 w-6 rounded border border-border/60 hover:bg-secondary text-primary hover:text-foreground flex items-center justify-center cursor-pointer transition-colors shadow-surface"
                   title="Reset custom size"
                 >
@@ -481,6 +487,7 @@ export function DashboardWidgetBox(props: DashboardWidgetBoxProps) {
                 <button
                   type="button"
                   onClick={onViewAll}
+                  aria-label={viewAllLabel || "Open page"}
                   className="h-6 w-6 rounded hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
                   title={viewAllLabel || "Open page"}
                 >

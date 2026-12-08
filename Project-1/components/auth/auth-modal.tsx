@@ -79,7 +79,7 @@ export function AuthModal() {
       try {
         const data = await authApi.checkUsername(clean);
         if (data.available) {
-          setUsernameStatus({ state: "available", message: `@${clean} is available!` });
+          setUsernameStatus({ state: "available", message: `@${clean} is available` });
         } else {
           setUsernameStatus({
             state: "unavailable",
@@ -146,7 +146,7 @@ export function AuthModal() {
         if (!res.success) {
           setErrorMessage(res.error || "Failed to sign up.");
         } else {
-          setSuccessMessage("Account created successfully! Your library is now synced with Supabase.");
+          setSuccessMessage("Account created. Your library is now synced with Supabase.");
           setTimeout(() => {
             closeAuthModal();
           }, 1500);

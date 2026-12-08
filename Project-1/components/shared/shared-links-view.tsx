@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { EmptyState, ErrorState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   PageHeader,
   PageHeaderContent,
@@ -66,6 +68,8 @@ export function SharedLinksView({
   onSelectFolder,
 }: SharedLinksViewProps) {
   const [sharedList, setSharedList] = React.useState<SharedFolderRecord[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [importUrl, setImportUrl] = React.useState("");
@@ -76,6 +80,8 @@ export function SharedLinksView({
   // Load shared folders from real database table
   const loadSharedRecords = React.useCallback(async () => {
     if (typeof window === "undefined") return;
+    setLoading(true);
+    setLoadError(null);
     try {
       const data = await sharesApi.list();
       if (data.success && Array.isArray(data.shares)) {
@@ -93,8 +99,12 @@ export function SharedLinksView({
         setSharedList(records);
         return;
       }
+      setLoadError("Unable to load shared collections.");
     } catch (e) {
       clientLog.warn("Failed to load /api/shares", e);
+      setLoadError("Failed to load shared links. Please try again.");
+    } finally {
+      setLoading(false);
     }
     setSharedList([]);
   }, []);
@@ -193,7 +203,7 @@ export function SharedLinksView({
         }
       }
 
-      setImportStatus(`Success! Imported folder "${parsed.name}" with ${importedCount} links into your workspace.`);
+      setImportStatus(`Imported folder "${parsed.name}" with ${importedCount} links into your workspace.`);
       setImportUrl("");
       onRefreshData();
       window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
@@ -246,7 +256,7 @@ export function SharedLinksView({
             ]}
             onValueChange={(v) => setSelectedFolderToShare(v || "")}
           >
-            <SelectTrigger className="min-w-48 h-8 bg-card text-xs cursor-pointer">
+            <SelectTrigger aria-label="Select folder to share" className="min-w-48 h-8 bg-card text-xs cursor-pointer">
               <SelectValue placeholder="Select folder to share..." />
             </SelectTrigger>
             <SelectContent align="end">
@@ -369,22 +379,32 @@ export function SharedLinksView({
       </div>
 
       {/* Shared Collections Grid */}
-      {filteredRecords.length === 0 ? (
-        <div className="p-12 text-center rounded-xl border border-dashed border-border bg-card/50 space-y-3">
-          <div className="h-10 w-10 rounded-full bg-secondary text-muted-foreground flex items-center justify-center mx-auto">
-            <Share2 className="h-5 w-5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">
-              {sharedList.length === 0 ? "No Shared Collections Yet" : "No Matching Collections"}
-            </h3>
-            <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1">
-              {sharedList.length === 0
-                ? "Select any folder from the top dropdown to generate a public share link that others can view or clone."
-                : `No shared folders match "${searchQuery}".`}
-            </p>
-          </div>
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-36 rounded-xl" />
+          ))}
         </div>
+      ) : loadError ? (
+        <ErrorState
+          title="Could not load shared links"
+          description={loadError}
+          action={
+            <Button type="button" size="sm" variant="outline" onClick={loadSharedRecords} className="h-8 text-xs">
+              Retry
+            </Button>
+          }
+        />
+      ) : filteredRecords.length === 0 ? (
+        <EmptyState
+          icon={<Share2 className="h-4 w-4" />}
+          title={sharedList.length === 0 ? "No shared collections yet" : "No matching collections"}
+          description={
+            sharedList.length === 0
+              ? "Select any folder from the dropdown above to generate a read-only share link."
+              : `No shared folders match "${searchQuery}".`
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredRecords.map((item) => {

@@ -86,6 +86,7 @@ export function WidgetBoxLimitPopover({
                 const current = typeof activeLimit === "number" ? activeLimit : 4;
                 onSelectLimit(Math.max(1, current - 1));
               }}
+              aria-label="Decrease sites limit"
               className="h-7 w-7 rounded-md bg-secondary hover:bg-secondary/80 text-foreground flex items-center justify-center font-semibold text-sm cursor-pointer transition-colors border border-border/60"
               title="Decrease sites"
             >
@@ -93,6 +94,7 @@ export function WidgetBoxLimitPopover({
             </button>
             <input
               type="number"
+              aria-label="Custom sites limit"
               min={1}
               max={60}
               value={typeof activeLimit === "number" ? activeLimit : ""}
@@ -109,6 +111,7 @@ export function WidgetBoxLimitPopover({
                 const current = typeof activeLimit === "number" ? activeLimit : 4;
                 onSelectLimit(Math.min(60, current + 1));
               }}
+              aria-label="Increase sites limit"
               className="h-7 w-7 rounded-md bg-secondary hover:bg-secondary/80 text-foreground flex items-center justify-center font-semibold text-sm cursor-pointer transition-colors border border-border/60"
               title="Increase sites"
             >
@@ -124,6 +127,7 @@ export function WidgetBoxLimitPopover({
           </div>
           <input
             type="range"
+            aria-label="Sites limit slider"
             min={1}
             max={24}
             value={typeof activeLimit === "number" ? activeLimit : 4}

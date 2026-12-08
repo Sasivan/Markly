@@ -101,6 +101,7 @@ export const RESTORABLE_VIEWS: ReadonlyArray<WorkspaceView> = [
   "home",
   "all",
   "collections",
+  "visuals",
   "favorites",
   "recent",
   "unsorted",
@@ -110,6 +111,11 @@ export const RESTORABLE_VIEWS: ReadonlyArray<WorkspaceView> = [
   "insights",
   "database",
   "profile",
+  "feedback",
+  "shared",
+  "smart-collections",
+  "sessions",
+  "search",
 ];
 
 export function isRestorableView(v: string | null): v is WorkspaceView {

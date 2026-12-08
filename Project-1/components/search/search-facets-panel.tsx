@@ -173,13 +173,13 @@ export function SearchFacetsPanel({
                     onClick={() => onSelectFolderId(isSel ? null : f.folderId)}
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-2xs font-medium transition-colors cursor-pointer border ${
                       isSel
-                        ? "bg-emerald-500 text-white border-emerald-500 shadow-surface"
+                        ? "bg-emerald-700 text-white border-emerald-700 shadow-surface"
                         : "bg-secondary/60 text-muted-foreground hover:text-foreground border-border"
                     }`}
                   >
                     <FolderIconRenderer icon={f.folder?.icon} color={f.folder?.color} className="h-3 w-3" />
                     <span>{f.folder?.name}</span>
-                    <span className="text-3xs font-mono opacity-80">({f.count})</span>
+                    <span className="text-3xs font-mono">({f.count})</span>
                   </button>
                 );
               })}
@@ -217,7 +217,7 @@ export function SearchFacetsPanel({
                     }`}
                   >
                     <span>{d.domain}</span>
-                    <span className="opacity-80">({d.count})</span>
+                    <span>({d.count})</span>
                   </button>
                 );
               })}
@@ -255,7 +255,7 @@ export function SearchFacetsPanel({
                     }`}
                   >
                     <span>#{t.name}</span>
-                    <span className="opacity-80">({t.count})</span>
+                    <span>({t.count})</span>
                   </button>
                 );
               })}

@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
+import { ErrorState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { DEFAULT_ACCENT_COLOR, DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
 
 interface SharedBookmark {
@@ -232,7 +234,7 @@ export default function PublicSharePage() {
               {imported ? (
                 <>
                   <Check className="h-3.5 w-3.5" />
-                  <span>Added to Library! Opening...</span>
+                  <span>Added to library. Opening...</span>
                 </>
               ) : (
                 <>
@@ -256,24 +258,34 @@ export default function PublicSharePage() {
       {/* Main Container */}
       <main className="flex-1 max-w-5xl w-full mx-auto p-6 md:p-8 space-y-6">
         {loading ? (
-          <div className="py-24 text-center space-y-3">
-            <div className="h-8 w-8 mx-auto border-2 border-primary border-t-transparent rounded-full animate-spin" />
-            <p className="text-xs text-muted-foreground">Loading collection...</p>
+          <div className="space-y-4 py-6">
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <Skeleton key={i} className="h-36 rounded-xl" />
+              ))}
+            </div>
           </div>
         ) : loadError ? (
-          <div className="p-8 rounded-xl border border-border bg-card text-center space-y-3 max-w-lg mx-auto my-12 shadow-sm">
-            <div className="h-12 w-12 rounded-full bg-secondary text-muted-foreground flex items-center justify-center mx-auto">
-              <FolderIcon className="h-6 w-6" />
-            </div>
-            <h2 className="text-base font-semibold text-foreground">Collection Unavailable</h2>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              {loadError}
-            </p>
-            <div className="pt-2">
-              <Link href="/" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium">
-                Go to Markly Home
-              </Link>
-            </div>
+          <div className="max-w-lg mx-auto my-12">
+            <ErrorState
+              title="Collection unavailable"
+              description={loadError}
+              action={
+                <div className="flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => loadShare()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-foreground text-xs font-medium hover:bg-secondary cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                  <Link href="/" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium">
+                    Go to Markly Home
+                  </Link>
+                </div>
+              }
+            />
           </div>
         ) : isExpired ? (
           <div className="p-8 rounded-xl border border-destructive/30 bg-destructive/5 text-center space-y-3 max-w-lg mx-auto my-12">
@@ -371,7 +383,7 @@ export default function PublicSharePage() {
                 {imported ? (
                   <>
                     <Check className="h-3.5 w-3.5" />
-                    <span>Added to Library!</span>
+                    <span>Added to library</span>
                   </>
                 ) : (
                   <>

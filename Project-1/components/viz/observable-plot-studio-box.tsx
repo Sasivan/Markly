@@ -162,7 +162,7 @@ export function ObservablePlotStudioBox({
         plotConfig: currentPlotConfig,
       });
     }
-    setSavedPresetMsg("Pinned to Dashboard Home!");
+    setSavedPresetMsg("Pinned to dashboard home.");
     setTimeout(() => setSavedPresetMsg(null), 3000);
   };
 

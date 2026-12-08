@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_USER_ID, getRepository } from "@/server/db";
 import { MarklyWorkspace } from "@/components/markly-workspace";
+import { isRestorableView } from "@/components/workspace/workspace-types";
 import { isUserAdmin } from "@/server/auth/admin";
 import { log } from "@/server/log";
 import type { User } from "@supabase/supabase-js";
@@ -10,21 +11,8 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const cookieStore = await cookies();
-  const initialView = (cookieStore.get("markly_active_view")?.value || "home") as
-    | "home"
-    | "all"
-    | "collections"
-    | "favorites"
-    | "recent"
-    | "unsorted"
-    | "archive"
-    | "trash"
-    | "graph"
-    | "insights"
-    | "database"
-    | "profile"
-    | "feedback"
-    | "shared";
+  const rawView = cookieStore.get("markly_active_view")?.value || "home";
+  const initialView = isRestorableView(rawView) ? rawView : "home";
   const initialFolderId = cookieStore.get("markly_active_folder_id")?.value || null;
   const initialSidebarCollapsed =
     cookieStore.get("markly_sidebar_collapsed")?.value === "true";

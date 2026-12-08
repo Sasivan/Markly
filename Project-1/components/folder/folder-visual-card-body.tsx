@@ -263,20 +263,21 @@ export function FolderVisualCardBody({
                 <span>
                   {selectedEngagementTier.toUpperCase()} Sites ({activeTierBookmarks.length})
                 </span>
-                <button type="button" onClick={() => onSetEngagementTier(null)} className="text-muted-foreground hover:text-foreground">
+                <button type="button" onClick={() => onSetEngagementTier(null)} aria-label="Close tier preview" className="text-muted-foreground hover:text-foreground">
                   <X className="h-3 w-3" />
                 </button>
               </div>
               <div className="max-h-32 overflow-y-auto space-y-1">
                 {activeTierBookmarks.slice(0, 20).map((bm) => (
-                  <div
+                  <button
+                    type="button"
                     key={bm.id}
                     onClick={() => onOpenPreview?.(bm)}
-                    className="flex items-center justify-between p-1 rounded hover:bg-secondary cursor-pointer text-2xs"
+                    className="w-full text-left flex items-center justify-between p-1 rounded hover:bg-secondary cursor-pointer text-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="truncate">{bm.title}</span>
                     <span className="font-mono text-muted-foreground shrink-0">{bm.visitCount || 0} visits</span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -292,17 +293,19 @@ export function FolderVisualCardBody({
           </div>
           <div className="grid grid-cols-4 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2 max-h-56 overflow-y-auto p-1">
             {(typeof activeLimit === "number" ? bookmarks.slice(0, activeLimit) : bookmarks).map((bm) => (
-              <div
+              <button
+                type="button"
                 key={bm.id}
                 onClick={() => (onOpenPreview ? onOpenPreview(bm) : window.open(bm.url, "_blank"))}
-                className="p-2 rounded-lg border border-border bg-card hover:bg-secondary hover:border-primary/50 flex flex-col items-center justify-center gap-1 transition-colors group cursor-pointer"
+                className="p-2 rounded-lg border border-border bg-card hover:bg-secondary hover:border-primary/50 flex flex-col items-center justify-center gap-1 transition-colors group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={`${bm.title} (${bm.domain})`}
+                aria-label={`${bm.title} (${bm.domain})`}
               >
                 <BookmarkIcon src={bm.iconUrl} alt={bm.title} domain={bm.domain} className="h-6 w-6 rounded object-contain" />
                 <span className="text-3xs font-mono text-muted-foreground truncate w-full text-center">
                   {bm.domain.split(".")[0]}
                 </span>
-              </div>
+              </button>
             ))}
           </div>
         </div>

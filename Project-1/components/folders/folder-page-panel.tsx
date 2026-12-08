@@ -239,6 +239,7 @@ export function FolderPagePanel({
                 <button
                   type="button"
                   onClick={handleSaveName}
+                  aria-label="Save folder name"
                   className="h-7 w-7 rounded-md bg-primary text-white flex items-center justify-center hover:bg-primary cursor-pointer"
                   title="Save name"
                 >
@@ -250,6 +251,7 @@ export function FolderPagePanel({
                     setEditName(currentFolder.name);
                     setIsEditingName(false);
                   }}
+                  aria-label="Cancel renaming folder"
                   className="h-7 w-7 rounded-md bg-muted text-muted-foreground flex items-center justify-center hover:bg-muted/80 cursor-pointer"
                   title="Cancel"
                 >
@@ -323,6 +325,7 @@ export function FolderPagePanel({
             <Button
               size="sm"
               onClick={() => onAddBookmarkToFolder(currentFolder.id)}
+              aria-label={`Add new bookmark into ${currentFolder.name}`}
               className="h-8 w-8 p-0 bg-primary hover:bg-primary/90 text-primary-foreground font-medium cursor-pointer flex items-center justify-center shadow-surface rounded-lg"
               title={`Add new bookmark into ${currentFolder.name}`}
             >
@@ -333,6 +336,7 @@ export function FolderPagePanel({
             variant="outline"
             size="sm"
             onClick={handleOpenAllInTabs}
+            aria-label={`Open all ${includeSubfolders ? bookmarks.length : directBookmarksCount} links in browser tabs`}
             className="h-8 w-8 p-0 cursor-pointer border-border hover:bg-secondary text-foreground shadow-surface flex items-center justify-center"
             title={`Open all ${includeSubfolders ? bookmarks.length : directBookmarksCount} links in browser tabs`}
           >

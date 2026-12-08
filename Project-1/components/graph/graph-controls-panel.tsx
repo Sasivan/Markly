@@ -84,7 +84,7 @@ export function GraphControlsPanel({
             <SlidersHorizontal className="h-4 w-4 text-primary" />
             <span>Graph Settings &amp; Tools</span>
           </div>
-          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground p-1 rounded-md transition-colors" title="Collapse Panel">
+          <button type="button" onClick={onClose} aria-label="Collapse graph panel" className="text-muted-foreground hover:text-foreground p-1 rounded-md transition-colors" title="Collapse Panel">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -95,13 +95,14 @@ export function GraphControlsPanel({
             <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-2.5" />
             <input
               type="text"
+              aria-label="Find and highlight graph nodes"
               placeholder="Type to search in graph..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full h-8 pl-8 pr-7 rounded-md border border-border bg-secondary text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
             />
             {searchQuery && (
-              <button type="button" onClick={() => setSearchQuery("")} className="absolute right-2 top-2 text-muted-foreground hover:text-foreground">
+              <button type="button" aria-label="Clear graph search" onClick={() => setSearchQuery("")} className="absolute right-2 top-2 text-muted-foreground hover:text-foreground">
                 <X className="h-3 w-3" />
               </button>
             )}
@@ -159,7 +160,7 @@ export function GraphControlsPanel({
               ]}
               onValueChange={(v) => v && setSelectedFolderFilter(v)}
             >
-              <SelectTrigger size="sm" className="w-full h-7 text-xs bg-background cursor-pointer">
+              <SelectTrigger size="sm" aria-label="Filter to folder" className="w-full h-7 text-xs bg-background cursor-pointer">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="start">
@@ -196,7 +197,7 @@ export function GraphControlsPanel({
               ]}
               onValueChange={(v) => v && setColorScheme(v as "default" | "folder" | "recency" | "status")}
             >
-              <SelectTrigger size="sm" className="w-full h-7 text-xs bg-background cursor-pointer">
+              <SelectTrigger size="sm" aria-label="Color scheme" className="w-full h-7 text-xs bg-background cursor-pointer">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="start">
@@ -226,7 +227,7 @@ export function GraphControlsPanel({
               ]}
               onValueChange={(v) => v && setNodeShape(v as "circle" | "square" | "diamond" | "hexagon" | "by-type")}
             >
-              <SelectTrigger size="sm" className="w-full h-7 text-xs bg-background cursor-pointer">
+              <SelectTrigger size="sm" aria-label="Node shapes" className="w-full h-7 text-xs bg-background cursor-pointer">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="start">
@@ -248,6 +249,7 @@ export function GraphControlsPanel({
             </div>
             <input
               type="range"
+              aria-label="Dot size scale"
               min="0.6"
               max="2.0"
               step="0.1"
@@ -287,6 +289,7 @@ export function GraphControlsPanel({
             </div>
             <input
               type="range"
+              aria-label="Node spacing force"
               min="20"
               max="100"
               value={nodeSpacing}
@@ -302,6 +305,7 @@ export function GraphControlsPanel({
             </div>
             <input
               type="range"
+              aria-label="Link distance"
               min="40"
               max="160"
               value={linkDistance}

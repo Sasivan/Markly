@@ -350,6 +350,7 @@ export function Sidebar(props: SidebarProps) {
                 type="button"
                 onClick={signOut}
                 title="Sign out of Markly"
+                aria-label="Sign out of Markly"
                 className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer transition-colors flex-shrink-0"
               >
                 <LogOut className="h-3.5 w-3.5" />

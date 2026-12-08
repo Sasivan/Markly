@@ -135,6 +135,7 @@ export function FeedbackTicketCard({
             <button
               type="button"
               onClick={onRequestDelete}
+              aria-label="Permanently delete ticket"
               className="h-6 w-6 rounded flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer transition-colors ml-1"
               title="Permanently delete ticket"
             >

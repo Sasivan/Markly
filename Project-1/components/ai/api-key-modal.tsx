@@ -124,7 +124,7 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
         setIsSaved(true);
         setTestStatus({
           success: true,
-          message: `Google Gemini (${effectiveModel}) configured and saved in your browser!`,
+          message: `Google Gemini (${effectiveModel}) configured and saved in your browser.`,
         });
 
         if (closeImmediately) {
@@ -191,7 +191,7 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
       if (data.candidates?.[0]?.content?.parts?.[0]?.text) {
         setTestStatus({
           success: true,
-          message: `Verified! Google Gemini API key is valid and connected to ${cleanModel}.`,
+          message: `Verified. Google Gemini API key is valid and connected to ${cleanModel}.`,
         });
         handleSave(false);
       } else {

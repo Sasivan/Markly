@@ -267,6 +267,7 @@ export function DicebearAvatarModal({
                   variant="outline"
                   size="sm"
                   onClick={handleRandomize}
+                  aria-label="Generate a random seed"
                   className="h-8 px-2.5 text-xs gap-1.5 flex-shrink-0"
                   title="Generate a random seed"
                 >
@@ -316,20 +317,21 @@ export function DicebearAvatarModal({
               onChange={handleFileUpload}
             />
 
-            <div
+            <button
+              type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="border border-dashed border-border hover:border-primary/60 rounded-md p-5 text-center cursor-pointer transition-colors bg-secondary/30 hover:bg-secondary/50 group"
+              className="w-full border border-dashed border-border hover:border-primary/60 rounded-md p-5 text-center cursor-pointer transition-colors bg-secondary/30 hover:bg-secondary/50 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <div className="h-9 w-9 rounded-md bg-secondary text-foreground mx-auto flex items-center justify-center mb-2 border border-border">
+              <span className="h-9 w-9 rounded-md bg-secondary text-foreground mx-auto flex items-center justify-center mb-2 border border-border">
                 <Upload className="h-4 w-4" />
-              </div>
-              <p className="text-xs font-medium text-foreground">
+              </span>
+              <span className="block text-xs font-medium text-foreground">
                 Click to browse and upload an image
-              </p>
-              <p className="text-xs text-muted-foreground font-mono mt-0.5">
+              </span>
+              <span className="block text-xs text-muted-foreground font-mono mt-0.5">
                 Supports PNG, JPG, GIF, WebP, or SVG (max 5MB)
-              </p>
-            </div>
+              </span>
+            </button>
 
             {uploadError && (
               <p className="text-xs text-destructive font-medium bg-destructive/10 p-2 rounded-lg border border-destructive/20 mk-fade-in">

@@ -139,6 +139,7 @@ export function SearchResultsView({
         <div className="relative flex items-center">
           <Search className="absolute left-3.5 h-4 w-4 text-muted-foreground pointer-events-none" />
           <Input
+            aria-label="Search bookmarks query"
             value={s.searchInput}
             onChange={(e) => {
               s.setSearchInput(e.target.value);
@@ -155,6 +156,7 @@ export function SearchResultsView({
           {s.searchInput && (
             <button
               type="button"
+              aria-label="Clear search query"
               onClick={() => {
                 s.setSearchInput("");
                 onQueryChange?.("");
@@ -192,7 +194,7 @@ export function SearchResultsView({
                   >
                     <span>{p.name}</span>
                     {snap?.query && (
-                      <span className="text-3xs opacity-75 font-mono">({snap.query})</span>
+                      <span className="text-3xs font-mono">({snap.query})</span>
                     )}
                   </button>
                 );
@@ -236,7 +238,7 @@ export function SearchResultsView({
               ]}
               onValueChange={(v) => v && s.setCoverStyle(v as CardCoverStyle)}
             >
-              <SelectTrigger size="sm" className="h-7 bg-card text-xs font-medium cursor-pointer" title="Card Cover Style">
+              <SelectTrigger size="sm" aria-label="Card cover style" className="h-7 bg-card text-xs font-medium cursor-pointer" title="Card Cover Style">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="end">
@@ -288,7 +290,7 @@ export function SearchResultsView({
             ]}
             onValueChange={(v) => v && s.setSortBy(v as SearchSortBy)}
           >
-            <SelectTrigger size="sm" className="h-7 bg-card text-xs font-medium cursor-pointer" title="Sort search results">
+            <SelectTrigger size="sm" aria-label="Sort search results" className="h-7 bg-card text-xs font-medium cursor-pointer" title="Sort search results">
               <SelectValue />
             </SelectTrigger>
             <SelectContent align="end">

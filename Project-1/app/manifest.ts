@@ -12,8 +12,14 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: APP_SHELL_META.manifestTheme,
     icons: [
       {
-        src: "/favicon.ico",
+        src: "/favicon.svg",
         sizes: "any",
+        type: "image/svg+xml",
+        purpose: "any",
+      },
+      {
+        src: "/favicon.ico",
+        sizes: "48x48",
         type: "image/x-icon",
       },
     ],

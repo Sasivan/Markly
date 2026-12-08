@@ -249,8 +249,9 @@ export function VisualsPageView({
                 )}
 
                 <div className="space-y-1">
-                  <label className="mk-eyebrow block">Node Exploration Depth: {s.graphDepth}</label>
+                  <label htmlFor="visuals-graph-depth-range" className="mk-eyebrow block">Node Exploration Depth: {s.graphDepth}</label>
                   <input
+                    id="visuals-graph-depth-range"
                     type="range"
                     min={1}
                     max={4}

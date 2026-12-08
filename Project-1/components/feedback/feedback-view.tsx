@@ -114,7 +114,7 @@ export function FeedbackView({}: FeedbackViewProps) {
         setFormError("Failed to submit feedback.");
         return;
       }
-      setFormSuccess("Thank you! Your feedback has been sent directly to our team.");
+      setFormSuccess("Thank you. Your feedback has been sent to our team.");
       setTitle("");
       setMessage("");
       setCategory("general");
@@ -466,7 +466,7 @@ export function FeedbackView({}: FeedbackViewProps) {
                   ? "You have no closed or resolved tickets yet."
                   : userTab === "active"
                   ? "You have no active pending tickets."
-                  : "You haven't submitted any feedback yet. We'd love to hear your thoughts!"}
+                  : "You haven't submitted any feedback yet."}
               </p>
             </div>
           ) : (

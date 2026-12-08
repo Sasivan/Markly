@@ -3,8 +3,9 @@
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
-import { bookmarksApi, foldersApi } from "@/lib/api";
+import { bookmarksApi, foldersApi, recycleBinApi } from "@/lib/api";
 import { clientLog } from "@/lib/logger";
+import { toast } from "@/components/ui/toast";
 import { queryKeys } from "@/lib/queries";
 import type { Folder as FolderType, FolderTreeNode, BookmarkWithDetails } from "@/server/db/schema";
 import { buildTreeFromFolders, type WorkspaceView } from "./workspace-types";
@@ -266,20 +267,58 @@ export function useWorkspaceMutations({
 
   const handleDeleteBookmarkOptimistic = React.useCallback(
     async (id: string) => {
+      const removed = bookmarks.find((b) => b.id === id);
       setBookmarks((prev) => prev.filter((b) => b.id !== id));
-      if (!userId) return;
+
+      const showUndoToast = () => {
+        if (!removed) return;
+        toast.add({
+          title: "Bookmark moved to recycle bin",
+          description: removed.title,
+          type: "info",
+          actionProps: {
+            children: "Undo",
+            onClick: async () => {
+              setBookmarks((prev) => (prev.some((b) => b.id === id) ? prev : [removed, ...prev]));
+              if (userId) {
+                try {
+                  const listRes = await recycleBinApi.list();
+                  const entry = (listRes.items || []).find((it) => it.itemId === id);
+                  if (entry) {
+                    await recycleBinApi.restore(entry.id);
+                    await queryClient.invalidateQueries({ queryKey: queryKeys.bookmarksRoot() });
+                    window.dispatchEvent(new CustomEvent("markly-recycle-bin-updated"));
+                  } else {
+                    refreshData();
+                  }
+                } catch {
+                  refreshData();
+                }
+              }
+              toast.add({ title: "Bookmark restored", description: removed.title, type: "success" });
+            },
+          },
+        });
+      };
+
+      if (!userId) {
+        showUndoToast();
+        return;
+      }
       try {
         await bookmarksApi.remove(id);
         await queryClient.invalidateQueries({ queryKey: queryKeys.bookmarksRoot() });
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("markly-recycle-bin-updated"));
         }
+        showUndoToast();
       } catch (err) {
         clientLog.error("Delete bookmark error:", err);
+        toast.add({ title: "Could not delete bookmark", description: "Restoring previous list.", type: "error" });
         refreshData();
       }
     },
-    [userId, queryClient, refreshData, setBookmarks]
+    [bookmarks, userId, queryClient, refreshData, setBookmarks]
   );
 
   const handleToggleFavoriteOptimistic = React.useCallback(
@@ -316,17 +355,54 @@ export function useWorkspaceMutations({
 
   const handleMoveBookmarkOptimistic = React.useCallback(
     async (bookmarkId: string, folderId: string | null) => {
+      const previous = bookmarks.find((b) => b.id === bookmarkId);
+      const previousFolderId = previous?.folderId ?? null;
+      const targetFolderName = folderId
+        ? folders.find((f) => f.id === folderId)?.name || "selected folder"
+        : "Unsorted";
+
       setBookmarks((prev) => prev.map((b) => (b.id === bookmarkId ? { ...b, folderId } : b)));
-      if (!userId) return;
+
+      const showMoveToast = () => {
+        if (!previous || previousFolderId === folderId) return;
+        toast.add({
+          title: `Moved to ${targetFolderName}`,
+          description: previous.title,
+          type: "info",
+          actionProps: {
+            children: "Undo",
+            onClick: async () => {
+              setBookmarks((prev) =>
+                prev.map((b) => (b.id === bookmarkId ? { ...b, folderId: previousFolderId } : b))
+              );
+              if (userId) {
+                try {
+                  await bookmarksApi.update(bookmarkId, { folderId: previousFolderId });
+                  await queryClient.invalidateQueries({ queryKey: queryKeys.bookmarksRoot() });
+                } catch {
+                  refreshData();
+                }
+              }
+            },
+          },
+        });
+      };
+
+      if (!userId) {
+        showMoveToast();
+        return;
+      }
       try {
         await bookmarksApi.update(bookmarkId, { folderId });
         await queryClient.invalidateQueries({ queryKey: queryKeys.bookmarksRoot() });
+        showMoveToast();
       } catch (e) {
         clientLog.error("Move bookmark error:", e);
+        toast.add({ title: "Could not move bookmark", description: "Reverting change.", type: "error" });
         refreshData();
       }
     },
-    [userId, queryClient, refreshData, setBookmarks]
+    [bookmarks, folders, userId, queryClient, refreshData, setBookmarks]
   );
 
   const runBulkAction = React.useCallback(
@@ -357,19 +433,83 @@ export function useWorkspaceMutations({
   const handleBulkDeleteBookmarksOptimistic = React.useCallback(
     async (ids: string[]) => {
       const idSet = new Set(ids);
+      const removedList = bookmarks.filter((b) => idSet.has(b.id));
       await runBulkAction("delete", ids, {}, (prev) => prev.filter((b) => !idSet.has(b.id)));
+      if (removedList.length > 0) {
+        toast.add({
+          title: `${removedList.length} ${removedList.length === 1 ? "bookmark" : "bookmarks"} deleted`,
+          description: "Moved to recycle bin.",
+          type: "info",
+          actionProps: {
+            children: "Undo",
+            onClick: async () => {
+              setBookmarks((prev) => {
+                const existing = new Set(prev.map((b) => b.id));
+                return [...removedList.filter((b) => !existing.has(b.id)), ...prev];
+              });
+              if (userId) {
+                try {
+                  const listRes = await recycleBinApi.list();
+                  const entries = (listRes.items || []).filter((it) => idSet.has(it.itemId));
+                  await Promise.all(entries.map((entry) => recycleBinApi.restore(entry.id)));
+                  await queryClient.invalidateQueries({ queryKey: queryKeys.bookmarksRoot() });
+                  window.dispatchEvent(new CustomEvent("markly-recycle-bin-updated"));
+                } catch {
+                  refreshData();
+                }
+              }
+            },
+          },
+        });
+      }
     },
-    [runBulkAction]
+    [bookmarks, queryClient, refreshData, runBulkAction, setBookmarks, userId]
   );
 
   const handleBulkMoveBookmarksOptimistic = React.useCallback(
     async (ids: string[], folderId: string | null) => {
       const idSet = new Set(ids);
+      const previousFolders = new Map(
+        bookmarks.filter((b) => idSet.has(b.id)).map((b) => [b.id, b.folderId ?? null])
+      );
+      const targetName = folderId
+        ? folders.find((f) => f.id === folderId)?.name || "selected folder"
+        : "Unsorted";
+
       await runBulkAction("move", ids, { folderId }, (prev) =>
         prev.map((b) => (idSet.has(b.id) ? { ...b, folderId } : b))
       );
+
+      if (ids.length > 0) {
+        toast.add({
+          title: `${ids.length} ${ids.length === 1 ? "bookmark" : "bookmarks"} moved to ${targetName}`,
+          type: "info",
+          actionProps: {
+            children: "Undo",
+            onClick: async () => {
+              setBookmarks((prev) =>
+                prev.map((b) =>
+                  previousFolders.has(b.id) ? { ...b, folderId: previousFolders.get(b.id) ?? null } : b
+                )
+              );
+              if (userId) {
+                try {
+                  await Promise.all(
+                    Array.from(previousFolders.entries()).map(([bId, prevFolder]) =>
+                      bookmarksApi.update(bId, { folderId: prevFolder })
+                    )
+                  );
+                  await queryClient.invalidateQueries({ queryKey: queryKeys.bookmarksRoot() });
+                } catch {
+                  refreshData();
+                }
+              }
+            },
+          },
+        });
+      }
     },
-    [runBulkAction]
+    [bookmarks, folders, queryClient, refreshData, runBulkAction, setBookmarks, userId]
   );
 
   const handleBulkFavoriteBookmarksOptimistic = React.useCallback(

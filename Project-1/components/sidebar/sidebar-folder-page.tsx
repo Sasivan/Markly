@@ -134,32 +134,35 @@ export function SidebarFolderPage({
         </div>
 
         <div
-          onClick={() => {
-            onSelectFolder(null);
-            onSelectView("unsorted");
-          }}
-          className={`group flex items-center justify-between gap-1.5 py-1.5 px-2 rounded-lg cursor-pointer transition-colors text-xs ${
+          className={`relative group flex items-center justify-between gap-1.5 py-1.5 px-2 rounded-lg transition-colors text-xs ${
             activeView === "unsorted" && !activeFolderId
               ? "bg-accent font-medium text-accent-foreground"
               : "hover:bg-accent/70 text-muted-foreground hover:text-foreground"
           }`}
           title="Permanent folder for uncategorized bookmarks"
         >
-          <div className="flex items-center gap-1.5 truncate">
+          <button
+            type="button"
+            onClick={() => {
+              onSelectFolder(null);
+              onSelectView("unsorted");
+            }}
+            className="flex items-center gap-1.5 truncate flex-1 text-left cursor-pointer rounded after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <FolderIconRenderer icon={unsortedIcon} color={unsortedColor} className="h-4 w-4 flex-shrink-0" />
             <span className="truncate font-medium">{unsortedName}</span>
-          </div>
-          <div className="flex items-center gap-1">
+          </button>
+          <div className="relative z-10 flex items-center gap-1">
             {unsortedCount !== undefined && unsortedCount > 0 && (
               <span className="text-xs text-muted-foreground font-mono tabular-nums">{unsortedCount}</span>
             )}
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
+              aria-label="Edit unsorted collection"
+              onClick={() => {
                 if (unsortedFolder) onCustomizeFolder(unsortedFolder);
               }}
-              className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition-opacity"
+              className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition-opacity"
               title="Edit Unsorted Name & Icon"
             >
               <Edit2 className="h-3 w-3" />

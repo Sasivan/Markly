@@ -44,19 +44,17 @@ function TreeFolderRow({
   return (
     <div className="select-none">
       <div
-        className="group flex items-center justify-between py-2 px-3 rounded-lg hover:bg-accent cursor-pointer transition-colors"
+        className="relative group flex items-center justify-between py-2 px-3 rounded-lg hover:bg-accent transition-colors"
         style={{ paddingLeft: `${Math.max(12, depth * 22 + 12)}px` }}
-        onClick={() => onSelectFolder(node.id, childCount > 0)}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           {childCount > 0 ? (
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsOpen(!isOpen);
-              }}
-              className="h-5 w-5 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer transition-colors"
+              aria-label={isOpen ? `Collapse ${node.name}` : `Expand ${node.name}`}
+              aria-expanded={isOpen}
+              onClick={() => setIsOpen(!isOpen)}
+              className="relative z-10 h-5 w-5 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer transition-colors"
             >
               {isOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
             </button>
@@ -71,7 +69,11 @@ function TreeFolderRow({
             <FolderIconRenderer icon={node.icon} color={node.color} className="h-3.5 w-3.5" />
           </div>
 
-          <div className="flex items-center gap-2 truncate">
+          <button
+            type="button"
+            onClick={() => onSelectFolder(node.id, childCount > 0)}
+            className="flex items-center gap-2 truncate flex-1 text-left cursor-pointer rounded after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <span className="text-xs font-medium text-foreground group-hover:text-primary truncate">{node.name}</span>
             <Badge variant="secondary" className="text-xs font-mono tabular-nums px-1.5 py-0 bg-secondary text-foreground border border-border">
               {bookmarkCount} {bookmarkCount === 1 ? "site" : "sites"}
@@ -81,13 +83,14 @@ function TreeFolderRow({
                 ({childCount} {childCount === 1 ? "subfolder" : "subfolders"})
               </span>
             )}
-          </div>
+          </button>
         </div>
 
-        <div className="flex items-center gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+        <div className="relative z-10 flex items-center gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
           {onShareFolder && (
             <button
               type="button"
+              aria-label={`Share ${node.name}`}
               onClick={() => onShareFolder(node)}
               className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-secondary cursor-pointer transition-colors"
               title="Share Public Collection"
@@ -97,6 +100,7 @@ function TreeFolderRow({
           )}
           <button
             type="button"
+            aria-label={`Edit ${node.name}`}
             onClick={() => onEditCollection(node)}
             className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer"
             title="Edit"
@@ -288,22 +292,26 @@ export function CollectionTreeView({
 }: CollectionViewSharedProps) {
   return (
     <div className="rounded-xl border border-border bg-card p-3 shadow-surface space-y-1">
-      <div onClick={() => onSelectView?.("unsorted")} className="group flex items-center justify-between py-2 px-3 rounded-lg hover:bg-accent cursor-pointer transition-colors">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="relative group flex items-center justify-between py-2 px-3 rounded-lg hover:bg-accent transition-colors">
+        <button
+          type="button"
+          onClick={() => onSelectView?.("unsorted")}
+          className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer rounded after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <span className="w-5" />
-          <div className="h-7 w-7 rounded-lg flex items-center justify-center text-sm shadow-surface shrink-0" style={{ backgroundColor: `${unsortedFolder.color}20` }}>
+          <span className="h-7 w-7 rounded-lg flex items-center justify-center text-sm shadow-surface shrink-0" style={{ backgroundColor: `${unsortedFolder.color}20` }}>
             <FolderIconRenderer icon={unsortedFolder.icon} color={unsortedFolder.color} className="h-3.5 w-3.5" />
-          </div>
-          <div className="flex items-center gap-2 truncate">
+          </span>
+          <span className="flex items-center gap-2 truncate">
             <span className="text-xs font-semibold text-foreground truncate">{unsortedFolder.name}</span>
             <Badge variant="outline" className="text-xs px-1.5 py-0 border-border text-muted-foreground">Inbox</Badge>
             <Badge variant="secondary" className="text-xs font-mono tabular-nums px-1.5 py-0 bg-secondary text-foreground border border-border">
               {unsortedCount} {unsortedCount === 1 ? "site" : "sites"}
             </Badge>
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
-          <button type="button" onClick={() => onEditCollection(unsortedFolder)} className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer" title="Edit">
+          </span>
+        </button>
+        <div className="relative z-10 flex items-center gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
+          <button type="button" aria-label={`Edit ${unsortedFolder.name}`} onClick={() => onEditCollection(unsortedFolder)} className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer" title="Edit">
             <Edit2 className="h-3 w-3" />
           </button>
           <button type="button" onClick={() => onSelectView?.("unsorted")} className="h-7 px-2 rounded-md border border-border text-xs font-medium flex items-center gap-1 text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
@@ -438,23 +446,27 @@ export function CollectionCompactView({
 }: CollectionViewSharedProps) {
   return (
     <div className="rounded-lg border border-border bg-card divide-y divide-border/60 overflow-hidden">
-      <div onClick={() => onSelectView?.("unsorted")} className="p-3 flex items-center justify-between gap-3 hover:bg-secondary/50 cursor-pointer transition-colors">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="h-8 w-8 rounded-md flex items-center justify-center text-sm shrink-0" style={{ backgroundColor: `${unsortedFolder.color}20` }}>
+      <div className="relative p-3 flex items-center justify-between gap-3 hover:bg-secondary/50 transition-colors">
+        <button
+          type="button"
+          onClick={() => onSelectView?.("unsorted")}
+          className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer rounded after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="h-8 w-8 rounded-md flex items-center justify-center text-sm shrink-0" style={{ backgroundColor: `${unsortedFolder.color}20` }}>
             <FolderIconRenderer icon={unsortedFolder.icon} color={unsortedFolder.color} className="h-4 w-4" />
-          </div>
-          <div className="truncate">
-            <div className="flex items-center gap-2">
+          </span>
+          <span className="block truncate">
+            <span className="flex items-center gap-2">
               <span className="text-xs font-semibold text-foreground truncate">{unsortedFolder.name}</span>
               <Badge variant="outline" className="text-xs px-1.5 py-0 border-border text-muted-foreground font-mono">Inbox</Badge>
-            </div>
-            <div className="text-xs text-muted-foreground font-mono mt-0.5">
+            </span>
+            <span className="block text-xs text-muted-foreground font-mono mt-0.5">
               {unsortedCount} {unsortedCount === 1 ? "site" : "sites"}
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-          <button type="button" onClick={() => onEditCollection(unsortedFolder)} className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer transition-colors" title="Edit">
+            </span>
+          </span>
+        </button>
+        <div className="relative z-10 flex items-center gap-1.5 shrink-0">
+          <button type="button" aria-label={`Edit ${unsortedFolder.name}`} onClick={() => onEditCollection(unsortedFolder)} className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer transition-colors" title="Edit">
             <Edit2 className="h-3.5 w-3.5" />
           </button>
           <button type="button" onClick={() => onSelectView?.("unsorted")} className="h-7 px-2.5 rounded-md border border-border text-xs font-medium flex items-center gap-1 text-foreground hover:bg-secondary cursor-pointer transition-colors">
@@ -468,14 +480,21 @@ export function CollectionCompactView({
         const childCount = rootNode.children?.length || 0;
         const bookmarkCount = rootNode.totalDescendantBookmarkCount || rootNode.bookmarkCount || 0;
         return (
-          <div key={rootNode.id} onClick={() => onSelectFolder(rootNode.id, childCount > 0)} className="p-3 flex items-center justify-between gap-3 hover:bg-secondary/50 cursor-pointer transition-colors">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="h-8 w-8 rounded-md flex items-center justify-center text-sm shrink-0" style={{ backgroundColor: `${rootNode.color}20` }}>
+          <div
+            key={rootNode.id}
+            className="relative p-3 flex items-center justify-between gap-3 hover:bg-secondary/50 transition-colors"
+          >
+            <button
+              type="button"
+              onClick={() => onSelectFolder(rootNode.id, childCount > 0)}
+              className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer rounded after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="h-8 w-8 rounded-md flex items-center justify-center text-sm shrink-0" style={{ backgroundColor: `${rootNode.color}20` }}>
                 <FolderIconRenderer icon={rootNode.icon} color={rootNode.color} className="h-4 w-4" />
-              </div>
-              <div className="truncate">
-                <div className="text-xs font-semibold text-foreground truncate hover:text-primary transition-colors">{rootNode.name}</div>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono mt-0.5">
+              </span>
+              <span className="block truncate">
+                <span className="block text-xs font-semibold text-foreground truncate hover:text-primary transition-colors">{rootNode.name}</span>
+                <span className="flex items-center gap-2 text-xs text-muted-foreground font-mono mt-0.5">
                   <span>{bookmarkCount} {bookmarkCount === 1 ? "site" : "sites"}</span>
                   {childCount > 0 && (
                     <>
@@ -483,16 +502,16 @@ export function CollectionCompactView({
                       <span>{childCount} {childCount === 1 ? "subfolder" : "subfolders"}</span>
                     </>
                   )}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                </span>
+              </span>
+            </button>
+            <div className="relative z-10 flex items-center gap-1.5 shrink-0">
               {onShareFolder && (
-                <button type="button" onClick={() => onShareFolder(rootNode)} className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-secondary cursor-pointer transition-colors" title="Share public collection link">
+                <button type="button" aria-label={`Share ${rootNode.name}`} onClick={() => onShareFolder(rootNode)} className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-secondary cursor-pointer transition-colors" title="Share public collection link">
                   <Share2 className="h-3.5 w-3.5" />
                 </button>
               )}
-              <button type="button" onClick={() => onEditCollection(rootNode)} className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer transition-colors" title="Edit">
+              <button type="button" aria-label={`Edit ${rootNode.name}`} onClick={() => onEditCollection(rootNode)} className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer transition-colors" title="Edit">
                 <Edit2 className="h-3.5 w-3.5" />
               </button>
               <button type="button" onClick={() => onSelectFolder(rootNode.id, childCount > 0)} className="h-7 px-2.5 rounded-md border border-border text-xs font-medium flex items-center gap-1 text-foreground hover:bg-secondary cursor-pointer transition-colors">

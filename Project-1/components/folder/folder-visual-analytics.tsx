@@ -166,6 +166,7 @@ export function FolderVisualAnalytics({
           <button
             type="button"
             onClick={s.handleAddTab}
+            aria-label="Add a new visual tab"
             className="h-7 w-7 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer transition-colors border border-border/60"
             title="Add a new visual tab"
           >

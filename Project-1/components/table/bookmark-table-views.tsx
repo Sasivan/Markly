@@ -35,23 +35,16 @@ export function BookmarkListView({
             data-bookmark-index={index}
             draggable={true}
             onDragStart={(e) => handleBookmarkDragStart(e, bm.id)}
-            onClick={() => {
-              setFocusedIndex(index);
-              if (onOpenPreview) onOpenPreview(bm);
-              else recordVisit(bm);
-            }}
-            className={`flex items-center justify-between px-3.5 py-2.5 hover:bg-accent/45 text-xs group transition-colors cursor-pointer ${
+            className={`relative flex items-center justify-between px-3.5 py-2.5 hover:bg-accent/45 text-xs group transition-colors ${
               focusedIndex === index ? "bg-accent/50 shadow-[inset_2px_0_0_var(--primary)]" : ""
             }`}
           >
             <div className="flex items-center gap-3 min-w-0 flex-1 pr-4">
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleToggleFavorite(bm);
-                }}
-                className="cursor-pointer flex-shrink-0"
+                aria-label={bm.isFavorite ? `Remove ${bm.title} from favorites` : `Add ${bm.title} to favorites`}
+                onClick={() => handleToggleFavorite(bm)}
+                className="relative z-10 cursor-pointer flex-shrink-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Star
                   className={`h-4 w-4 ${
@@ -67,9 +60,17 @@ export function BookmarkListView({
                 className="h-4.5 w-4.5 rounded object-contain flex-shrink-0"
               />
 
-              <span className="font-semibold text-xs text-foreground hover:underline truncate cursor-pointer">
+              <button
+                type="button"
+                onClick={() => {
+                  setFocusedIndex(index);
+                  if (onOpenPreview) onOpenPreview(bm);
+                  else recordVisit(bm);
+                }}
+                className="font-semibold text-xs text-foreground group-hover:underline truncate cursor-pointer text-left after:absolute after:inset-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 {bm.title}
-              </span>
+              </button>
 
               <span className="text-xs text-muted-foreground px-1.5 py-0.5 rounded bg-muted/40 font-mono hidden md:inline truncate">
                 {bm.domain}
@@ -90,10 +91,7 @@ export function BookmarkListView({
               )}
             </div>
 
-            <div
-              className="flex items-center gap-3 text-muted-foreground text-xs flex-shrink-0"
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className="relative z-10 flex items-center gap-3 text-muted-foreground text-xs flex-shrink-0">
               <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
                 <FolderIconRenderer icon={parentInfo.icon} color={parentInfo.color} className="h-3.5 w-3.5" />
                 <span className="truncate max-w-28 hidden sm:inline">{parentInfo.name}</span>
@@ -101,9 +99,10 @@ export function BookmarkListView({
 
               <span className="font-mono tabular-nums hidden sm:inline">{bm.visitCount} visits</span>
 
-              <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
                 <button
                   type="button"
+                  aria-label={`Copy link for ${bm.title}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     handleCopyLink(bm.url, bm.id);
@@ -115,17 +114,19 @@ export function BookmarkListView({
                 </button>
                 <button
                   type="button"
+                  aria-label={`Copy ${bm.title} to folder`}
                   onClick={(e) => {
                     e.stopPropagation();
                     setCopyingBookmark(bm);
                   }}
                   className="p-1 hover:text-foreground rounded cursor-pointer"
-                  title="Copy to Folder..."
+                  title="Copy to folder"
                 >
                   <FolderPlus className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 </button>
                 <button
                   type="button"
+                  aria-label={`Edit ${bm.title}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     setEditingBookmark(bm);
@@ -137,6 +138,7 @@ export function BookmarkListView({
                 </button>
                 <button
                   type="button"
+                  aria-label={bm.isArchived ? `Unarchive ${bm.title}` : `Archive ${bm.title}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     handleToggleArchive(bm);
@@ -152,6 +154,7 @@ export function BookmarkListView({
                   href={bm.url}
                   target="_blank"
                   rel="noreferrer"
+                  aria-label={`Open ${bm.title} in new tab`}
                   onClick={(e) => {
                     e.stopPropagation();
                     recordVisit(bm);
@@ -196,23 +199,16 @@ export function BookmarkCompactView({
             data-bookmark-index={index}
             draggable={true}
             onDragStart={(e) => handleBookmarkDragStart(e, bm.id)}
-            onClick={() => {
-              setFocusedIndex(index);
-              if (onOpenPreview) onOpenPreview(bm);
-              else recordVisit(bm);
-            }}
-            className={`flex items-center justify-between px-2.5 py-1 hover:bg-accent/45 group transition-colors cursor-pointer ${
+            className={`relative flex items-center justify-between px-2.5 py-1 hover:bg-accent/45 group transition-colors ${
               focusedIndex === index ? "bg-accent/50 shadow-[inset_2px_0_0_var(--primary)]" : ""
             }`}
           >
             <div className="flex items-center gap-2 truncate min-w-0 flex-1">
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleToggleFavorite(bm);
-                }}
-                className="cursor-pointer flex-shrink-0"
+                aria-label={bm.isFavorite ? `Remove ${bm.title} from favorites` : `Add ${bm.title} to favorites`}
+                onClick={() => handleToggleFavorite(bm)}
+                className="relative z-10 cursor-pointer flex-shrink-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Star
                   className={`h-3 w-3 ${
@@ -228,17 +224,22 @@ export function BookmarkCompactView({
                 className="h-3.5 w-3.5 rounded object-contain flex-shrink-0"
               />
 
-              <span className="font-medium hover:underline text-foreground truncate max-w-sm sm:max-w-md cursor-pointer">
+              <button
+                type="button"
+                onClick={() => {
+                  setFocusedIndex(index);
+                  if (onOpenPreview) onOpenPreview(bm);
+                  else recordVisit(bm);
+                }}
+                className="font-medium group-hover:underline text-foreground truncate max-w-sm sm:max-w-md cursor-pointer text-left after:absolute after:inset-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 {bm.title}
-              </span>
+              </button>
 
               <span className="text-xs text-muted-foreground font-mono truncate hidden md:inline">{bm.domain}</span>
             </div>
 
-            <div
-              className="flex items-center gap-2 text-muted-foreground text-xs flex-shrink-0"
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className="relative z-10 flex items-center gap-2 text-muted-foreground text-xs flex-shrink-0">
               <span className="hidden sm:inline-flex items-center gap-1">
                 <FolderIconRenderer icon={parentInfo.icon} color={parentInfo.color} className="h-3 w-3" />
                 <span className="truncate max-w-24">{parentInfo.name}</span>
@@ -246,35 +247,38 @@ export function BookmarkCompactView({
 
               <button
                 type="button"
+                aria-label={`Copy link for ${bm.title}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   handleCopyLink(bm.url, bm.id);
                 }}
-                className="p-0.5 hover:text-foreground cursor-pointer opacity-0 group-hover:opacity-100"
-                title="Copy Link"
+                className="p-0.5 hover:text-foreground cursor-pointer opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                title="Copy link"
               >
                 {copiedId === bm.id ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
               </button>
 
               <button
                 type="button"
+                aria-label={`Copy ${bm.title} to folder`}
                 onClick={(e) => {
                   e.stopPropagation();
                   setCopyingBookmark(bm);
                 }}
-                className="p-0.5 hover:text-foreground cursor-pointer opacity-0 group-hover:opacity-100"
-                title="Copy to Folder..."
+                className="p-0.5 hover:text-foreground cursor-pointer opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                title="Copy to folder"
               >
                 <FolderPlus className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
               </button>
 
               <button
                 type="button"
+                aria-label={bm.isArchived ? `Unarchive ${bm.title}` : `Archive ${bm.title}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   handleToggleArchive(bm);
                 }}
-                className={`p-0.5 cursor-pointer opacity-0 group-hover:opacity-100 ${
+                className={`p-0.5 cursor-pointer opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 ${
                   bm.isArchived ? "text-primary hover:text-primary" : "hover:text-foreground"
                 }`}
                 title={bm.isArchived ? `Unarchive back to ${parentInfo.name}` : "Archive"}
@@ -286,6 +290,7 @@ export function BookmarkCompactView({
                 href={bm.url}
                 target="_blank"
                 rel="noreferrer"
+                aria-label={`Open ${bm.title} in new tab`}
                 onClick={(e) => {
                   e.stopPropagation();
                   recordVisit(bm);

@@ -1,7 +1,6 @@
-// Markly Offline PWA Service Worker (v1)
-const CACHE_NAME = 'markly-cache-v1';
+// Markly Offline PWA Service Worker (v2)
+const CACHE_NAME = 'markly-static-v2';
 const PRECACHE_URLS = [
-  '/',
   '/manifest.webmanifest',
   '/favicon.ico',
   '/favicon.svg',
@@ -10,9 +9,7 @@ const PRECACHE_URLS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_URLS).catch((err) => {
-        console.warn('Pre-caching partial failure', err);
-      });
+      return cache.addAll(PRECACHE_URLS).catch(() => undefined);
     }).then(() => self.skipWaiting())
   );
 });
@@ -25,6 +22,7 @@ self.addEventListener('activate', (event) => {
           if (key !== CACHE_NAME) {
             return caches.delete(key);
           }
+          return undefined;
         })
       );
     }).then(() => self.clients.claim())
@@ -35,11 +33,13 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Skip non-GET and chrome-extension/api requests
+  // Never cache non-GET, cross-origin, API, share, or authenticated requests
   if (request.method !== 'GET') return;
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/share/')) return;
+  if (request.headers.get('authorization')) return;
 
-  // Static assets: cache first with network refresh (stale-while-revalidate)
+  // Public static assets only: stale-while-revalidate
   if (
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.match(/\.(css|js|woff2?|ico|svg|png|jpg|webp)$/)
@@ -47,7 +47,13 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(request).then((cachedResponse) => {
         const fetchPromise = fetch(request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
+          const cacheControl = networkResponse.headers.get('cache-control') || '';
+          if (
+            networkResponse &&
+            networkResponse.status === 200 &&
+            !cacheControl.includes('no-store') &&
+            !cacheControl.includes('private')
+          ) {
             const copy = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
@@ -57,19 +63,5 @@ self.addEventListener('fetch', (event) => {
         return cachedResponse || fetchPromise;
       })
     );
-    return;
-  }
-
-  // HTML Navigation requests: network first, fallback to cached '/' if offline
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request).catch(() => {
-        return caches.match(request).then((response) => {
-          if (response) return response;
-          return caches.match('/');
-        });
-      })
-    );
   }
 });
-

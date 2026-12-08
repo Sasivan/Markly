@@ -251,14 +251,16 @@ export function VisualsCustomSection({
                   <p className="text-2xs text-muted-foreground">High-density favicon matrix for rapid optical recognition.</p>
                   <div className="grid grid-cols-6 sm:grid-cols-8 gap-1 max-h-36 overflow-y-auto p-1 bg-secondary/20 rounded-lg border border-border/40">
                     {bookmarks.slice(0, 32).map((bm) => (
-                      <div
+                      <button
+                        type="button"
                         key={bm.id}
                         onClick={() => window.open(bm.url, "_blank")}
-                        className="p-1.5 rounded bg-card border border-border flex items-center justify-center cursor-pointer hover:border-primary transition-colors"
+                        className="p-1.5 rounded bg-card border border-border flex items-center justify-center cursor-pointer hover:border-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         title={bm.title}
+                        aria-label={`Open ${bm.title} in new tab`}
                       >
                         <BookmarkIcon src={bm.iconUrl} alt={bm.title} domain={bm.domain} className="h-4 w-4 object-contain" />
-                      </div>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -383,14 +385,16 @@ export function VisualsCustomSection({
                     ) : intelCfg?.type === "wall" || widget.category === "wall" ? (
                       <div className="grid grid-cols-6 sm:grid-cols-8 gap-1 max-h-44 overflow-y-auto p-1 bg-secondary/20 rounded-lg border border-border/40">
                         {bookmarks.slice(0, intelCfg?.wallLimit || 32).map((bm) => (
-                          <div
+                          <button
+                            type="button"
                             key={bm.id}
                             onClick={() => onOpenPreview?.(bm)}
-                            className="p-1.5 rounded bg-card border border-border flex items-center justify-center cursor-pointer hover:border-primary transition-colors"
+                            className="p-1.5 rounded bg-card border border-border flex items-center justify-center cursor-pointer hover:border-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             title={bm.title}
+                            aria-label={`Preview ${bm.title}`}
                           >
                             <BookmarkIcon src={bm.iconUrl} alt={bm.title} domain={bm.domain} className="h-4 w-4 object-contain" />
-                          </div>
+                          </button>
                         ))}
                       </div>
                     ) : intelCfg?.type === "graph" || widget.category === "graph" ? (

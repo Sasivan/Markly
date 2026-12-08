@@ -120,10 +120,11 @@ export function FolderSubfoldersSection({
           {childFolders.map((child) => {
             const count = bookmarksCountMap[child.id] || 0;
             return (
-              <div
+              <button
                 key={child.id}
+                type="button"
                 onClick={() => onSelectFolder(child.id, false)}
-                className="p-2.5 rounded-xl border border-border bg-card hover:bg-secondary/40 cursor-pointer transition-colors flex items-center justify-between gap-2 shadow-surface group"
+                className="w-full text-left p-2.5 rounded-xl border border-border bg-card hover:bg-secondary/40 cursor-pointer transition-colors flex items-center justify-between gap-2 shadow-surface group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <div className="flex items-center gap-2.5 truncate min-w-0">
                   <div
@@ -142,7 +143,7 @@ export function FolderSubfoldersSection({
                   </div>
                 </div>
                 <ArrowRight className="h-3 w-3 text-muted-foreground/40 group-hover:text-foreground shrink-0" />
-              </div>
+              </button>
             );
           })}
         </div>
@@ -153,10 +154,11 @@ export function FolderSubfoldersSection({
           {childFolders.map((child) => {
             const count = bookmarksCountMap[child.id] || 0;
             return (
-              <div
+              <button
                 key={child.id}
+                type="button"
                 onClick={() => onSelectFolder(child.id, false)}
-                className="px-3 py-2 flex items-center justify-between hover:bg-secondary/40 cursor-pointer transition-colors text-xs group"
+                className="w-full text-left px-3 py-2 flex items-center justify-between hover:bg-secondary/40 cursor-pointer transition-colors text-xs group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
@@ -175,7 +177,7 @@ export function FolderSubfoldersSection({
                   </span>
                   <ArrowRight className="h-3 w-3 text-muted-foreground/40 group-hover:text-foreground" />
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>

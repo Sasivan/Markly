@@ -354,22 +354,23 @@ export function LibraryInsightsView({
             <h3 className="font-semibold text-sm text-foreground">Folder Architecture & Collections</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {collectionStats.map((c) => (
-                <div
+                <button
+                  type="button"
                   key={c.id}
                   onClick={() => onSelectFolder(c.id)}
-                  className="p-4 rounded-lg border border-border bg-card hover:border-primary/50 transition-colors cursor-pointer flex items-center justify-between"
+                  className="w-full text-left p-4 rounded-lg border border-border bg-card hover:border-primary/50 transition-colors cursor-pointer flex items-center justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <div className="flex items-center gap-3 truncate">
-                    <div className="h-8 w-8 rounded-lg flex items-center justify-center text-sm" style={{ backgroundColor: `${c.color}20` }}>
+                  <span className="flex items-center gap-3 truncate">
+                    <span className="h-8 w-8 rounded-lg flex items-center justify-center text-sm shrink-0" style={{ backgroundColor: `${c.color}20` }}>
                       <FolderIconRenderer icon={c.icon} color={c.color} className="h-4 w-4" />
-                    </div>
-                    <div className="truncate">
-                      <div className="text-xs font-medium text-foreground truncate">{c.name}</div>
-                      <div className="text-xs text-muted-foreground">{c.childCount > 0 ? `${c.childCount} subfolders` : "Direct collection"}</div>
-                    </div>
-                  </div>
+                    </span>
+                    <span className="block truncate">
+                      <span className="block text-xs font-medium text-foreground truncate">{c.name}</span>
+                      <span className="block text-xs text-muted-foreground">{c.childCount > 0 ? `${c.childCount} subfolders` : "Direct collection"}</span>
+                    </span>
+                  </span>
                   <Badge variant="secondary" className="font-mono text-xs">{c.count} sites</Badge>
-                </div>
+                </button>
               ))}
             </div>
           </div>

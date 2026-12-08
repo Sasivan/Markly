@@ -168,6 +168,7 @@ export function UniversalColorPicker({
         onClick={pop.handleToggle}
         className={`${compact ? "h-8 w-8 justify-center" : "h-8 px-2 justify-between gap-1.5"} flex items-center rounded-md border border-transparent text-muted-foreground hover:border-border hover:bg-secondary/70 cursor-pointer transition-colors group`}
         title={label}
+        aria-label={label || "Select color"}
       >
         <span
           className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/20 shadow-surface dark:border-white/20"
@@ -235,6 +236,7 @@ export function UniversalColorPicker({
                   type="button"
                   onClick={handleRollRandomColor}
                   title="Roll random harmonious color (Dices)"
+                  aria-label="Roll random harmonious color"
                   className="h-6 w-6 rounded hover:bg-secondary flex items-center justify-center text-primary hover:text-foreground cursor-pointer transition-colors"
                 >
                   <Dices className="h-3.5 w-3.5" />
@@ -244,6 +246,7 @@ export function UniversalColorPicker({
                     type="button"
                     onClick={handleEyeDropper}
                     title="Pick pixel from screen (EyeDropper API)"
+                    aria-label="Pick pixel color from screen"
                     className="h-6 w-6 rounded hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     <Pipette className="h-3 w-3" />
@@ -253,6 +256,7 @@ export function UniversalColorPicker({
                   type="button"
                   onClick={pop.handleResetSize}
                   title={pop.hasCustomSize ? "Reset custom size" : "Default size"}
+                  aria-label={pop.hasCustomSize ? "Reset custom size" : "Default size"}
                   className={`h-6 w-6 rounded hover:bg-secondary flex items-center justify-center cursor-pointer transition-colors ${
                     pop.hasCustomSize ? "text-primary hover:text-foreground font-semibold" : "text-muted-foreground/50 hover:text-foreground"
                   }`}

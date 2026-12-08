@@ -121,6 +121,7 @@ export function ObservablePlotView({ data, config, className = "", onItemClick }
   const containerRef = React.useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = React.useState<number>(500);
   const [containerHeight, setContainerHeight] = React.useState<number>(260);
+  const [renderError, setRenderError] = React.useState<string | null>(null);
   const boxCtx = React.useContext(WidgetBoxContext);
 
   React.useEffect(() => {
@@ -142,6 +143,7 @@ export function ObservablePlotView({ data, config, className = "", onItemClick }
     }
 
     try {
+      setRenderError(null);
       const hasGrid = config.grid !== false;
       const height =
         config.height || (boxCtx.boxHeight ? Math.max(160, boxCtx.boxHeight - 65) : Math.max(220, containerHeight));
@@ -188,6 +190,9 @@ export function ObservablePlotView({ data, config, className = "", onItemClick }
 
       if (containerRef.current) {
         containerRef.current.innerHTML = "";
+        plot.querySelectorAll("g[aria-label]").forEach((g) => {
+          if (!g.hasAttribute("role")) g.setAttribute("role", "group");
+        });
         containerRef.current.appendChild(plot);
 
         if (onItemClick) {
@@ -201,12 +206,26 @@ export function ObservablePlotView({ data, config, className = "", onItemClick }
       }
     } catch (err) {
       clientLog.error("Observable Plot render error", err);
+      setRenderError(err instanceof Error ? err.message : "Failed to render plot.");
     }
   }, [data, config, containerWidth, containerHeight, onItemClick, boxCtx.boxHeight]);
+
+  if (renderError) {
+    return (
+      <div
+        role="alert"
+        className="w-full rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-center text-xs text-destructive"
+      >
+        Unable to render plot: {renderError}
+      </div>
+    );
+  }
 
   return (
     <div
       ref={containerRef}
+      role="img"
+      aria-label={config.ariaLabel || config.title || `Observable ${config.type} plot`}
       className={`w-full overflow-x-auto flex items-center justify-center select-none ${className}`}
       style={{ minHeight: `${config.height || 260}px` }}
     />

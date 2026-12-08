@@ -279,7 +279,9 @@ export function DotSpectrumMatrix({
 
         {hoveredSpot && (
           <div
-            className="absolute z-30 cursor-pointer pointer-events-auto transform -translate-x-1/2 -translate-y-full mb-3 bg-card border border-border p-3 rounded-xl shadow-raised text-xs space-y-1.5 min-w-56 text-card-foreground hover:border-primary/50 transition-colors"
+            role="button"
+            tabIndex={0}
+            className="absolute z-30 cursor-pointer pointer-events-auto transform -translate-x-1/2 -translate-y-full mb-3 bg-card border border-border p-3 rounded-xl shadow-raised text-xs space-y-1.5 min-w-56 text-card-foreground hover:border-primary/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             style={{
               left: `${Math.min(88, Math.max(12, hoveredSpot.x))}%`,
               top: `${Math.min(75, Math.max(15, hoveredSpot.y))}%`,
@@ -289,6 +291,16 @@ export function DotSpectrumMatrix({
               else {
                 onSiteVisit(hoveredSpot.bookmark);
                 window.open(hoveredSpot.bookmark.url, "_blank");
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                if (onOpenPreview) onOpenPreview(hoveredSpot.bookmark);
+                else {
+                  onSiteVisit(hoveredSpot.bookmark);
+                  window.open(hoveredSpot.bookmark.url, "_blank");
+                }
               }
             }}
           >

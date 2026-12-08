@@ -206,7 +206,7 @@ export function ClassicChartsStudioBox({
         clientLog.error("Pin classic chart error:", e);
       }
     }
-    setSavedPresetMsg("Pinned to Dashboard Home!");
+    setSavedPresetMsg("Pinned to dashboard home.");
     setTimeout(() => setSavedPresetMsg(null), 3000);
   };
 
@@ -347,6 +347,7 @@ export function ClassicChartsStudioBox({
             </label>
             <Select
               value={dimension}
+              aria-label="Chart dimension"
               onChange={(e) => setDimension(e.target.value as VizDimension)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs font-medium cursor-pointer"
             >
@@ -365,6 +366,7 @@ export function ClassicChartsStudioBox({
             </label>
             <Select
               value={measure}
+              aria-label="Chart measure metric"
               onChange={(e) => setMeasure(e.target.value as VizMeasure)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs font-medium cursor-pointer"
             >
@@ -381,6 +383,7 @@ export function ClassicChartsStudioBox({
             </label>
             <Select
               value={splitBy}
+              aria-label="Chart split by group"
               onChange={(e) => setSplitBy(e.target.value)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs font-medium cursor-pointer"
             >
@@ -398,6 +401,7 @@ export function ClassicChartsStudioBox({
             <div className="flex items-center gap-1">
               <Select
                 value={sortOrder}
+                aria-label="Chart sort order"
                 onChange={(e) => setSortOrder(e.target.value as "desc" | "asc")}
                 className="w-1/2 h-7 px-1.5 rounded-lg border border-border bg-background text-xs cursor-pointer"
               >
@@ -406,6 +410,7 @@ export function ClassicChartsStudioBox({
               </Select>
               <Select
                 value={String(limit)}
+                aria-label="Chart item limit"
                 onChange={(e) => setLimit(Number(e.target.value))}
                 className="w-1/2 h-7 px-1.5 rounded-lg border border-border bg-background text-xs cursor-pointer"
               >
@@ -424,6 +429,7 @@ export function ClassicChartsStudioBox({
             </label>
             <Select
               value={colorScheme}
+              aria-label="Chart color palette"
               onChange={(e) => setColorScheme(e.target.value)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs font-medium cursor-pointer"
             >

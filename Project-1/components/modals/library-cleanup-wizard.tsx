@@ -400,17 +400,18 @@ export function LibraryCleanupWizard({
                         {group.items.map((b) => {
                           const isSurvivor = b.id === survivor.id;
                           return (
-                            <div
+                            <button
+                              type="button"
                               key={b.id}
                               onClick={() => w.handleSetCustomSurvivor(group.key, b.id)}
-                              className={`flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer transition-colors border ${
+                              className={`w-full text-left flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                                 isSurvivor
                                   ? "bg-emerald-500/10 border-emerald-500/30 text-foreground font-medium"
                                   : "bg-secondary/40 border-transparent hover:border-border text-muted-foreground"
                               }`}
                               title={isSurvivor ? "Survivor (Will be kept)" : "Duplicate (Click to keep this one instead)"}
                             >
-                              <div className="flex items-center gap-2 truncate min-w-0 mr-2">
+                              <span className="flex items-center gap-2 truncate min-w-0 mr-2">
                                 <Badge
                                   variant={isSurvivor ? "default" : "outline"}
                                   className={`text-3xs font-mono px-1.5 py-0 ${
@@ -422,15 +423,15 @@ export function LibraryCleanupWizard({
                                   {isSurvivor ? "Keep" : "Delete"}
                                 </Badge>
                                 <span className="truncate">{b.title || b.url}</span>
-                              </div>
+                              </span>
 
-                              <div className="flex items-center gap-3 text-2xs font-mono text-muted-foreground shrink-0">
+                              <span className="flex items-center gap-3 text-2xs font-mono text-muted-foreground shrink-0">
                                 <span>{b.folderName || "Unsorted"}</span>
                                 <span>•</span>
                                 <span>{b.visitCount || 0} visits</span>
                                 {b.isFavorite && <span className="text-amber-500 font-semibold">★</span>}
-                              </div>
-                            </div>
+                              </span>
+                            </button>
                           );
                         })}
                       </div>

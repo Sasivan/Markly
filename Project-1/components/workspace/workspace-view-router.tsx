@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { PageHeader, PageHeaderContent, PageTitle, PageDescription } from "@/components/ui/page-layout";
+import { ChartErrorBoundary } from "@/components/ui/chart-error-boundary";
 import { BookmarkTable } from "@/components/table/bookmark-table";
 import { WorkspaceHome } from "@/components/home/workspace-home";
 import { FolderCollectionsView } from "@/components/collections/folder-collections-view";
@@ -151,21 +152,23 @@ export function WorkspaceViewRouter(props: WorkspaceViewRouterProps) {
 
   if (activeDomain) {
     return (
-      <DomainInsightsView
-        domain={activeDomain}
-        folders={folders}
-        onBack={() => setActiveDomain(null)}
-        onSelectFolder={(fId) => {
-          setActiveFolderId(fId);
-          setActiveDomain(null);
-          setActiveView("all");
-        }}
-        onEditBookmark={(bm) => setEditingBookmark(bm)}
-        onToggleFavorite={async (bm) => {
-          await bookmarksApi.update(bm.id, { isFavorite: !bm.isFavorite });
-          refreshData();
-        }}
-      />
+      <ChartErrorBoundary title="Domain insights unavailable">
+        <DomainInsightsView
+          domain={activeDomain}
+          folders={folders}
+          onBack={() => setActiveDomain(null)}
+          onSelectFolder={(fId) => {
+            setActiveFolderId(fId);
+            setActiveDomain(null);
+            setActiveView("all");
+          }}
+          onEditBookmark={(bm) => setEditingBookmark(bm)}
+          onToggleFavorite={async (bm) => {
+            await bookmarksApi.update(bm.id, { isFavorite: !bm.isFavorite });
+            refreshData();
+          }}
+        />
+      </ChartErrorBoundary>
     );
   }
 
@@ -181,23 +184,25 @@ export function WorkspaceViewRouter(props: WorkspaceViewRouterProps) {
           </PageHeaderContent>
         </PageHeader>
         <div className="flex-1 w-full h-[calc(100vh-13rem)] min-h-136">
-          <KnowledgeGraph
-            mode="global"
-            onSelectDomain={(dom) => {
-              setActiveDomainFilter(dom);
-              setActiveView("all");
-              setActiveFolderId(null);
-            }}
-            onSelectFolder={(fId) => {
-              setActiveFolderId(fId);
-              setActiveView("all");
-            }}
-            onEditBookmark={(bm) => setEditingBookmark(bm)}
-            onToggleFavorite={async (bm) => {
-              await bookmarksApi.update(bm.id, { isFavorite: !bm.isFavorite });
-              refreshData();
-            }}
-          />
+          <ChartErrorBoundary title="Knowledge graph failed to render">
+            <KnowledgeGraph
+              mode="global"
+              onSelectDomain={(dom) => {
+                setActiveDomainFilter(dom);
+                setActiveView("all");
+                setActiveFolderId(null);
+              }}
+              onSelectFolder={(fId) => {
+                setActiveFolderId(fId);
+                setActiveView("all");
+              }}
+              onEditBookmark={(bm) => setEditingBookmark(bm)}
+              onToggleFavorite={async (bm) => {
+                await bookmarksApi.update(bm.id, { isFavorite: !bm.isFavorite });
+                refreshData();
+              }}
+            />
+          </ChartErrorBoundary>
         </div>
       </div>
     );
@@ -205,26 +210,28 @@ export function WorkspaceViewRouter(props: WorkspaceViewRouterProps) {
 
   if (activeView === "insights" && !activeFolderId) {
     return (
-      <LibraryInsightsView
-        bookmarks={bookmarks}
-        folders={folders}
-        folderTree={folderTree}
-        onSelectFolder={(fId) => {
-          setActiveFolderId(fId);
-          setActiveView("all");
-        }}
-        onSelectTag={(tag) => {
-          setActiveTagFilter(tag);
-          setActiveView("all");
-        }}
-        onSelectDomain={(dom) => {
-          setActiveDomainFilter(dom);
-          setActiveView("all");
-        }}
-        onEditBookmark={(bm) => setEditingBookmark(bm)}
-        onRefreshData={refreshData}
-        onRecordVisit={handleBookmarkVisit}
-      />
+      <ChartErrorBoundary title="Library insights failed to render">
+        <LibraryInsightsView
+          bookmarks={bookmarks}
+          folders={folders}
+          folderTree={folderTree}
+          onSelectFolder={(fId) => {
+            setActiveFolderId(fId);
+            setActiveView("all");
+          }}
+          onSelectTag={(tag) => {
+            setActiveTagFilter(tag);
+            setActiveView("all");
+          }}
+          onSelectDomain={(dom) => {
+            setActiveDomainFilter(dom);
+            setActiveView("all");
+          }}
+          onEditBookmark={(bm) => setEditingBookmark(bm)}
+          onRefreshData={refreshData}
+          onRecordVisit={handleBookmarkVisit}
+        />
+      </ChartErrorBoundary>
     );
   }
 
@@ -340,29 +347,31 @@ export function WorkspaceViewRouter(props: WorkspaceViewRouterProps) {
 
   if (activeView === "visuals" && !activeFolderId) {
     return (
-      <VisualsPageView
-        bookmarks={bookmarks}
-        folders={folders}
-        onOpenPreview={(bm) => setSitePreviewBookmark(bm)}
-        onSelectDomain={(domain) => {
-          setActiveDomainFilter(domain);
-          setActiveView("all");
-          setActiveFolderId(null);
-        }}
-        onSelectTag={(tag) => {
-          setActiveTagFilter(tag);
-          setActiveView("all");
-          setActiveFolderId(null);
-        }}
-        onSelectFolder={(fId) => {
-          setActiveFolderId(fId);
-          setActiveView("all");
-        }}
-        onNavigateHome={() => {
-          setActiveView("home");
-          setActiveFolderId(null);
-        }}
-      />
+      <ChartErrorBoundary title="Visuals studio failed to render">
+        <VisualsPageView
+          bookmarks={bookmarks}
+          folders={folders}
+          onOpenPreview={(bm) => setSitePreviewBookmark(bm)}
+          onSelectDomain={(domain) => {
+            setActiveDomainFilter(domain);
+            setActiveView("all");
+            setActiveFolderId(null);
+          }}
+          onSelectTag={(tag) => {
+            setActiveTagFilter(tag);
+            setActiveView("all");
+            setActiveFolderId(null);
+          }}
+          onSelectFolder={(fId) => {
+            setActiveFolderId(fId);
+            setActiveView("all");
+          }}
+          onNavigateHome={() => {
+            setActiveView("home");
+            setActiveFolderId(null);
+          }}
+        />
+      </ChartErrorBoundary>
     );
   }
 

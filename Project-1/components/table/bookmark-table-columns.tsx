@@ -90,11 +90,12 @@ export function buildBookmarkTableColumns({
         return (
           <button
             type="button"
+            aria-label={bm.isFavorite ? `Remove ${bm.title} from favorites` : `Add ${bm.title} to favorites`}
             onClick={(e) => {
               e.stopPropagation();
               handleToggleFavorite(bm);
             }}
-            className="hover:text-foreground transition-colors cursor-pointer p-0.5 rounded"
+            className="hover:text-foreground transition-colors cursor-pointer p-0.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             title={bm.isFavorite ? "Unfavorite" : "Favorite"}
           >
             {bm.isFavorite ? (
@@ -137,27 +138,29 @@ export function buildBookmarkTableColumns({
               className="h-5 w-5 rounded object-contain bg-background flex-shrink-0 border border-border/40"
             />
             <div className="truncate flex items-center gap-1.5 min-w-0">
-              <span
+              <button
+                type="button"
                 onClick={(e) => {
                   if (onOpenPreview) {
                     e.stopPropagation();
                     onOpenPreview(bm);
                   }
                 }}
-                className="font-medium hover:underline text-foreground truncate block cursor-pointer"
+                className="font-medium hover:underline text-foreground truncate block text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                 title="Click to preview site details"
               >
                 {bm.title}
-              </span>
+              </button>
               <a
                 href={bm.url}
                 target="_blank"
                 rel="noreferrer"
+                aria-label={`Open ${bm.title} in new tab`}
                 onClick={(e) => {
                   e.stopPropagation();
                   recordVisit(bm);
                 }}
-                className="text-muted-foreground hover:text-primary opacity-0 group-hover/title:opacity-100 transition-opacity flex-shrink-0"
+                className="text-muted-foreground hover:text-primary opacity-0 group-hover/title:opacity-100 focus-visible:opacity-100 transition-opacity flex-shrink-0"
                 title="Open site in new tab"
               >
                 <ExternalLink className="h-3 w-3" />
@@ -340,8 +343,9 @@ export function buildBookmarkTableColumns({
           <div className="flex items-center justify-end gap-1">
             <button
               type="button"
+              aria-label={`Copy link for ${bm.title}`}
               onClick={() => handleCopyLink(bm.url, bm.id)}
-              className="h-6 w-6 rounded flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+              className="h-6 w-6 rounded flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               title="Copy Link"
             >
               {copiedId === bm.id ? (
@@ -352,8 +356,9 @@ export function buildBookmarkTableColumns({
             </button>
             <button
               type="button"
+              aria-label={`Edit details for ${bm.title}`}
               onClick={() => setEditingBookmark(bm)}
-              className="h-6 w-6 rounded flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+              className="h-6 w-6 rounded flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               title="Edit Details"
             >
               <Edit2 className="h-3 w-3" />

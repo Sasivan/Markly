@@ -16,13 +16,13 @@ import type { Folder as FolderType, FolderTreeNode, BookmarkWithDetails } from "
 import {
   getFolderParentId,
   isFolderViewMode,
-  isRestorableView,
   type FolderViewMode,
   type SearchSnapshotPayload,
   type WorkspaceStats,
   type WorkspaceView,
 } from "./workspace-types";
 import { useWorkspaceMutations } from "./use-workspace-mutations";
+import { useWorkspaceRouting } from "./use-workspace-routing";
 
 interface UseWorkspaceDataArgs {
   initialFolderTree: FolderTreeNode[];
@@ -140,103 +140,21 @@ export function useWorkspaceData({
     return () => window.removeEventListener("markly-open-preview", handleOpenPreview);
   }, []);
 
-  const isHydratedRef = React.useRef(false);
-  React.useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const incomingUrl = params.get("addUrl") || params.get("url");
-    if (incomingUrl) {
-      setPrefillUrl(incomingUrl);
-      setAddModalOpen(true);
-    }
-
-    const urlView = params.get("view");
-    const urlFolderId = params.get("folderId");
-    const sessionView = sessionStorage.getItem("markly_active_view");
-    const sessionFolderId = sessionStorage.getItem("markly_active_folder_id");
-
-    const restoredFolderId = urlFolderId || sessionFolderId || null;
-    const restoredView = isRestorableView(urlView)
-      ? urlView
-      : isRestorableView(sessionView)
-      ? sessionView
-      : null;
-
-    if (restoredFolderId) {
-      setActiveFolderId(restoredFolderId);
-      setActiveView("all");
-    } else if (restoredView) {
-      setActiveView(restoredView);
-    }
-    isHydratedRef.current = true;
-  }, []);
-
-  const isNavigatingFromPopRef = React.useRef(false);
-  const lastHistoryStateRef = React.useRef<{ view: WorkspaceView; folderId: string | null }>({
-    view: "home",
-    folderId: null,
+  useWorkspaceRouting({
+    activeView,
+    activeFolderId,
+    searchQuery,
+    globalSearch,
+    sitePreviewBookmark,
+    bookmarks,
+    setActiveView,
+    setActiveFolderId,
+    setSearchQuery,
+    setGlobalSearch,
+    setSitePreviewBookmark,
+    setPrefillUrl,
+    setAddModalOpen,
   });
-
-  React.useEffect(() => {
-    const handlePopState = () => {
-      const params = new URLSearchParams(window.location.search);
-      const urlView = params.get("view");
-      const urlFolderId = params.get("folderId");
-
-      const targetFolderId = urlFolderId || null;
-      const targetView: WorkspaceView = isRestorableView(urlView) ? urlView : "home";
-
-      isNavigatingFromPopRef.current = true;
-      setActiveFolderId(targetFolderId);
-      setActiveView(targetFolderId ? "all" : targetView);
-      lastHistoryStateRef.current = { view: targetView, folderId: targetFolderId };
-
-      if (targetFolderId) {
-        sessionStorage.setItem("markly_active_folder_id", targetFolderId);
-        sessionStorage.setItem("markly_active_view", "all");
-      } else {
-        sessionStorage.removeItem("markly_active_folder_id");
-        sessionStorage.setItem("markly_active_view", targetView);
-      }
-    };
-
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
-
-  React.useEffect(() => {
-    if (!isHydratedRef.current || typeof window === "undefined") return;
-    try {
-      const url = new URL(window.location.href);
-      if (activeFolderId) {
-        sessionStorage.setItem("markly_active_folder_id", activeFolderId);
-        sessionStorage.setItem("markly_active_view", "all");
-        document.cookie = `markly_active_folder_id=${activeFolderId}; path=/; max-age=2592000; SameSite=Lax`;
-        document.cookie = `markly_active_view=all; path=/; max-age=2592000; SameSite=Lax`;
-        url.searchParams.set("folderId", activeFolderId);
-        url.searchParams.delete("view");
-      } else {
-        sessionStorage.removeItem("markly_active_folder_id");
-        sessionStorage.setItem("markly_active_view", activeView);
-        document.cookie = `markly_active_folder_id=; path=/; max-age=0; SameSite=Lax`;
-        document.cookie = `markly_active_view=${activeView}; path=/; max-age=2592000; SameSite=Lax`;
-        url.searchParams.delete("folderId");
-        if (activeView === "home") url.searchParams.delete("view");
-        else url.searchParams.set("view", activeView);
-      }
-
-      if (isNavigatingFromPopRef.current) {
-        isNavigatingFromPopRef.current = false;
-        window.history.replaceState({ view: activeView, folderId: activeFolderId }, "", url.pathname + url.search);
-      } else if (
-        lastHistoryStateRef.current.view !== activeView ||
-        lastHistoryStateRef.current.folderId !== activeFolderId
-      ) {
-        lastHistoryStateRef.current = { view: activeView, folderId: activeFolderId };
-        window.history.pushState({ view: activeView, folderId: activeFolderId }, "", url.pathname + url.search);
-      }
-    } catch {}
-  }, [activeView, activeFolderId]);
 
   const gPressedRef = React.useRef(false);
   const activeViewRef = React.useRef(activeView);
@@ -259,6 +177,7 @@ export function useWorkspaceData({
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
         return;
       }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       if ((e.key === "n" || e.key === "N") && activeViewRef.current !== "database") {
         e.preventDefault();

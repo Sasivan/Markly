@@ -166,6 +166,7 @@ export function UniversalIconPicker({
         onClick={pop.handleToggle}
         className={`${compact ? "h-8 w-8 justify-center" : "h-8 px-2 justify-between gap-1.5"} rounded-lg border border-border bg-card hover:bg-secondary flex items-center cursor-pointer transition-colors group shadow-surface`}
         title={label}
+        aria-label={label || "Select icon"}
       >
         <FolderIconRenderer icon={activeIcon} color={color || DEFAULT_FOLDER_COLOR} className="h-4 w-4 shrink-0" />
       </button>
@@ -212,6 +213,7 @@ export function UniversalIconPicker({
                   type="button"
                   onClick={handleRollRandomIcon}
                   title="Roll random icon (Dices)"
+                  aria-label="Roll random icon"
                   className="h-6 w-6 rounded hover:bg-secondary flex items-center justify-center text-primary hover:text-foreground cursor-pointer transition-colors"
                 >
                   <Dices className="h-3.5 w-3.5" />
@@ -220,6 +222,7 @@ export function UniversalIconPicker({
                   type="button"
                   onClick={pop.handleResetSize}
                   title={pop.hasCustomSize ? "Reset custom size" : "Default size"}
+                  aria-label={pop.hasCustomSize ? "Reset custom size" : "Default size"}
                   className={`h-6 w-6 rounded hover:bg-secondary flex items-center justify-center cursor-pointer transition-colors ${
                     pop.hasCustomSize ? "text-primary hover:text-foreground font-semibold" : "text-muted-foreground/50 hover:text-foreground"
                   }`}

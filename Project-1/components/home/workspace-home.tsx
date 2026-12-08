@@ -262,30 +262,36 @@ export function WorkspaceHome({
               {h.homeSearchResults.slice(0, 5).map((bm) => (
                 <div
                   key={bm.id}
-                  onClick={() => (onOpenPreview ? onOpenPreview(bm) : onEditBookmark?.(bm))}
-                  className="flex items-center justify-between rounded-sm p-2 hover:bg-accent cursor-pointer transition-colors gap-3"
+                  className="relative flex items-center justify-between rounded-sm p-2 hover:bg-accent transition-colors gap-3"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => (onOpenPreview ? onOpenPreview(bm) : onEditBookmark?.(bm))}
+                    className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer rounded-sm after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
                     <BookmarkIcon src={bm.iconUrl} domain={bm.domain} alt={bm.title} className="h-4 w-4 rounded flex-shrink-0" />
-                    <div className="truncate">
-                      <div className="text-xs font-medium text-foreground truncate hover:text-primary">{bm.title}</div>
-                      <div className="text-2xs text-muted-foreground font-mono truncate">{bm.url}</div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <span className="block truncate">
+                      <span className="block text-xs font-medium text-foreground truncate hover:text-primary">{bm.title}</span>
+                      <span className="block text-2xs text-muted-foreground font-mono truncate">{bm.url}</span>
+                    </span>
+                  </button>
+                  <div className="relative z-10 flex items-center gap-1.5 flex-shrink-0">
                     {bm.tags?.slice(0, 2).map((t) => (
                       <span key={t.id} className="text-3xs px-1.5 py-0.5 rounded bg-secondary text-muted-foreground font-mono">
                         #{t.name}
                       </span>
                     ))}
-                    <ExternalLink
-                      className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground cursor-pointer"
-                      onClick={(e) => {
-                        e.stopPropagation();
+                    <button
+                      type="button"
+                      aria-label={`Open ${bm.title} in new tab`}
+                      className="p-0.5 rounded text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => {
                         h.handleSiteVisit(bm);
                         window.open(bm.url, "_blank");
                       }}
-                    />
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               ))}
@@ -305,7 +311,7 @@ export function WorkspaceHome({
             </h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
               {user
-                ? "You are signed in with a fresh personal database synced with Supabase. Add your first bookmark or import existing bookmarks to get started!"
+                ? "You are signed in with a fresh personal database synced with Supabase. Add your first bookmark or import existing bookmarks to get started."
                 : "You are browsing in guest mode. Add bookmarks to test locally, or sign in to sync your library across devices permanently."}
             </p>
           </div>

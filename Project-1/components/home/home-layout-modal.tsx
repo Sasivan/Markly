@@ -350,7 +350,7 @@ export function HomeLayoutModal({
                 {customDefaultSavedToast && (
                   <span className="text-2xs text-emerald-500 font-semibold flex items-center gap-1 mk-fade-in bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30">
                     <Check className="h-3 w-3" />
-                    <span>Custom Default Saved!</span>
+                    <span>Custom default saved</span>
                   </span>
                 )}
               </div>

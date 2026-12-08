@@ -212,7 +212,7 @@ export function VizChart({
   };
 
   return (
-    <div ref={chartWrapperRef} className={`w-full flex flex-col space-y-2 select-none ${className}`} aria-label={ariaSummary}>
+    <div ref={chartWrapperRef} role="region" className={`w-full flex flex-col space-y-2 select-none ${className}`} aria-label={ariaSummary}>
       {/* Sub-toolbar: Table toggle & hint */}
       {!bare && (
         <div className="flex items-center justify-between text-2xs text-muted-foreground pb-1">

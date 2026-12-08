@@ -7,6 +7,8 @@ import {
   TrendingUp,
   Activity,
   Edit,
+  Table2,
+  BarChart3,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
@@ -52,8 +54,23 @@ export function DomainOverviewCharts({
   onSelectFolder,
   onEditBookmark,
 }: DomainOverviewChartsProps) {
+  const [showDataTable, setShowDataTable] = React.useState(false);
+
   return (
     <div className="space-y-6">
+      <div className="flex items-center justify-end">
+        <Button
+          type="button"
+          variant={showDataTable ? "secondary" : "outline"}
+          size="sm"
+          onClick={() => setShowDataTable((prev) => !prev)}
+          className="h-7 px-2.5 text-xs gap-1.5"
+        >
+          {showDataTable ? <BarChart3 className="h-3.5 w-3.5" /> : <Table2 className="h-3.5 w-3.5" />}
+          <span>{showDataTable ? "Show charts" : "View data table"}</span>
+        </Button>
+      </div>
+
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* 1. Folder Distribution */}
@@ -68,6 +85,37 @@ export function DomainOverviewCharts({
 
           {data.folderDistribution.length === 0 ? (
             <div className="h-44 flex items-center justify-center text-xs text-muted-foreground">No folder data</div>
+          ) : showDataTable ? (
+            <div className="max-h-52 overflow-y-auto rounded-lg border border-border">
+              <table className="w-full text-left text-xs" aria-label={`Folder distribution for ${domain}`}>
+                <thead className="border-b border-border bg-secondary/40 text-muted-foreground font-mono text-2xs">
+                  <tr>
+                    <th scope="col" className="px-3 py-1.5 font-medium">Folder</th>
+                    <th scope="col" className="px-3 py-1.5 font-medium text-right">Saved pages</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {data.folderDistribution.map((row) => (
+                    <tr key={row.id} className="hover:bg-accent/30">
+                      <td className="px-3 py-1.5 text-foreground">
+                        {row.id !== "unsorted" ? (
+                          <button
+                            type="button"
+                            onClick={() => onSelectFolder(row.id)}
+                            className="text-left hover:underline text-primary"
+                          >
+                            {row.name}
+                          </button>
+                        ) : (
+                          row.name
+                        )}
+                      </td>
+                      <td className="px-3 py-1.5 text-right font-mono tabular-nums">{row.count}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <div className="h-52 w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -120,6 +168,25 @@ export function DomainOverviewCharts({
 
           {data.timeline.length === 0 ? (
             <div className="h-44 flex items-center justify-center text-xs text-muted-foreground">No timeline data</div>
+          ) : showDataTable ? (
+            <div className="max-h-52 overflow-y-auto rounded-lg border border-border">
+              <table className="w-full text-left text-xs" aria-label={`Addition history for ${domain}`}>
+                <thead className="border-b border-border bg-secondary/40 text-muted-foreground font-mono text-2xs">
+                  <tr>
+                    <th scope="col" className="px-3 py-1.5 font-medium">Date</th>
+                    <th scope="col" className="px-3 py-1.5 font-medium text-right">Added</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {data.timeline.map((row) => (
+                    <tr key={row.date} className="hover:bg-accent/30">
+                      <td className="px-3 py-1.5 text-foreground font-mono">{row.date}</td>
+                      <td className="px-3 py-1.5 text-right font-mono tabular-nums">{row.count}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <div className="h-52 w-full">
               <ResponsiveContainer width="100%" height="100%">

@@ -295,17 +295,18 @@ export function ActivityHeatmap365({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto">
             {selectedDay.bookmarks.map((bm) => (
-              <div
+              <button
+                type="button"
                 key={bm.id}
                 onClick={() => onOpenPreview?.(bm)}
-                className="flex items-center justify-between p-1.5 rounded-md bg-card border border-border hover:border-primary/50 cursor-pointer transition-colors text-xs"
+                className="w-full text-left flex items-center justify-between p-1.5 rounded-md bg-card border border-border hover:border-primary/50 cursor-pointer transition-colors text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="truncate mr-2">
-                  <div className="font-medium text-foreground truncate">{bm.title || bm.url}</div>
-                  <div className="text-3xs text-muted-foreground font-mono truncate">{bm.url}</div>
-                </div>
+                <span className="block truncate mr-2">
+                  <span className="block font-medium text-foreground truncate">{bm.title || bm.url}</span>
+                  <span className="block text-3xs text-muted-foreground font-mono truncate">{bm.url}</span>
+                </span>
                 <span className="text-3xs text-primary font-mono flex-shrink-0">Preview</span>
-              </div>
+              </button>
             ))}
           </div>
         </div>

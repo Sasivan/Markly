@@ -57,12 +57,14 @@ export function ResizableDialog({
         style={resizeCtx.modalStyle}
         showCloseButton={showCloseButton}
         className={cn(
-          "relative max-w-[95vw] p-5 max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-card shadow-overlay max-sm:p-4",
+          "relative max-w-[95vw] p-5 max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-card shadow-overlay max-sm:fixed max-sm:inset-0 max-sm:!w-screen max-sm:!h-dvh max-sm:!max-w-none max-sm:!max-h-dvh max-sm:!rounded-none max-sm:p-4",
           resizeCtx.isResizing ? "select-none" : undefined,
           contentClassName
         )}
       >
-        <ModalResizeHandles onStartResize={resizeCtx.startResize} />
+        <div className="max-sm:hidden" aria-hidden="true">
+          <ModalResizeHandles onStartResize={resizeCtx.startResize} />
+        </div>
         <ResizableDialogContext.Provider value={resizeCtx}>
           {typeof children === "function" ? children(resizeCtx) : children}
         </ResizableDialogContext.Provider>

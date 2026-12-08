@@ -79,8 +79,17 @@ export function RecycleBinItemRow({
     <div className="rounded-md border border-border bg-card hover:border-border/80 transition-colors text-xs overflow-hidden">
       <div className="flex items-center justify-between gap-3 p-3.5">
         <div
-          className={`flex items-center gap-3 min-w-0 flex-1 ${isFolder ? "cursor-pointer" : ""}`}
+          role={isFolder ? "button" : undefined}
+          tabIndex={isFolder ? 0 : undefined}
+          aria-expanded={isFolder ? isExpanded : undefined}
+          className={`flex items-center gap-3 min-w-0 flex-1 ${isFolder ? "cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" : ""}`}
           onClick={() => isFolder && onToggleExpand()}
+          onKeyDown={(e) => {
+            if (isFolder && (e.key === "Enter" || e.key === " ")) {
+              e.preventDefault();
+              onToggleExpand();
+            }
+          }}
         >
           <div className="h-9 w-9 rounded-md bg-secondary flex items-center justify-center flex-shrink-0 border border-border">
             {isFolder ? (
@@ -158,6 +167,7 @@ export function RecycleBinItemRow({
             size="sm"
             disabled={isOperating}
             onClick={onPermanentDelete}
+            aria-label={`Delete ${item.title} permanently`}
             className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 cursor-pointer rounded-md"
             title="Delete permanently right now"
           >

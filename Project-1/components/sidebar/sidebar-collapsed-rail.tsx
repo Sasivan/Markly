@@ -107,6 +107,7 @@ export function SidebarCollapsedRail({
           type="button"
           onClick={onOpenSearch}
           title="Search Bookmarks (⌘K)"
+          aria-label="Search bookmarks"
           className="h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors text-muted-foreground hover:bg-secondary hover:text-foreground"
         >
           <Search className="h-4 w-4" />
@@ -146,6 +147,7 @@ export function SidebarCollapsedRail({
           type="button"
           onClick={onOpenFoldersPage}
           title="Open Folder Tree Hierarchy (Page 2)"
+          aria-label="Open folder tree hierarchy"
           className={`h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
             sidebarPage === "folders"
               ? "bg-accent text-accent-foreground font-medium"
@@ -263,6 +265,7 @@ export function SidebarCollapsedRail({
             type="button"
             onClick={onSignOut}
             title="Sign out of Markly"
+            aria-label="Sign out of Markly"
             className="h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors text-muted-foreground hover:text-destructive hover:bg-destructive/10"
           >
             <LogOut className="h-3.5 w-3.5" />

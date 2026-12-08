@@ -1,22 +1,22 @@
 {
-  "generatedAt": "2026-12-08T12:48:01.095Z",
+  "generatedAt": "2026-12-08T15:07:24.801Z",
   "counts": {
     "emojis": 0,
     "transitionAll": 0,
-    "uppercase": 0,
+    "uppercase": 1,
     "arbitraryPx": 5,
     "animations": 0,
     "hoverScale": 0,
     "gradientClasses": 22,
     "hexInClassName": 0,
-    "hexLiteralsInTsx": 0,
+    "hexLiteralsInTsx": 5,
     "arbitraryZIndex": 0,
-    "divOnClick": 53,
+    "divOnClick": 12,
     "anyUsage": 0,
     "consoleCalls": 12
   },
   "metrics": {
-    "generatedAt": "2026-12-08T12:48:01.095Z",
+    "generatedAt": "2026-12-08T15:07:24.801Z",
     "emojis": {
       "count": 0,
       "files": {}
@@ -26,8 +26,10 @@
       "files": {}
     },
     "uppercase": {
-      "count": 0,
-      "files": {}
+      "count": 1,
+      "files": {
+        "components/graph/knowledge-graph.tsx": 1
+      }
     },
     "arbitraryPx": {
       "count": 5,
@@ -61,44 +63,26 @@
       "files": {}
     },
     "hexLiteralsInTsx": {
-      "count": 0,
-      "files": {}
+      "count": 5,
+      "files": {
+        "app/share/[folderId]/opengraph-image.tsx": 5
+      }
     },
     "arbitraryZIndex": {
       "count": 0,
       "files": {}
     },
     "divOnClick": {
-      "count": 53,
+      "count": 12,
       "files": {
-        "components/collections/folder-collection-views.tsx": 10,
-        "components/collections/smart-collections-view.tsx": 2,
-        "components/folder/folder-visual-card-body.tsx": 2,
-        "components/folders/folder-subfolders-section.tsx": 2,
-        "components/home/activity-heatmap-365.tsx": 1,
-        "components/home/bookmark-items-view.tsx": 8,
-        "components/home/dashboard-widget-box.tsx": 1,
-        "components/home/home-custom-widget-renderer.tsx": 1,
+        "components/collections/folder-collection-views.tsx": 2,
         "components/home/home-visit-matrix.tsx": 1,
         "components/home/widget-box-title-hover.tsx": 1,
-        "components/home/workspace-home.tsx": 1,
-        "components/insights/library-insights-view.tsx": 1,
-        "components/modals/copy-bookmark-modal.tsx": 1,
         "components/modals/folder-tree-select.tsx": 3,
-        "components/modals/library-cleanup-wizard.tsx": 1,
-        "components/profile/dicebear-avatar-modal.tsx": 1,
-        "components/sessions/sessions-view.tsx": 1,
-        "components/sidebar/folder-tree-node.tsx": 1,
-        "components/sidebar/move-folder-modal.tsx": 2,
-        "components/sidebar/sidebar-folder-page.tsx": 1,
-        "components/sidebar/sidebar-nav-page.tsx": 1,
         "components/sidebar/sidebar.tsx": 1,
         "components/table/bookmark-table-columns.tsx": 2,
-        "components/table/bookmark-table-views.tsx": 2,
         "components/trash/recycle-bin-item-row.tsx": 1,
-        "components/ui/input-group.tsx": 1,
-        "components/viz/folder-tree-studio-box.tsx": 1,
-        "components/viz/visuals-custom-section.tsx": 2
+        "components/ui/input-group.tsx": 1
       }
     },
     "anyUsage": {

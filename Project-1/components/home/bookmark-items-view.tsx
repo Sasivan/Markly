@@ -149,37 +149,38 @@ export function BookmarkItemsView({
         {displayItems.map((bm) => (
           <div
             key={bm.id}
-            onClick={() => handleItemClick(bm)}
-            className="h-13 min-h-13 max-h-13 rounded-xl border border-border bg-card hover:bg-secondary/30 px-2.5 py-1.5 shadow-surface hover:border-border-strong transition-colors flex items-center justify-between gap-2 group cursor-pointer overflow-hidden"
+            className="relative h-13 min-h-13 max-h-13 rounded-xl border border-border bg-card hover:bg-secondary/30 px-2.5 py-1.5 shadow-surface hover:border-border-strong transition-colors flex items-center justify-between gap-2 group overflow-hidden"
           >
-            <div className="flex items-center gap-2 truncate min-w-0">
+            <button
+              type="button"
+              onClick={() => handleItemClick(bm)}
+              className="flex items-center gap-2 truncate min-w-0 flex-1 text-left cursor-pointer rounded-md after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               <BookmarkIcon
                 src={bm.iconUrl}
                 alt={bm.title}
                 domain={bm.domain}
                 className="h-6 w-6 rounded object-contain bg-background flex-shrink-0 border border-border/40"
               />
-              <div className="truncate min-w-0 flex-1">
-                <span className="text-xs font-medium hover:underline text-foreground truncate block cursor-pointer">
+              <span className="block truncate min-w-0 flex-1">
+                <span className="text-xs font-medium group-hover:underline text-foreground truncate block">
                   {bm.title}
                 </span>
-                <div className="flex items-center gap-1.5 text-2xs text-muted-foreground font-mono">
+                <span className="flex items-center gap-1.5 text-2xs text-muted-foreground font-mono">
                   <span className="truncate max-w-28">{bm.domain}</span>
                   <span>•</span>
                   <span className="tabular-nums">
                     {bm.visitCount ? `${bm.visitCount} visits` : formatTimeAgo(bm.createdAt)}
                   </span>
-                </div>
-              </div>
-            </div>
+                </span>
+              </span>
+            </button>
 
-            <div
-              className="flex items-center gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className="relative z-10 flex items-center gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
               {onToggleFavorite && (
                 <button
                   type="button"
+                  aria-label={bm.isFavorite ? `Unstar ${bm.title}` : `Star ${bm.title}`}
                   onClick={() => onToggleFavorite(bm)}
                   className={`h-6 w-6 rounded flex items-center justify-center transition-colors cursor-pointer ${
                     bm.isFavorite ? "text-amber-500" : "text-muted-foreground hover:text-foreground"
@@ -192,6 +193,7 @@ export function BookmarkItemsView({
               {onToggleArchive && (
                 <button
                   type="button"
+                  aria-label={`Archive ${bm.title}`}
                   onClick={() => onToggleArchive(bm)}
                   className="h-6 w-6 rounded hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer"
                   title="Archive"
@@ -203,6 +205,7 @@ export function BookmarkItemsView({
                 href={bm.url}
                 target="_blank"
                 rel="noreferrer"
+                aria-label={`Open ${bm.title} in new tab`}
                 onClick={() => handleSiteVisit(bm)}
                 className="h-6 w-6 rounded bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors"
                 title="Launch site"
@@ -224,34 +227,38 @@ export function BookmarkItemsView({
           return (
             <div
               key={bm.id}
-              onClick={() => handleItemClick(bm)}
-              className="h-10.5 min-h-10.5 px-3.5 py-1.5 flex items-center justify-between gap-2.5 hover:bg-muted/40 transition-colors cursor-pointer group text-xs overflow-hidden"
+              className="relative h-10.5 min-h-10.5 px-3.5 py-1.5 flex items-center justify-between gap-2.5 hover:bg-muted/40 transition-colors group text-xs overflow-hidden"
             >
-              <div className="flex items-center gap-2.5 min-w-0 truncate">
+              <button
+                type="button"
+                onClick={() => handleItemClick(bm)}
+                className="flex items-center gap-2.5 min-w-0 flex-1 truncate text-left cursor-pointer rounded-sm after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 <BookmarkIcon
                   src={bm.iconUrl}
                   alt={bm.title}
                   domain={bm.domain}
                   className="h-5 w-5 rounded object-contain flex-shrink-0 border border-border/40"
                 />
-                <div className="truncate min-w-0">
-                  <div className="font-medium hover:underline text-foreground truncate cursor-pointer leading-tight">
+                <span className="block truncate min-w-0">
+                  <span className="block font-medium group-hover:underline text-foreground truncate leading-tight">
                     {bm.title}
-                  </div>
-                  <div className="flex items-center gap-1.5 text-3xs text-muted-foreground font-mono">
+                  </span>
+                  <span className="flex items-center gap-1.5 text-3xs text-muted-foreground font-mono">
                     <span className="truncate max-w-32">{bm.domain}</span>
                     <span>•</span>
                     <span className="truncate max-w-28 text-muted-foreground/80">{getParentName(bm)}</span>
                     <span>•</span>
                     <span>{timeAgo}</span>
-                  </div>
-                </div>
-              </div>
+                  </span>
+                </span>
+              </button>
 
-              <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+              <div className="relative z-10 flex items-center gap-1 flex-shrink-0">
                 {onToggleFavorite && (
                   <button
                     type="button"
+                    aria-label={bm.isFavorite ? `Unstar ${bm.title}` : `Star ${bm.title}`}
                     onClick={() => onToggleFavorite(bm)}
                     className={`h-6 w-6 rounded flex items-center justify-center transition-colors cursor-pointer ${
                       bm.isFavorite ? "text-amber-500" : "text-muted-foreground hover:text-foreground"
@@ -264,8 +271,9 @@ export function BookmarkItemsView({
                 {onToggleArchive && (
                   <button
                     type="button"
+                    aria-label={`Archive ${bm.title}`}
                     onClick={() => onToggleArchive(bm)}
-                    className="h-6 w-6 rounded hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer opacity-0 group-hover:opacity-100"
+                    className="h-6 w-6 rounded hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
                     title="Archive"
                   >
                     <Archive className="h-3 w-3" />
@@ -275,6 +283,7 @@ export function BookmarkItemsView({
                   href={bm.url}
                   target="_blank"
                   rel="noreferrer"
+                  aria-label={`Open ${bm.title} in new tab`}
                   onClick={() => handleSiteVisit(bm)}
                   className="h-6 w-6 rounded bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer"
                   title="Launch site"
@@ -306,8 +315,15 @@ export function BookmarkItemsView({
             {displayItems.map((bm) => (
               <tr
                 key={bm.id}
+                tabIndex={0}
                 onClick={() => handleItemClick(bm)}
-                className="hover:bg-muted/30 transition-colors cursor-pointer group"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleItemClick(bm);
+                  }
+                }}
+                className="hover:bg-muted/30 transition-colors cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <td className="py-2 px-3 max-w-64 truncate">
                   <div className="flex items-center gap-2 truncate">
@@ -372,8 +388,7 @@ export function BookmarkItemsView({
           return (
             <div
               key={bm.id}
-              onClick={() => handleItemClick(bm)}
-              className="rounded-xl border border-border bg-card overflow-hidden shadow-surface hover:border-border-strong hover:shadow-surface transition-colors flex flex-col justify-between group cursor-pointer"
+              className="relative rounded-xl border border-border bg-card overflow-hidden shadow-surface hover:border-border-strong hover:shadow-surface transition-colors flex flex-col justify-between group"
             >
               <div className="relative h-28 w-full bg-secondary overflow-hidden border-b border-border/60">
                 {cover === "monogram" ? (
@@ -430,17 +445,22 @@ export function BookmarkItemsView({
               </div>
 
               <div className="p-2.5 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 truncate min-w-0">
+                <button
+                  type="button"
+                  onClick={() => handleItemClick(bm)}
+                  className="flex items-center gap-2 truncate min-w-0 flex-1 text-left cursor-pointer rounded after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
                   <BookmarkIcon src={bm.iconUrl} alt={bm.title} domain={bm.domain} className="h-4 w-4 rounded object-contain flex-shrink-0" />
-                  <div className="truncate min-w-0">
-                    <div className="text-xs font-medium text-foreground truncate group-hover:text-primary transition-colors">{bm.title}</div>
-                    <div className="text-3xs text-muted-foreground font-mono truncate">{bm.domain}</div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                  <span className="block truncate min-w-0">
+                    <span className="block text-xs font-medium text-foreground truncate group-hover:text-primary transition-colors">{bm.title}</span>
+                    <span className="block text-3xs text-muted-foreground font-mono truncate">{bm.domain}</span>
+                  </span>
+                </button>
+                <div className="relative z-10 flex items-center gap-1 shrink-0">
                   {onToggleFavorite && (
                     <button
                       type="button"
+                      aria-label={bm.isFavorite ? `Unstar ${bm.title}` : `Star ${bm.title}`}
                       onClick={() => onToggleFavorite(bm)}
                       className={`h-6 w-6 rounded flex items-center justify-center transition-colors cursor-pointer ${
                         bm.isFavorite ? "text-amber-500" : "text-muted-foreground hover:text-foreground"
@@ -454,6 +474,7 @@ export function BookmarkItemsView({
                     href={bm.url}
                     target="_blank"
                     rel="noreferrer"
+                    aria-label={`Open ${bm.title} in new tab`}
                     onClick={() => handleSiteVisit(bm)}
                     className="h-6 w-6 rounded bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer"
                     title="Launch site"
@@ -474,25 +495,36 @@ export function BookmarkItemsView({
       {displayItems.map((bm) => (
         <div
           key={bm.id}
-          onClick={() => handleItemClick(bm)}
-          className="h-8.5 min-h-8.5 px-3.5 py-1 flex items-center justify-between gap-2.5 hover:bg-muted/30 transition-colors cursor-pointer group text-xs overflow-hidden"
+          className="relative h-8.5 min-h-8.5 px-3.5 py-1 flex items-center justify-between gap-2.5 hover:bg-muted/30 transition-colors group text-xs overflow-hidden"
         >
-          <div className="flex items-center gap-2 truncate min-w-0">
+          <button
+            type="button"
+            onClick={() => handleItemClick(bm)}
+            className="flex items-center gap-2 truncate min-w-0 flex-1 text-left cursor-pointer rounded-sm after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <BookmarkIcon src={bm.iconUrl} alt={bm.title} domain={bm.domain} className="h-4 w-4 rounded object-contain flex-shrink-0" />
-            <span className="font-medium text-foreground truncate hover:text-primary">{bm.title}</span>
+            <span className="font-medium text-foreground truncate group-hover:text-primary">{bm.title}</span>
             <span className="text-2xs text-muted-foreground font-mono truncate hidden sm:inline">({bm.domain})</span>
-          </div>
-          <div className="flex items-center gap-1.5 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+          </button>
+          <div className="relative z-10 flex items-center gap-1.5 flex-shrink-0">
             {onToggleFavorite && (
               <button
                 type="button"
+                aria-label={bm.isFavorite ? `Unstar ${bm.title}` : `Star ${bm.title}`}
                 onClick={() => onToggleFavorite(bm)}
                 className={`cursor-pointer ${bm.isFavorite ? "text-amber-500" : "text-muted-foreground/30 hover:text-muted-foreground"}`}
               >
                 <Star className={`h-3 w-3 ${bm.isFavorite ? "fill-amber-500" : ""}`} />
               </button>
             )}
-            <a href={bm.url} target="_blank" rel="noreferrer" onClick={() => handleSiteVisit(bm)} className="text-muted-foreground hover:text-foreground p-0.5">
+            <a
+              href={bm.url}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Open ${bm.title} in new tab`}
+              onClick={() => handleSiteVisit(bm)}
+              className="text-muted-foreground hover:text-foreground p-0.5"
+            >
               <ExternalLink className="h-3 w-3" />
             </a>
           </div>

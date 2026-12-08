@@ -135,7 +135,7 @@ export function EditBookmarkModal({
         setScrapeNotice({
           type: "success",
           text: newImg
-            ? "Successfully re-scraped preview image & metadata!"
+            ? "Re-scraped preview image and metadata."
             : "Re-scraped page metadata.",
         });
       } else {
@@ -168,7 +168,7 @@ export function EditBookmarkModal({
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setImageUrl(reader.result);
-        setScrapeNotice({ type: "success", text: "Custom image uploaded successfully!" });
+        setScrapeNotice({ type: "success", text: "Custom image uploaded." });
       }
     };
     reader.readAsDataURL(file);

@@ -261,8 +261,7 @@ export function FolderTreeStudioBox({
     return (
       <div key={node.id} className="select-none">
         <div
-          onClick={() => handleFolderClick(node.id)}
-          className="group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg hover:bg-secondary/70 text-foreground cursor-pointer transition-colors text-xs border border-transparent hover:border-border/60"
+          className="relative group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg hover:bg-secondary/70 text-foreground transition-colors text-xs border border-transparent hover:border-border/60"
           style={{ paddingLeft: `${depth * 18 + 10}px` }}
         >
           <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -272,7 +271,7 @@ export function FolderTreeStudioBox({
                 onClick={(e) => toggleExpand(node.id, e)}
                 aria-label={isExpanded ? `Collapse ${node.name}` : `Expand ${node.name}`}
                 aria-expanded={isExpanded}
-                className="h-4 w-4 rounded flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0 cursor-pointer"
+                className="relative z-10 h-4 w-4 rounded flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0 cursor-pointer"
               >
                 {isExpanded ? (
                   <ChevronDown className="h-3.5 w-3.5" />
@@ -284,15 +283,21 @@ export function FolderTreeStudioBox({
               <span className="w-4 h-4 flex-shrink-0" />
             )}
 
-            <FolderIconRenderer
-              icon={node.icon}
-              color={node.color || accentColor}
-              className="h-4 w-4 flex-shrink-0"
-            />
+            <button
+              type="button"
+              onClick={() => handleFolderClick(node.id)}
+              className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer rounded after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <FolderIconRenderer
+                icon={node.icon}
+                color={node.color || accentColor}
+                className="h-4 w-4 flex-shrink-0"
+              />
 
-            <span className="truncate font-medium text-xs text-foreground group-hover:text-primary transition-colors">
-              {node.name}
-            </span>
+              <span className="truncate font-medium text-xs text-foreground group-hover:text-primary transition-colors">
+                {node.name}
+              </span>
+            </button>
           </div>
 
           <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -370,7 +375,7 @@ export function FolderTreeStudioBox({
         {placementSuccess && (
           <div className="px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-xs font-medium flex items-center gap-1.5 mk-fade-in">
             <Check className="h-3.5 w-3.5" />
-            <span>Folder Tree Box placed successfully!</span>
+            <span>Folder tree box placed.</span>
           </div>
         )}
 

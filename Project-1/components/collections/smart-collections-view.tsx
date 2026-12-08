@@ -313,15 +313,18 @@ export function SmartCollectionsView({
                 return (
                   <div
                     key={col.id}
-                    onClick={() => setSelectedCollectionId(col.id)}
-                    className={`p-3.5 rounded-xl border cursor-pointer transition-colors space-y-2 ${isSelected
+                    className={`relative p-3.5 rounded-xl border transition-colors space-y-2 ${isSelected
                       ? "border-primary bg-primary/5 shadow-surface"
                       : "border-border bg-card hover:bg-secondary/40"
                       }`}
                   >
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCollectionId(col.id)}
+                        className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer rounded after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span
                           className="h-6 w-6 rounded-md flex items-center justify-center shrink-0 border border-border/60"
                           style={{ backgroundColor: `${col.color || DEFAULT_UNSORTED_COLOR}20` }}
                         >
@@ -330,20 +333,21 @@ export function SmartCollectionsView({
                             color={col.color || DEFAULT_UNSORTED_COLOR}
                             className="h-3.5 w-3.5"
                           />
-                        </div>
+                        </span>
                         <span className="font-semibold text-xs text-foreground truncate">{col.name}</span>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
+                      </button>
+                      <div className="relative z-10 flex items-center gap-2 shrink-0">
                         <span className="text-3xs font-mono px-2 py-0.5 rounded-full bg-secondary font-medium text-foreground border border-border/60">
                           {count} {count === 1 ? "site" : "sites"}
                         </span>
                         <button
                           type="button"
+                          aria-label={`Delete smart collection ${col.name}`}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleDelete(col.id, col.name);
                           }}
-                          className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                          className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                           title="Delete collection"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -407,7 +411,7 @@ export function SmartCollectionsView({
                       ) : (
                         <FolderIcon className="h-3 w-3 text-primary" />
                       )}
-                      <span>{convertSuccess ? "Folder Created!" : "Create as Real Folder"}</span>
+                      <span>{convertSuccess ? "Folder created" : "Create as real folder"}</span>
                     </Button>
 
                     {convertSuccess && createdFolderId && onSelectFolder && onSelectView && (
@@ -447,32 +451,33 @@ export function SmartCollectionsView({
                 ) : (
                   <div className="space-y-1.5 max-h-[500px] overflow-y-auto mk-scroll pr-1">
                     {matchingBookmarks.map((bm) => (
-                      <div
+                      <button
+                        type="button"
                         key={bm.id}
                         onClick={() => onOpenPreview?.(bm)}
-                        className="flex items-center justify-between p-2.5 rounded-lg border border-border/60 bg-secondary/30 hover:bg-secondary cursor-pointer transition-colors text-xs"
+                        className="w-full text-left flex items-center justify-between p-2.5 rounded-lg border border-border/60 bg-secondary/30 hover:bg-secondary cursor-pointer transition-colors text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="flex items-center gap-2.5 min-w-0">
                           <BookmarkIcon
                             src={bm.iconUrl}
                             alt={bm.title}
                             domain={bm.domain}
                             className="h-4 w-4 shrink-0"
                           />
-                          <div className="truncate">
-                            <div className="font-semibold text-foreground truncate">{bm.title}</div>
-                            <div className="text-2xs text-muted-foreground font-mono truncate">{bm.url}</div>
-                          </div>
-                        </div>
+                          <span className="block truncate">
+                            <span className="block font-semibold text-foreground truncate">{bm.title}</span>
+                            <span className="block text-2xs text-muted-foreground font-mono truncate">{bm.url}</span>
+                          </span>
+                        </span>
 
-                        <div className="flex items-center gap-2 shrink-0 ml-3">
+                        <span className="flex items-center gap-2 shrink-0 ml-3">
                           {bm.isFavorite && <Star className="h-3 w-3 text-amber-400 fill-amber-400" />}
                           <span className="text-3xs font-mono text-muted-foreground">
                             {bm.visitCount || 0} visits
                           </span>
                           <ExternalLink className="h-3 w-3 text-muted-foreground" />
-                        </div>
-                      </div>
+                        </span>
+                      </button>
                     ))}
                   </div>
                 )}

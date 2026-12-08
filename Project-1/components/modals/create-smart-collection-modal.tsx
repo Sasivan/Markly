@@ -199,7 +199,7 @@ export function CreateSmartCollectionModal({
                         title="Save current rule and name as quick preset"
                       >
                         <Plus className="h-3 w-3" />
-                        <span>{presetSaved ? "✓ Saved Preset!" : "Save Current as Preset"}</span>
+                        <span>{presetSaved ? "Saved preset" : "Save current as preset"}</span>
                       </button>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -409,7 +409,7 @@ export function CreateSmartCollectionModal({
                       title="Save current rule and name as quick preset"
                     >
                       <Plus className="h-3 w-3" />
-                      <span>{presetSaved ? "✓ Saved Preset!" : "Save Current as Preset"}</span>
+                      <span>{presetSaved ? "Saved preset" : "Save current as preset"}</span>
                     </button>
                   </div>
                   <div className="flex flex-wrap gap-1.5">

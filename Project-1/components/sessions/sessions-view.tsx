@@ -312,7 +312,7 @@ export function SessionsView({
                     ) : (
                       <Copy className="h-3 w-3 text-muted-foreground" />
                     )}
-                    <span>{copiedSessionId === folder.id ? "Copied!" : "Copy URLs"}</span>
+                    <span>{copiedSessionId === folder.id ? "Copied" : "Copy URLs"}</span>
                   </Button>
 
                   <Button
@@ -362,10 +362,13 @@ export function SessionsView({
                   tabs.map((tab) => (
                     <div
                       key={tab.id}
-                      onClick={() => onOpenPreview?.(tab)}
-                      className="py-2 px-2 hover:bg-secondary/40 rounded-lg flex items-center justify-between gap-3 text-xs group cursor-pointer transition-colors"
+                      className="relative py-2 px-2 hover:bg-secondary/40 rounded-lg flex items-center justify-between gap-3 text-xs group transition-colors"
                     >
-                      <div className="flex items-center gap-2.5 truncate min-w-0 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => onOpenPreview?.(tab)}
+                        className="flex items-center gap-2.5 truncate min-w-0 flex-1 text-left cursor-pointer rounded after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
                         <BookmarkIcon
                           src={tab.iconUrl}
                           domain={tab.domain}
@@ -378,15 +381,15 @@ export function SessionsView({
                         <span className="text-2xs font-mono text-muted-foreground truncate hidden sm:inline">
                           {tab.domain}
                         </span>
-                      </div>
+                      </button>
 
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="relative z-10 flex items-center gap-1 shrink-0">
                         <a
                           href={tab.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                          aria-label={`Open ${tab.title} in new tab`}
+                          className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           title="Open link in new tab"
                         >
                           <ExternalLink className="h-3 w-3" />

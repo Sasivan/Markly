@@ -84,6 +84,7 @@ export function ObservablePlotControls({
         <label className="mk-eyebrow block">Dimension</label>
         <Select
           value={plotDimension}
+          aria-label="Dimension"
           onChange={(e) => setPlotDimension(e.target.value as PlotDimension)}
           className="w-full h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer font-medium"
         >
@@ -109,6 +110,7 @@ export function ObservablePlotControls({
         <label className="mk-eyebrow block">Measure Metric</label>
         <Select
           value={plotMeasure}
+          aria-label="Measure Metric"
           onChange={(e) => setPlotMeasure(e.target.value as PlotMeasure)}
           className="w-full h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer font-medium"
         >
@@ -127,6 +129,7 @@ export function ObservablePlotControls({
         <label className="mk-eyebrow block">Group / Series</label>
         <Select
           value={plotGroup}
+          aria-label="Group or Series"
           onChange={(e) => setPlotGroup(e.target.value as PlotDimension | "none")}
           className="w-full h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer font-medium"
         >
@@ -144,6 +147,7 @@ export function ObservablePlotControls({
         <label className="mk-eyebrow block">Transform</label>
         <Select
           value={plotTransform}
+          aria-label="Transform"
           onChange={(e) => setPlotTransform(e.target.value as PlotTransform)}
           className="w-full h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer font-medium"
         >
@@ -159,6 +163,7 @@ export function ObservablePlotControls({
         <div className="flex items-center gap-1">
           <Select
             value={plotSortOrder}
+            aria-label="Sort Order"
             onChange={(e) => setPlotSortOrder(e.target.value as PlotSortOrder)}
             className="w-1/2 h-7 px-1.5 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer"
           >
@@ -169,6 +174,7 @@ export function ObservablePlotControls({
           </Select>
           <Select
             value={String(plotLimit)}
+            aria-label="Row Limit"
             onChange={(e) => setPlotLimit(e.target.value === "all" ? "all" : Number(e.target.value))}
             className="w-1/2 h-7 px-1.5 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer"
           >
@@ -186,6 +192,7 @@ export function ObservablePlotControls({
         <label className="mk-eyebrow block">Color Palette</label>
         <Select
           value={plotColorScheme}
+          aria-label="Color Palette"
           onChange={(e) => setPlotColorScheme(e.target.value)}
           className="w-full h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer font-mono"
         >
@@ -204,6 +211,7 @@ export function ObservablePlotControls({
         <label className="mk-eyebrow block">Curve Spline</label>
         <Select
           value={plotCurve}
+          aria-label="Curve Spline"
           onChange={(e) => setPlotCurve(e.target.value as ObservableCurveType)}
           className="w-full h-7 px-2 rounded-lg border border-border bg-card text-foreground text-xs cursor-pointer"
         >

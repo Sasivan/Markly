@@ -91,19 +91,23 @@ export function SidebarNavPage({
           {savedSearches.map((item) => (
             <div
               key={item.id}
-              onClick={() => onSelectSavedSearch(item.query)}
-              className="group flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg cursor-pointer text-xs text-muted-foreground hover:bg-accent/70 hover:text-foreground transition-colors"
+              className="relative group flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg text-xs text-muted-foreground hover:bg-accent/70 hover:text-foreground transition-colors"
             >
-              <div className="flex items-center gap-2 truncate min-w-0">
-                <div className="w-5 h-5 flex items-center justify-center flex-shrink-0">
-                  <Bookmark className="h-3.5 w-3.5 text-muted-foreground" />
-                </div>
-                <span className="truncate">{item.name}</span>
-              </div>
               <button
                 type="button"
+                onClick={() => onSelectSavedSearch(item.query)}
+                className="flex items-center gap-2 truncate min-w-0 flex-1 text-left cursor-pointer rounded after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="w-5 h-5 flex items-center justify-center flex-shrink-0">
+                  <Bookmark className="h-3.5 w-3.5 text-muted-foreground" />
+                </span>
+                <span className="truncate">{item.name}</span>
+              </button>
+              <button
+                type="button"
+                aria-label={`Remove saved search ${item.name}`}
                 onClick={(e) => onDeleteSavedSearch(e, item.id)}
-                className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-destructive cursor-pointer transition-opacity"
+                className="relative z-10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-destructive cursor-pointer transition-opacity"
                 title="Remove saved search"
               >
                 <X className="h-3 w-3" />

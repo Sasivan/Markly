@@ -7,11 +7,15 @@ import {
   ArrowLeft,
   ExternalLink,
   Folder as FolderIcon,
+  Globe,
   Layers,
+  RotateCcw,
   Star,
   Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState, ErrorState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   PageHeaderContent,
   PageTitle,
@@ -44,6 +48,8 @@ export function DomainInsightsView({
 }: DomainInsightsViewProps) {
   const [data, setData] = React.useState<DomainStatsData | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [fetchError, setFetchError] = React.useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = React.useState(0);
   const [activeTab, setActiveTab] = React.useState<"overview" | "graph" | "bookmarks">("overview");
 
   const [targetFolderId, setTargetFolderId] = React.useState<string>("");
@@ -104,17 +110,21 @@ export function DomainInsightsView({
   React.useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
+    setFetchError(null);
 
     workspaceApi
       .domainStats(domain, controller.signal)
       .then((json) => {
         if (!controller.signal.aborted && json.success) {
           setData(json.domainStats as DomainStatsData);
+        } else if (!controller.signal.aborted) {
+          setFetchError("Unable to load domain insights.");
         }
       })
       .catch((err) => {
         if (!controller.signal.aborted) {
           clientLog.error("Error fetching domain stats:", err);
+          setFetchError(err instanceof Error ? err.message : "Failed to load domain insights.");
         }
       })
       .finally(() => {
@@ -124,23 +134,69 @@ export function DomainInsightsView({
     return () => {
       controller.abort();
     };
-  }, [domain]);
+  }, [domain, reloadNonce]);
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center p-12 text-xs text-muted-foreground">
-        Loading insights for {domain}...
+      <div className="space-y-5 py-4">
+        <div className="flex items-center gap-3 border-b border-border pb-5">
+          <Skeleton className="h-8 w-16 rounded-md" />
+          <Skeleton className="h-9 w-9 rounded-lg" />
+          <div className="space-y-1.5">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-5 w-44" />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <Skeleton key={i} className="h-20 rounded-lg" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Skeleton className="h-64 rounded-xl" />
+          <Skeleton className="h-64 rounded-xl" />
+        </div>
+      </div>
+    );
+  }
+
+  if (fetchError) {
+    return (
+      <div className="flex-1 p-6">
+        <ErrorState
+          title={`Could not load insights for ${domain}`}
+          description={fetchError}
+          action={
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={onBack} className="h-8 gap-1.5 text-xs">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Back</span>
+              </Button>
+              <Button size="sm" onClick={() => setReloadNonce((n) => n + 1)} className="h-8 gap-1.5 text-xs">
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Retry</span>
+              </Button>
+            </div>
+          }
+        />
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className="flex-1 p-8 text-center space-y-4">
-        <p className="text-sm text-muted-foreground">No bookmarks found for {domain}</p>
-        <Button variant="outline" size="sm" onClick={onBack}>
-          <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back
-        </Button>
+      <div className="flex-1 p-6">
+        <EmptyState
+          icon={<Globe className="h-4 w-4" />}
+          title={`No bookmarks found for ${domain}`}
+          description="Save links from this domain to unlock domain analytics and traffic trends."
+          action={
+            <Button variant="outline" size="sm" onClick={onBack} className="h-8 gap-1.5 text-xs">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to bookmarks</span>
+            </Button>
+          }
+        />
       </div>
     );
   }

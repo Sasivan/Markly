@@ -180,7 +180,7 @@ export function SitesMatrixStudioBox({
         clientLog.error("Pin sites matrix error:", e);
       }
     }
-    setSavedPresetMsg("Pinned to Dashboard Home!");
+    setSavedPresetMsg("Pinned to dashboard home.");
     setTimeout(() => setSavedPresetMsg(null), 3000);
   };
 
@@ -314,6 +314,7 @@ export function SitesMatrixStudioBox({
             <label className="mk-eyebrow block mb-1">Source</label>
             <Select
               value={sourceFilter}
+              aria-label="Sites source filter"
               onChange={(e) => setSourceFilter(e.target.value as typeof sourceFilter)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium"
             >
@@ -330,6 +331,7 @@ export function SitesMatrixStudioBox({
             <label className="mk-eyebrow block mb-1">Sort By</label>
             <Select
               value={sortBy}
+              aria-label="Sites sort order"
               onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium"
             >
@@ -356,6 +358,7 @@ export function SitesMatrixStudioBox({
               <label className="mk-eyebrow block mb-1">Tag</label>
               <Select
                 value={selectedTag}
+                aria-label="Filter by tag"
                 onChange={(e) => setSelectedTag(e.target.value)}
                 className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium truncate"
               >

@@ -5,6 +5,7 @@ import { AlertTriangle, Check, Clock, Folder as FolderIcon, Globe, Loader2, Sear
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageDescription, PageHeaderContent, PageTitle } from "@/components/ui/page-layout";
+import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/components/auth/auth-context";
 import { recycleBinApi } from "@/lib/api";
@@ -28,6 +29,7 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
     return val !== null && VALID_RETENTIONS.has(val) ? val : 30;
   });
   const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [activeTab, setActiveTab] = React.useState<"all" | "folder" | "bookmark">("all");
   const [actionLoadingId, setActionLoadingId] = React.useState<string | null>(null);
@@ -37,6 +39,7 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
   const [expandedFolderId, setExpandedFolderId] = React.useState<string | null>(null);
 
   const fetchItems = React.useCallback(async () => {
+    setLoadError(null);
     try {
       const data = await recycleBinApi.list();
       if (data.success) {
@@ -51,9 +54,12 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
           setRetentionDays(data.retentionDays);
           setStorageNumber(STORAGE_KEYS.recycleBinRetention, data.retentionDays);
         }
+      } else {
+        setLoadError("Unable to load deleted items.");
       }
     } catch (e) {
       clientLog.error("Fetch recycle bin error", e);
+      setLoadError("Failed to load recycle bin items. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -188,9 +194,8 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
                   key={days}
                   type="button"
                   onClick={() => handleUpdateRetention(days)}
-                  className={`px-2.5 py-1 rounded-sm text-xs font-mono font-medium cursor-pointer transition-colors ${
-                    retentionDays === days ? "bg-rose-600 text-white font-medium" : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-                  }`}
+                  className={`px-2.5 py-1 rounded-sm text-xs font-mono font-medium cursor-pointer transition-colors ${retentionDays === days ? "bg-rose-600 text-white font-medium" : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+                    }`}
                 >
                   {days}d
                 </button>
@@ -199,9 +204,8 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
                 type="button"
                 onClick={() => handleUpdateRetention(0)}
                 title="Select permanent retention so items are never automatically purged"
-                className={`px-2.5 py-1 rounded-sm text-xs font-mono font-medium cursor-pointer transition-colors flex items-center gap-1 ${
-                  retentionDays === 0 ? "bg-emerald-600 text-white font-medium" : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-                }`}
+                className={`px-2.5 py-1 rounded-sm text-xs font-mono font-medium cursor-pointer transition-colors flex items-center gap-1 ${retentionDays === 0 ? "bg-emerald-600 text-white font-medium" : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+                  }`}
               >
                 <span>∞ Permanent</span>
               </button>
@@ -262,18 +266,16 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
             <button
               type="button"
               onClick={() => setActiveTab("all")}
-              className={`px-3 py-1.5 rounded-sm transition-colors cursor-pointer ${
-                activeTab === "all" ? "bg-card text-foreground shadow-surface font-medium border border-border" : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={`px-3 py-1.5 rounded-sm transition-colors cursor-pointer ${activeTab === "all" ? "bg-card text-foreground shadow-surface font-medium border border-border" : "text-muted-foreground hover:text-foreground"
+                }`}
             >
               All Items ({items.length})
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("folder")}
-              className={`px-3 py-1.5 rounded-sm transition-colors cursor-pointer flex items-center gap-1.5 ${
-                activeTab === "folder" ? "bg-card text-foreground shadow-surface font-medium border border-border" : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={`px-3 py-1.5 rounded-sm transition-colors cursor-pointer flex items-center gap-1.5 ${activeTab === "folder" ? "bg-card text-foreground shadow-surface font-medium border border-border" : "text-muted-foreground hover:text-foreground"
+                }`}
             >
               <FolderIcon className="h-3.5 w-3.5 text-muted-foreground" />
               <span>Folders ({folderCount})</span>
@@ -281,9 +283,8 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
             <button
               type="button"
               onClick={() => setActiveTab("bookmark")}
-              className={`px-3 py-1.5 rounded-sm transition-colors cursor-pointer flex items-center gap-1.5 ${
-                activeTab === "bookmark" ? "bg-card text-foreground shadow-surface font-medium border border-border" : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={`px-3 py-1.5 rounded-sm transition-colors cursor-pointer flex items-center gap-1.5 ${activeTab === "bookmark" ? "bg-card text-foreground shadow-surface font-medium border border-border" : "text-muted-foreground hover:text-foreground"
+                }`}
             >
               <Globe className="h-3.5 w-3.5 text-muted-foreground" />
               <span>Websites ({bookmarkCount})</span>
@@ -321,20 +322,29 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
               </div>
             ))}
           </div>
+        ) : loadError ? (
+          <ErrorState
+            title="Could not load recycle bin"
+            description={loadError}
+            action={
+              <Button type="button" variant="outline" size="sm" onClick={fetchItems} className="h-8 text-xs">
+                Retry
+              </Button>
+            }
+          />
         ) : filteredItems.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/40 p-8 py-20 text-center">
-            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-xl border border-border bg-secondary text-muted-foreground">
-              <Trash2 className="h-7 w-7 stroke-1 text-muted-foreground" />
-            </div>
-            <h3 className="font-semibold text-base text-foreground">Recycle Bin is empty</h3>
-            <p className="text-xs text-muted-foreground max-w-sm mt-1">
-              Whenever you delete a folder or website, it stays safely protected here{" "}
-              {retentionDays === 0 ? "permanently" : `for ${retentionDays} days`} and can be restored back anytime.
-            </p>
-            <Button variant="outline" size="sm" onClick={() => onNavigateView("all")} className="mt-4 text-xs font-semibold cursor-pointer border-border">
-              Browse All Bookmarks
-            </Button>
-          </div>
+          <EmptyState
+            icon={<Trash2 className="h-5 w-5" />}
+            title="Recycle bin is empty"
+            description={`Deleted folders and bookmarks stay protected here ${
+              retentionDays === 0 ? "permanently" : `for ${retentionDays} days`
+            } and can be restored anytime.`}
+            action={
+              <Button variant="outline" size="sm" onClick={() => onNavigateView("all")} className="text-xs h-8 cursor-pointer">
+                Browse all bookmarks
+              </Button>
+            }
+          />
         ) : (
           <div className="space-y-2.5">
             {filteredItems.map((item) => (

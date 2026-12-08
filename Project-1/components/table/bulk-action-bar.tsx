@@ -134,8 +134,9 @@ export function BulkActionBar({
         <button
           type="button"
           onClick={onClearSelection}
+          aria-label="Clear selection"
           className="text-muted-foreground hover:text-foreground p-1 rounded hover:bg-secondary cursor-pointer transition-colors"
-          title="Clear Selection"
+          title="Clear selection"
         >
           <X className="h-3.5 w-3.5" />
         </button>

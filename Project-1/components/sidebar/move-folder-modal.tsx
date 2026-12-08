@@ -117,11 +117,8 @@ export function MoveFolderModal({
     return (
       <div key={node.id} className="select-none">
         <div
-          onClick={() => {
-            if (!isForbidden) setSelectedParentId(node.id);
-          }}
           style={{ paddingLeft: `${depth * 18 + 12}px` }}
-          className={`flex items-center justify-between py-2 pr-3 rounded-lg text-xs cursor-pointer transition-colors ${
+          className={`relative flex items-center justify-between py-2 pr-3 rounded-lg text-xs transition-colors ${
             isForbidden
               ? "opacity-35 cursor-not-allowed bg-muted/20 text-muted-foreground"
               : isSelected
@@ -129,12 +126,14 @@ export function MoveFolderModal({
               : "hover:bg-accent/70 text-foreground"
           }`}
         >
-          <div className="flex items-center gap-2 truncate">
+          <div className="flex items-center gap-2 truncate flex-1">
             {hasChildren ? (
               <button
                 type="button"
+                aria-label={isExpanded ? `Collapse ${node.name}` : `Expand ${node.name}`}
+                aria-expanded={isExpanded}
                 onClick={(e) => toggleExpand(node.id, e)}
-                className="h-4 w-4 rounded flex items-center justify-center hover:bg-muted text-muted-foreground"
+                className="relative z-10 h-4 w-4 rounded flex items-center justify-center hover:bg-muted text-muted-foreground"
               >
                 {isExpanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
               </button>
@@ -142,18 +141,25 @@ export function MoveFolderModal({
               <span className="w-4" />
             )}
 
-            <FolderIconRenderer icon={node.icon} color={node.color} className="h-3.5 w-3.5" />
-            <span className="truncate">{node.name}</span>
-            {node.id === folder.id && (
-              <span className="text-3xs px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 font-mono">
-                Current
-              </span>
-            )}
-            {isForbidden && node.id !== folder.id && (
-              <span className="text-3xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                Subfolder
-              </span>
-            )}
+            <button
+              type="button"
+              disabled={isForbidden}
+              onClick={() => !isForbidden && setSelectedParentId(node.id)}
+              className="flex items-center gap-2 truncate flex-1 text-left cursor-pointer disabled:cursor-not-allowed rounded after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <FolderIconRenderer icon={node.icon} color={node.color} className="h-3.5 w-3.5" />
+              <span className="truncate">{node.name}</span>
+              {node.id === folder.id && (
+                <span className="text-3xs px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 font-mono">
+                  Current
+                </span>
+              )}
+              {isForbidden && node.id !== folder.id && (
+                <span className="text-3xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                  Subfolder
+                </span>
+              )}
+            </button>
           </div>
 
           {isSelected && <Check className="h-4 w-4 text-primary flex-shrink-0" />}
@@ -201,25 +207,26 @@ export function MoveFolderModal({
         {/* Target Options List */}
         <div className="mt-3 max-h-60 overflow-y-auto space-y-1 pr-1 border border-border rounded-xl p-2 bg-muted/20 mk-scroll">
           {/* Root Level Option */}
-          <div
+          <button
+            type="button"
             onClick={() => setSelectedParentId(null)}
-            className={`flex items-center justify-between py-2 px-3 rounded-lg text-xs cursor-pointer transition-colors ${
+            className={`w-full text-left flex items-center justify-between py-2 px-3 rounded-lg text-xs cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               selectedParentId === null
                 ? "bg-primary/10 text-primary font-semibold ring-1 ring-primary/40"
                 : "hover:bg-accent/70 text-foreground"
             }`}
           >
-            <div className="flex items-center gap-2.5">
-              <div className="h-5 w-5 rounded bg-primary/10 text-primary flex items-center justify-center">
+            <span className="flex items-center gap-2.5">
+              <span className="h-5 w-5 rounded bg-primary/10 text-primary flex items-center justify-center">
                 <Home className="h-3 w-3" />
-              </div>
-              <div>
+              </span>
+              <span>
                 <span className="font-medium">Root level</span>
                 <span className="text-xs text-muted-foreground ml-2 font-mono">(Top-level folder)</span>
-              </div>
-            </div>
+              </span>
+            </span>
             {selectedParentId === null && <Check className="h-4 w-4 text-primary flex-shrink-0" />}
-          </div>
+          </button>
 
           <div className="h-px bg-border my-1.5" />
 

@@ -1,12 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Download, Upload, Activity, FileText, Check, AlertCircle, Loader2, Bookmark, Puzzle, Sparkles, Copy, RotateCcw } from "lucide-react";
-import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
-import { ModalFormatControls } from "@/components/ui/modal-format-controls";
+import {
+  ResizableDialog,
+  ResizableDialogHeader,
+} from "@/components/ui/resizable-dialog";
 import { workspaceApi } from "@/lib/api";
+
+import { Button } from "@/components/ui/button";
+import { Download, Upload, Activity, Loader2 } from "lucide-react";
 
 interface ImportExportModalProps {
   open: boolean;
@@ -16,22 +18,6 @@ interface ImportExportModalProps {
 }
 
 export function ImportExportModal({ open, onOpenChange, onRefreshData }: ImportExportModalProps) {
-  const {
-    format,
-    toggleFormat,
-    modalStyle,
-    hasCustomSize,
-    handleRestoreDefaults,
-    startResize,
-  } = useResizableModal({
-    modalId: "import_export",
-    defaultVerticalWidth: 500,
-    defaultHorizontalWidth: 560,
-    defaultVerticalHeight: 520,
-    defaultHorizontalHeight: 520,
-    minWidth: 380,
-    minHeight: 400,
-  });
 
   const [importing, setImporting] = React.useState(false);
   const [importResult, setImportResult] = React.useState<string | null>(null);
@@ -58,8 +44,9 @@ export function ImportExportModal({ open, onOpenChange, onRefreshData }: ImportE
       } else {
         setImportResult("Import failed.");
       }
-    } catch (err: any) {
-      setImportResult(`Error: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Import failed.";
+      setImportResult(`Error: ${msg}`);
     } finally {
       setImporting(false);
     }
@@ -76,38 +63,30 @@ export function ImportExportModal({ open, onOpenChange, onRefreshData }: ImportE
       } else {
         setHealthResult("Check failed.");
       }
-    } catch (err: any) {
-      setHealthResult(`Error: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Health check failed.";
+      setHealthResult(`Error: ${msg}`);
     } finally {
       setCheckingHealth(false);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        style={modalStyle}
-        className="relative max-w-[95vw] p-5 max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-card shadow-overlay"
-      >
-        <ModalResizeHandles onStartResize={startResize} />
-
-        <DialogHeader>
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <DialogTitle className="text-base font-semibold">Import, Export & Health Check</DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
-                Manage your bookmarks portability and verify link availability.
-              </DialogDescription>
-            </div>
-
-            <ModalFormatControls
-              format={format}
-              onToggleFormat={toggleFormat}
-              hasCustomSize={hasCustomSize}
-              onRestoreDefaults={handleRestoreDefaults}
-            />
-          </div>
-        </DialogHeader>
+    <ResizableDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      modalId="import_export"
+      defaultVerticalWidth={500}
+      defaultHorizontalWidth={560}
+      defaultVerticalHeight={520}
+      defaultHorizontalHeight={520}
+      minWidth={380}
+      minHeight={400}
+    >
+      <ResizableDialogHeader
+        title="Import, Export & Health Check"
+        description="Manage your bookmarks portability and verify link availability."
+      />
 
         <div className="space-y-4 mt-4 text-xs">
           {/* Export Section */}
@@ -241,8 +220,7 @@ export function ImportExportModal({ open, onOpenChange, onRefreshData }: ImportE
             )}
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+    </ResizableDialog>
   );
 }
 

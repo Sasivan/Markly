@@ -69,11 +69,11 @@ describe("Stage 2: Preset Lifecycle & Safety Invariants", () => {
 
       expect(res.success).toBe(true);
       const intelTab = res.nextTabs.find((t) => t.id === "tab_intel");
-      expect(intelTab.visuals[0].id).toBe("box_new");
-      expect(intelTab.visuals.length).toBe(2);
+      expect(intelTab?.visuals?.[0]?.id).toBe("box_new");
+      expect(intelTab?.visuals?.length).toBe(2);
       // Ensure Overview tab was untouched
       const overviewTab = res.nextTabs.find((t) => t.id === "tab_overview");
-      expect(overviewTab.visuals.length).toBe(2);
+      expect(overviewTab?.visuals?.length).toBe(2);
     });
   });
 
@@ -163,8 +163,8 @@ describe("Stage 2: Preset Lifecycle & Safety Invariants", () => {
       expect(res.success).toBe(true);
       expect(res.nextTabs.length).toBe(2); // Preserved both tabs
       const target = res.nextTabs.find((t) => t.id === "tab_overview");
-      expect(target.visuals.length).toBe(3); // 2 old + 1 new visual
-      expect(target.visuals.some((v: any) => v.id === "viz_obs")).toBe(true);
+      expect(target?.visuals?.length).toBe(3); // 2 old + 1 new visual
+      expect(target?.visuals?.some((v) => v.id === "viz_obs")).toBe(true);
     });
 
     it("merge_active_tab fails safely when active tab is missing", () => {
@@ -257,9 +257,9 @@ describe("Stage 2: Preset Lifecycle & Safety Invariants", () => {
       };
 
       const normalized = normalizePresetPayload(legacyPreset);
-      expect(normalized.version).toBe(1);
-      expect(normalized.kind).toBe("folder");
-      expect(normalized.tabs.length).toBe(2);
+      expect(normalized?.version).toBe(1);
+      expect(normalized?.kind).toBe("folder");
+      expect(normalized?.tabs?.length).toBe(2);
     });
 
     it("normalizes unversioned legacy box preset into version 1 format with proper category", () => {
@@ -272,11 +272,11 @@ describe("Stage 2: Preset Lifecycle & Safety Invariants", () => {
       };
 
       const normalized = normalizePresetPayload(legacyBoxPreset);
-      expect(normalized.version).toBe(1);
-      expect(normalized.kind).toBe("box");
-      expect(normalized.box.tabRef).toBe("T1");
-      expect(normalized.box.category).toBe("sites_studio");
-      expect(normalized.box.colSpan).toBe(6);
+      expect(normalized?.version).toBe(1);
+      expect(normalized?.kind).toBe("box");
+      expect(normalized?.box?.tabRef).toBe("T1");
+      expect(normalized?.box?.category).toBe("sites_studio");
+      expect(normalized?.box?.colSpan).toBe(6);
     });
 
     it("normalizes unversioned legacy home preset into version 1 format", () => {
@@ -289,10 +289,10 @@ describe("Stage 2: Preset Lifecycle & Safety Invariants", () => {
       };
 
       const normalized = normalizePresetPayload(legacyHomePreset);
-      expect(normalized.version).toBe(1);
-      expect(normalized.kind).toBe("home");
-      expect(normalized.widgets.length).toBe(1);
-      expect(normalized.widgets[0].id).toBe("widget_stats");
+      expect(normalized?.version).toBe(1);
+      expect(normalized?.kind).toBe("home");
+      expect(normalized?.widgets?.length).toBe(1);
+      expect(normalized?.widgets?.[0]?.id).toBe("widget_stats");
     });
   });
 

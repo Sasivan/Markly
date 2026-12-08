@@ -6,19 +6,21 @@
  * Keys are passed to authenticated server endpoints via the `x-ai-config` request header.
  */
 
+import {
+  STORAGE_KEYS,
+  getStorageJSON,
+  getStorageString,
+  removeStorageKey,
+  setStorageJSON,
+  setStorageString,
+} from "./storage";
+
 export function getAiStorageKey(userId?: string | null): string {
-  if (userId) {
-    return `markly_gemini_api_key_${userId}`;
-  }
-  return `markly_gemini_api_key_guest`;
+  return userId ? `markly_gemini_api_key_${userId}` : `markly_gemini_api_key_guest`;
 }
 
 export function getStoredAiApiKey(userId?: string | null): string | null {
-  if (typeof window === "undefined" || !window.localStorage) {
-    return null;
-  }
-  const storageKey = getAiStorageKey(userId);
-  return window.localStorage.getItem(storageKey);
+  return getStorageString(getAiStorageKey(userId));
 }
 
 export function notifyAiQuotaUpdated(): void {
@@ -30,27 +32,19 @@ export function notifyAiQuotaUpdated(): void {
 }
 
 export function setStoredAiApiKey(apiKey: string, userId?: string | null): void {
-  if (typeof window === "undefined" || !window.localStorage) {
-    return;
-  }
   const storageKey = getAiStorageKey(userId);
   const trimmed = apiKey.trim();
   if (trimmed) {
-    window.localStorage.setItem(storageKey, trimmed);
+    setStorageString(storageKey, trimmed);
   } else {
-    window.localStorage.removeItem(storageKey);
+    removeStorageKey(storageKey);
   }
   notifyAiQuotaUpdated();
 }
 
 export function clearStoredAiApiKey(userId?: string | null): void {
-  if (typeof window === "undefined" || !window.localStorage) {
-    return;
-  }
-  const storageKey = getAiStorageKey(userId);
-  window.localStorage.removeItem(storageKey);
-  // Remove legacy global key if present to prevent unauthenticated reuse
-  window.localStorage.removeItem("markly_gemini_api_key");
+  removeStorageKey(getAiStorageKey(userId));
+  removeStorageKey(STORAGE_KEYS.legacyGeminiApiKey);
   notifyAiQuotaUpdated();
 }
 
@@ -98,7 +92,7 @@ export function getDailyAiQuota(userId?: string | null): DailyAiQuota {
     };
   }
 
-  if (typeof window === "undefined" || !window.localStorage) {
+  if (typeof window === "undefined") {
     return {
       used: 0,
       limit: FREE_DAILY_AI_LIMIT,
@@ -110,23 +104,17 @@ export function getDailyAiQuota(userId?: string | null): DailyAiQuota {
 
   const storageKey = `markly_ai_daily_${userId || "guest"}`;
   const today = new Date().toISOString().slice(0, 10);
-
-  try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed.date === today) {
-        const used = Math.min(Number(parsed.count) || 0, FREE_DAILY_AI_LIMIT);
-        return {
-          used,
-          limit: FREE_DAILY_AI_LIMIT,
-          remaining: Math.max(0, FREE_DAILY_AI_LIMIT - used),
-          hasCustomKey: false,
-          isQuotaExceeded: used >= FREE_DAILY_AI_LIMIT,
-        };
-      }
-    }
-  } catch {}
+  const parsed = getStorageJSON<{ date?: string; count?: number }>(storageKey, {});
+  if (parsed.date === today) {
+    const used = Math.min(Number(parsed.count) || 0, FREE_DAILY_AI_LIMIT);
+    return {
+      used,
+      limit: FREE_DAILY_AI_LIMIT,
+      remaining: Math.max(0, FREE_DAILY_AI_LIMIT - used),
+      hasCustomKey: false,
+      isQuotaExceeded: used >= FREE_DAILY_AI_LIMIT,
+    };
+  }
 
   return {
     used: 0,
@@ -153,7 +141,7 @@ export function incrementDailyAiUsage(userId?: string | null): DailyAiQuota {
     };
   }
 
-  if (typeof window === "undefined" || !window.localStorage) {
+  if (typeof window === "undefined") {
     return {
       used: 1,
       limit: FREE_DAILY_AI_LIMIT,
@@ -165,22 +153,11 @@ export function incrementDailyAiUsage(userId?: string | null): DailyAiQuota {
 
   const storageKey = `markly_ai_daily_${userId || "guest"}`;
   const today = new Date().toISOString().slice(0, 10);
-  let count = 0;
+  const parsed = getStorageJSON<{ date?: string; count?: number }>(storageKey, {});
+  const current = parsed.date === today ? Number(parsed.count) || 0 : 0;
 
-  try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed.date === today) {
-        count = Number(parsed.count) || 0;
-      }
-    }
-  } catch {}
-
-  count += 1;
-  try {
-    window.localStorage.setItem(storageKey, JSON.stringify({ date: today, count }));
-  } catch {}
+  const count = current + 1;
+  setStorageJSON(storageKey, { date: today, count });
 
   notifyAiQuotaUpdated();
 

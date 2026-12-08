@@ -15,6 +15,7 @@ import {
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { DEFAULT_FOLDER_COLOR, DEFAULT_UNSORTED_COLOR } from "@/lib/theme/palettes";
+import { getFolderParentId } from "@/components/workspace/workspace-types";
 import type { Folder, FolderTreeNode } from "@/server/db/schema";
 
 export interface FolderTreeSelectProps {
@@ -90,7 +91,7 @@ export function FolderTreeSelect({
     const roots: FolderTreeNode[] = [];
     cleanFolders.forEach((f) => {
       const node = map.get(f.id)!;
-      const pid = f.parentId ?? (f as any).parent_id;
+      const pid = getFolderParentId(f);
       if (pid && map.has(pid)) {
         map.get(pid)!.children.push(node);
       } else {
@@ -176,7 +177,7 @@ export function FolderTreeSelect({
   );
 
   const selectedBreadcrumb = React.useMemo(() => {
-    const pId = selectedFolder?.parentId ?? (selectedFolder as any)?.parent_id;
+    const pId = selectedFolder ? getFolderParentId(selectedFolder) : null;
     if (!selectedFolder || !pId) return null;
     const parentNames: string[] = [];
     const visited = new Set<string>();
@@ -186,7 +187,7 @@ export function FolderTreeSelect({
       const parent = folders.find((f) => f.id === currentParentId);
       if (parent) {
         parentNames.unshift(parent.name);
-        currentParentId = parent.parentId ?? (parent as any).parent_id ?? null;
+        currentParentId = getFolderParentId(parent);
       } else {
         break;
       }

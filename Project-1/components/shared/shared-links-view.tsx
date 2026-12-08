@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { clientLog } from "@/lib/logger";
 import {
   Share2,
   Copy,
@@ -78,11 +79,11 @@ export function SharedLinksView({
     try {
       const data = await sharesApi.list();
       if (data.success && Array.isArray(data.shares)) {
-        const records = data.shares.map((s: any) => ({
+        const records = data.shares.map((s) => ({
           folderId: s.folderId,
-          name: s.folderName,
-          icon: s.folderIcon,
-          color: s.folderColor,
+          name: s.folderName || "Shared Folder",
+          icon: s.folderIcon || "folder",
+          color: s.folderColor || DEFAULT_ACCENT_COLOR,
           url: `${window.location.origin}/share/${s.shareToken}`,
           count: s.itemsCount || 0,
           sharedAt: new Date(s.createdAt).toISOString(),
@@ -93,7 +94,7 @@ export function SharedLinksView({
         return;
       }
     } catch (e) {
-      console.warn("Failed to load /api/shares", e);
+      clientLog.warn("Failed to load /api/shares", e);
     }
     setSharedList([]);
   }, []);
@@ -112,7 +113,7 @@ export function SharedLinksView({
       setSharedList((prev) => prev.filter((s) => s.folderId !== folderId));
       window.dispatchEvent(new CustomEvent("markly-shared-updated"));
     } catch (e) {
-      console.error("Failed to unshare folder", e);
+      clientLog.error("Failed to unshare folder", e);
     }
   };
 
@@ -123,7 +124,7 @@ export function SharedLinksView({
       setCopiedId(record.folderId);
       setTimeout(() => setCopiedId(null), 2000);
     } catch (e) {
-      console.error("Failed to copy link", e);
+      clientLog.error("Failed to copy link", e);
     }
   };
 
@@ -196,8 +197,8 @@ export function SharedLinksView({
       setImportUrl("");
       onRefreshData();
       window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
-    } catch (err: any) {
-      setImportStatus(`Failed to import: ${err?.message || "Invalid URL format"}`);
+    } catch (err: unknown) {
+      setImportStatus(`Failed to import: ${err instanceof Error ? err.message : "Invalid URL format"}`);
     } finally {
       setIsImporting(false);
     }
@@ -340,11 +341,10 @@ export function SharedLinksView({
         </form>
 
         {importStatus && (
-          <div className={`p-2.5 rounded-lg text-xs font-medium ${
-            importStatus.startsWith("Success")
-              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-              : "bg-destructive/10 text-destructive border border-destructive/30"
-          }`}>
+          <div className={`p-2.5 rounded-lg text-xs font-medium ${importStatus.startsWith("Success")
+            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
+            : "bg-destructive/10 text-destructive border border-destructive/30"
+            }`}>
             {importStatus}
           </div>
         )}
@@ -413,10 +413,10 @@ export function SharedLinksView({
                           <span>
                             {item.sharedAt
                               ? new Date(item.sharedAt).toLocaleDateString("en-US", {
-                                  month: "short",
-                                  day: "numeric",
-                                  year: "numeric",
-                                })
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              })
                               : "Active"}
                           </span>
                         </div>

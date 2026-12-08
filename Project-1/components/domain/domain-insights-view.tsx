@@ -2,31 +2,17 @@
 
 import * as React from "react";
 import { bookmarksApi, workspaceApi } from "@/lib/api";
-import { BRAND_COLORS, DOMAIN_HEALTH_COLORS } from "@/lib/theme/palettes";
+import { clientLog } from "@/lib/logger";
 import {
   ArrowLeft,
-  Globe,
   ExternalLink,
-  ShieldCheck,
-  AlertTriangle,
   Folder as FolderIcon,
-  Tag as TagIcon,
-  Clock,
-  TrendingUp,
-  Bookmark,
-  Share2,
-  Calendar,
   Layers,
   Star,
-  Activity,
-  BarChart3,
-  Edit,
   Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
-  PageHeader,
   PageHeaderContent,
   PageTitle,
   PageDescription,
@@ -35,22 +21,9 @@ import {
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { KnowledgeGraph } from "@/components/graph/knowledge-graph";
 import { UniversalFolderSelect } from "@/components/ui/universal-folder-select";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  AreaChart,
-  Area,
-  CartesianGrid,
-  PieChart,
-  Pie,
-  Cell,
-} from "recharts";
 import type { BookmarkWithDetails, Folder as FolderType } from "@/server/db/schema";
 import { formatDateTime } from "@/lib/utils";
+import { DomainOverviewCharts, type DomainStatsData } from "./domain-overview-charts";
 
 interface DomainInsightsViewProps {
   domain: string;
@@ -61,8 +34,6 @@ interface DomainInsightsViewProps {
   onToggleFavorite?: (bm: BookmarkWithDetails) => void;
 }
 
-const HEALTH_COLORS = DOMAIN_HEALTH_COLORS;
-
 export function DomainInsightsView({
   domain,
   folders,
@@ -71,11 +42,10 @@ export function DomainInsightsView({
   onEditBookmark,
   onToggleFavorite,
 }: DomainInsightsViewProps) {
-  const [data, setData] = React.useState<any>(null);
+  const [data, setData] = React.useState<DomainStatsData | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [activeTab, setActiveTab] = React.useState<"overview" | "graph" | "bookmarks">("overview");
 
-  // 6.3: Domain Batch Operations State
   const [targetFolderId, setTargetFolderId] = React.useState<string>("");
   const [bulkTagInput, setBulkTagInput] = React.useState<string>("");
   const [isBatchOperating, setIsBatchOperating] = React.useState(false);
@@ -85,7 +55,7 @@ export function DomainInsightsView({
     if (!data?.bookmarks?.length || !targetFolderId) return;
     setIsBatchOperating(true);
     try {
-      const ids = data.bookmarks.map((b: any) => b.id);
+      const ids = data.bookmarks.map((b) => b.id);
       const res = await bookmarksApi.bulkAction({
         action: "move",
         ids,
@@ -99,7 +69,7 @@ export function DomainInsightsView({
         setTimeout(() => setBatchMsg(null), 3000);
       }
     } catch (err) {
-      console.error("Domain batch move error:", err);
+      clientLog.error("Domain batch move error:", err);
     } finally {
       setIsBatchOperating(false);
     }
@@ -111,8 +81,8 @@ export function DomainInsightsView({
     try {
       const tagName = bulkTagInput.trim().replace(/^#/, "");
       await Promise.all(
-        data.bookmarks.map(async (b: any) => {
-          const existingTags = (b.tags || []).map((t: any) => t.name);
+        data.bookmarks.map(async (b) => {
+          const existingTags = (b.tags || []).map((t) => (typeof t === "string" ? t : t.name));
           if (!existingTags.includes(tagName)) {
             await bookmarksApi.update(b.id, { tags: [...existingTags, tagName] });
           }
@@ -125,7 +95,7 @@ export function DomainInsightsView({
       }
       setTimeout(() => setBatchMsg(null), 3000);
     } catch (err) {
-      console.error("Domain batch tag error:", err);
+      clientLog.error("Domain batch tag error:", err);
     } finally {
       setIsBatchOperating(false);
     }
@@ -139,12 +109,12 @@ export function DomainInsightsView({
       .domainStats(domain, controller.signal)
       .then((json) => {
         if (!controller.signal.aborted && json.success) {
-          setData(json.domainStats);
+          setData(json.domainStats as DomainStatsData);
         }
       })
       .catch((err) => {
         if (!controller.signal.aborted) {
-          console.error("Error fetching domain stats:", err);
+          clientLog.error("Error fetching domain stats:", err);
         }
       })
       .finally(() => {
@@ -227,22 +197,20 @@ export function DomainInsightsView({
             <button
               type="button"
               onClick={() => setActiveTab("overview")}
-              className={`px-3 py-1.5 rounded-md font-medium cursor-pointer transition-colors ${
-                activeTab === "overview"
-                  ? "bg-card text-foreground shadow-surface font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={`px-3 py-1.5 rounded-md font-medium cursor-pointer transition-colors ${activeTab === "overview"
+                ? "bg-card text-foreground shadow-surface font-semibold"
+                : "text-muted-foreground hover:text-foreground"
+                }`}
             >
               Overview & Metrics
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("graph")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium cursor-pointer transition-colors ${
-                activeTab === "graph"
-                  ? "bg-card text-foreground shadow-surface font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium cursor-pointer transition-colors ${activeTab === "graph"
+                ? "bg-card text-foreground shadow-surface font-semibold"
+                : "text-muted-foreground hover:text-foreground"
+                }`}
             >
               <Layers className="h-3.5 w-3.5 text-primary" />
               <span>Domain Graph</span>
@@ -250,11 +218,10 @@ export function DomainInsightsView({
             <button
               type="button"
               onClick={() => setActiveTab("bookmarks")}
-              className={`px-3 py-1.5 rounded-md font-medium cursor-pointer transition-colors ${
-                activeTab === "bookmarks"
-                  ? "bg-card text-foreground shadow-surface font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={`px-3 py-1.5 rounded-md font-medium cursor-pointer transition-colors ${activeTab === "bookmarks"
+                ? "bg-card text-foreground shadow-surface font-semibold"
+                : "text-muted-foreground hover:text-foreground"
+                }`}
             >
               Saved Pages ({data.totalBookmarks})
             </button>
@@ -297,193 +264,15 @@ export function DomainInsightsView({
         </div>
       </div>
 
-      {/* Main Tab Content */}
       {activeTab === "overview" && (
-        <div className="space-y-6">
-          {/* Charts Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* 1. Folder Distribution */}
-            <div className="rounded-xl border border-border bg-card p-4 shadow-surface space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <FolderIcon className="h-4 w-4 text-primary" />
-                  <h3 className="font-semibold text-xs text-foreground">Folder Distribution</h3>
-                </div>
-                <span className="text-xs text-muted-foreground font-mono">Pages per folder</span>
-              </div>
-
-              {data.folderDistribution.length === 0 ? (
-                <div className="h-44 flex items-center justify-center text-xs text-muted-foreground">No folder data</div>
-              ) : (
-                <div className="h-52 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={data.folderDistribution}
-                      layout="vertical"
-                      margin={{ top: 5, right: 30, left: 40, bottom: 5 }}
-                    >
-                      <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
-                      <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={90} />
-                      <Tooltip
-                        content={({ active, payload }) => {
-                          if (active && payload && payload.length) {
-                            const d = payload[0].payload;
-                            return (
-                              <div className="rounded-lg border border-border bg-popover p-2 text-xs shadow-surface">
-                                <span className="font-semibold text-popover-foreground">{d.name}</span>
-                                <span className="text-primary font-mono block">{d.count} saved pages</span>
-                              </div>
-                            );
-                          }
-                          return null;
-                        }}
-                      />
-                      <Bar
-                        dataKey="count"
-                        fill="var(--primary)"
-                        radius={[0, 4, 4, 0]}
-                        cursor="pointer"
-                        onClick={(entry: any) => entry?.id && entry.id !== "unsorted" && onSelectFolder(entry.id)}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
-            </div>
-
-            {/* 2. Addition Timeline */}
-            <div className="rounded-xl border border-border bg-card p-4 shadow-surface space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-primary" />
-                  <h3 className="font-semibold text-xs text-foreground">Addition History</h3>
-                </div>
-                <span className="text-xs text-muted-foreground font-mono">Bookmarks added over time</span>
-              </div>
-
-              {data.timeline.length === 0 ? (
-                <div className="h-44 flex items-center justify-center text-xs text-muted-foreground">No timeline data</div>
-              ) : (
-                <div className="h-52 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={data.timeline} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="domainTimelineGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor={BRAND_COLORS.blueDark} stopOpacity={0.25} />
-                          <stop offset="95%" stopColor={BRAND_COLORS.blueDark} stopOpacity={0.0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" opacity={0.06} />
-                      <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                      <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
-                      <Tooltip
-                        content={({ active, payload }) => {
-                          if (active && payload && payload.length) {
-                            const d = payload[0].payload;
-                            return (
-                              <div className="rounded-lg border border-border bg-popover p-2 text-xs shadow-surface">
-                                <span className="font-semibold text-popover-foreground block">{d.date}</span>
-                                <span className="text-primary font-mono font-medium">{d.count} added</span>
-                              </div>
-                            );
-                          }
-                          return null;
-                        }}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="count"
-                        stroke={BRAND_COLORS.blueDark}
-                        strokeWidth={2}
-                        fill="url(#domainTimelineGrad)"
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Bottom Row: Most Accessed Pages & Associated Tags */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Most Accessed Pages */}
-            <div className="rounded-xl border border-border bg-card p-4 shadow-surface space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Activity className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  <h3 className="font-semibold text-xs text-foreground">Most Accessed Pages</h3>
-                </div>
-                <span className="text-xs text-muted-foreground font-mono">Ranked by visits</span>
-              </div>
-
-              <div className="space-y-2">
-                {data.mostAccessed.slice(0, 5).map((bm: BookmarkWithDetails) => (
-                  <div
-                    key={bm.id}
-                    className="flex items-center justify-between p-2 rounded-lg border border-border bg-muted/30 text-xs hover:border-primary/40 transition-colors"
-                  >
-                    <div className="flex items-center gap-2.5 truncate min-w-0">
-                      <BookmarkIcon src={bm.iconUrl} domain={bm.domain} className="h-4 w-4 rounded" />
-                      <a
-                        href={bm.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="truncate font-medium hover:underline text-foreground"
-                      >
-                        {bm.title}
-                      </a>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 ml-2">
-                      <span className="font-mono text-xs text-muted-foreground">{bm.visitCount || 0} visits</span>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => onEditBookmark?.(bm)}
-                        className="h-6 w-6 p-0"
-                        title="Edit bookmark"
-                      >
-                        <Edit className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Tag Distribution */}
-            <div className="rounded-xl border border-border bg-card p-4 shadow-surface space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <TagIcon className="h-4 w-4 text-primary" />
-                  <h3 className="font-semibold text-xs text-foreground">Tags & Categories</h3>
-                </div>
-                <span className="text-xs text-muted-foreground font-mono">Topics associated with {domain}</span>
-              </div>
-
-              {data.tagDistribution.length === 0 ? (
-                <div className="h-32 flex items-center justify-center text-xs text-muted-foreground">
-                  No tags added to bookmarks from this domain yet.
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {data.tagDistribution.map((t: { name: string; color: string; count: number }) => (
-                    <span
-                      key={t.name}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-medium border border-border/40"
-                      style={{ backgroundColor: `${t.color}15`, color: t.color }}
-                    >
-                      <span>#{t.name}</span>
-                      <span className="opacity-75">({t.count})</span>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <DomainOverviewCharts
+          domain={domain}
+          data={data}
+          onSelectFolder={onSelectFolder}
+          onEditBookmark={onEditBookmark}
+        />
       )}
 
-      {/* Graph Tab */}
       {activeTab === "graph" && (
         <div className="space-y-3">
           <div className="text-xs text-muted-foreground">
@@ -499,7 +288,6 @@ export function DomainInsightsView({
         </div>
       )}
 
-      {/* Bookmarks Tab */}
       {activeTab === "bookmarks" && (
         <div className="rounded-xl border border-border bg-card p-4 shadow-surface space-y-3">
           <div className="flex items-center justify-between">
@@ -509,7 +297,6 @@ export function DomainInsightsView({
             <span className="text-xs font-mono text-muted-foreground">{data.bookmarks.length} total</span>
           </div>
 
-          {/* 6.3: Domain Batch Operations Toolbar */}
           <div className="p-3 rounded-lg border border-border bg-muted/40 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-foreground">Batch Operations:</span>
@@ -568,7 +355,7 @@ export function DomainInsightsView({
           )}
 
           <div className="space-y-2">
-            {data.bookmarks.map((bm: BookmarkWithDetails) => (
+            {data.bookmarks.map((bm) => (
               <div
                 key={bm.id}
                 className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/30 hover:border-primary/40 transition-colors"
@@ -601,9 +388,8 @@ export function DomainInsightsView({
                     className="h-7 w-7 p-0"
                   >
                     <Star
-                      className={`h-3.5 w-3.5 ${
-                        bm.isFavorite ? "text-amber-500 fill-amber-500" : "text-muted-foreground"
-                      }`}
+                      className={`h-3.5 w-3.5 ${bm.isFavorite ? "text-amber-500 fill-amber-500" : "text-muted-foreground"
+                        }`}
                     />
                   </Button>
                   <Button
@@ -623,4 +409,3 @@ export function DomainInsightsView({
     </div>
   );
 }
-

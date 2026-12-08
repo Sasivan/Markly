@@ -1,4 +1,5 @@
 import nextPlugin from "@next/eslint-plugin-next";
+import tsPlugin from "@typescript-eslint/eslint-plugin";
 import tsParser from "@typescript-eslint/parser";
 
 export default [
@@ -15,6 +16,11 @@ export default [
   },
   {
     files: ["**/*.{js,jsx,mjs,ts,tsx}"],
+    ...nextPlugin.configs["core-web-vitals"],
+    plugins: {
+      ...nextPlugin.configs["core-web-vitals"].plugins,
+      "@typescript-eslint": tsPlugin,
+    },
     languageOptions: {
       parser: tsParser,
       parserOptions: {
@@ -23,6 +29,9 @@ export default [
         ecmaFeatures: { jsx: true },
       },
     },
-    ...nextPlugin.configs["core-web-vitals"],
+    rules: {
+      ...nextPlugin.configs["core-web-vitals"].rules,
+      "@typescript-eslint/no-explicit-any": "error",
+    },
   },
 ];

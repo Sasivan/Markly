@@ -2,32 +2,47 @@
 
 import * as React from "react";
 import { Sparkles, Loader2, Check, AlertCircle, Plus, Trash2, Eye } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { ResizableDialog } from "@/components/ui/resizable-dialog";
+import { DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ModalFormatControls } from "@/components/ui/modal-format-controls";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { UniversalColorPicker } from "@/components/ui/universal-color-picker";
 import { UniversalIconPicker } from "@/components/ui/universal-icon-picker";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
-import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
-import { ModalFormatControls } from "@/components/ui/modal-format-controls";
 import { smartCollectionsApi } from "@/lib/api";
+import { STORAGE_KEYS, getStorageJSON, setStorageJSON } from "@/lib/storage";
+import type { BookmarkWithDetails } from "@/server/db/schema";
 import {
   BRAND_COLORS,
   COLLECTION_COLOR_SWATCHES,
   DEFAULT_UNSORTED_COLOR,
 } from "@/lib/theme/palettes";
 
+type RuleField =
+  | "tags"
+  | "favorite"
+  | "domain"
+  | "status"
+  | "notes"
+  | "visitCount"
+  | "recency"
+  | "description"
+  | "title"
+  | "url";
+
+interface SmartPresetItem {
+  name: string;
+  color: string;
+  field: RuleField;
+  value: string;
+}
+
 interface CreateSmartCollectionModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCreated: (newId?: string) => void;
-  bookmarks?: any[];
+  bookmarks?: BookmarkWithDetails[];
 }
 
 const COLOR_PALETTE = COLLECTION_COLOR_SWATCHES;
@@ -41,39 +56,31 @@ export function CreateSmartCollectionModal({
   const [name, setName] = React.useState("");
   const [color, setColor] = React.useState<string>(DEFAULT_UNSORTED_COLOR);
   const [icon, setIcon] = React.useState("Sparkles");
-  const [ruleField, setRuleField] = React.useState<"tags" | "favorite" | "domain" | "status" | "notes" | "visitCount" | "recency" | "description" | "title" | "url">("favorite");
+  const [ruleField, setRuleField] = React.useState<RuleField>("favorite");
   const [ruleValue, setRuleValue] = React.useState("starred");
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [presetSaved, setPresetSaved] = React.useState(false);
 
   // Custom User Presets persisted across sessions
-  const [customPresets, setCustomPresets] = React.useState<Array<{ name: string; color: string; field: string; value: string }>>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem("markly_custom_smart_presets");
-        if (stored) return JSON.parse(stored);
-      } catch {}
-    }
-    return [];
-  });
+  const [customPresets, setCustomPresets] = React.useState<SmartPresetItem[]>(() =>
+    getStorageJSON<SmartPresetItem[]>(STORAGE_KEYS.customSmartPresets, [])
+  );
 
   const handleSaveAsCustomPreset = () => {
     if (!name.trim()) {
       setError("Please provide a collection name before saving as a preset.");
       return;
     }
-    const newPreset = { name: name.trim(), color, field: ruleField, value: ruleValue };
+    const newPreset: SmartPresetItem = { name: name.trim(), color, field: ruleField, value: ruleValue };
     const updated = [...customPresets.filter((p) => p.name !== newPreset.name), newPreset];
     setCustomPresets(updated);
-    try {
-      localStorage.setItem("markly_custom_smart_presets", JSON.stringify(updated));
-    } catch {}
+    setStorageJSON(STORAGE_KEYS.customSmartPresets, updated);
     setPresetSaved(true);
     setTimeout(() => setPresetSaved(false), 2000);
   };
 
-  const PRESETS: Array<{ name: string; color: string; field: string; value: string }> = [
+  const PRESETS: SmartPresetItem[] = [
     { name: "Starred & Active", color: BRAND_COLORS.amber, field: "favorite", value: "starred" },
     { name: "Development & GitHub", color: BRAND_COLORS.blue, field: "domain", value: "github.com" },
     { name: "Articles with Notes", color: BRAND_COLORS.emerald, field: "notes", value: "has_notes" },
@@ -82,10 +89,10 @@ export function CreateSmartCollectionModal({
     { name: "Added This Week", color: BRAND_COLORS.emerald, field: "recency", value: "7" },
   ];
 
-  const handleApplyPreset = (p: { name: string; color: string; field: string; value: string }) => {
+  const handleApplyPreset = (p: SmartPresetItem) => {
     setName(p.name);
     setColor(p.color);
-    setRuleField(p.field as any);
+    setRuleField(p.field);
     setRuleValue(p.value);
   };
 
@@ -101,12 +108,12 @@ export function CreateSmartCollectionModal({
 
     try {
       const rules = [{ field: ruleField, operator: "equals", value: ruleValue }];
-      const data = (await smartCollectionsApi.create({
+      const data = await smartCollectionsApi.create({
         name: name.trim(),
         color,
         icon,
         rulesJson: JSON.stringify(rules),
-      })) as any;
+      }) as { success?: boolean; error?: string; collection?: { id?: string } };
 
       if (!data.success) {
         throw new Error(data.error || "Failed to create smart collection");
@@ -115,8 +122,8 @@ export function CreateSmartCollectionModal({
       onCreated(data.collection?.id);
       onClose();
       setName("");
-    } catch (err: any) {
-      setError(err.message || "Failed to create smart collection");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to create smart collection");
     } finally {
       setLoading(false);
     }
@@ -131,30 +138,19 @@ export function CreateSmartCollectionModal({
     setColor(DEFAULT_UNSORTED_COLOR);
   };
 
-  // Adaptive Resizable Modal state with custom width & height persisted
-  const {
-    format: modalFormat,
-    toggleFormat: toggleModalFormat,
-    modalStyle,
-    hasCustomSize,
-    handleRestoreDefaults,
-    startResize,
-  } = useResizableModal({
-    modalId: "smart_collection",
-    defaultVerticalWidth: 520,
-    defaultHorizontalWidth: 840,
-    defaultVerticalHeight: 560,
-    defaultHorizontalHeight: 540,
-  });
-
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        style={modalStyle}
-        className="relative flex flex-col bg-card border-border p-5 text-foreground overflow-hidden max-w-[95vw] max-h-[92vh]"
-      >
-        <ModalResizeHandles onStartResize={startResize} />
-
+    <ResizableDialog
+      open={isOpen}
+      onOpenChange={(open) => !open && onClose()}
+      modalId="smart_collection"
+      defaultVerticalWidth={520}
+      defaultHorizontalWidth={840}
+      defaultVerticalHeight={560}
+      defaultHorizontalHeight={540}
+      contentClassName="flex flex-col text-foreground overflow-hidden max-h-[92vh]"
+    >
+      {({ format: modalFormat, toggleFormat: toggleModalFormat, hasCustomSize, handleRestoreDefaults }) => (
+        <>
         <DialogHeader className="space-y-1 pb-2 border-b border-border/60">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -259,7 +255,7 @@ export function CreateSmartCollectionModal({
                       <Select
                         value={ruleField}
                         onChange={(e) => {
-                          const val = e.target.value as any;
+                          const val = e.target.value as typeof ruleField;
                           setRuleField(val);
                           if (val === "favorite") setRuleValue("starred");
                           else if (val === "status") setRuleValue("dead");
@@ -341,12 +337,12 @@ export function CreateSmartCollectionModal({
                             ruleField === "domain"
                               ? "github.com"
                               : ruleField === "description"
-                              ? "Search text inside description..."
-                              : ruleField === "title"
-                              ? "Search text inside title..."
-                              : ruleField === "url"
-                              ? "e.g. docs, blog, youtube"
-                              : "ai, design"
+                                ? "Search text inside description..."
+                                : ruleField === "title"
+                                  ? "Search text inside title..."
+                                  : ruleField === "url"
+                                    ? "e.g. docs, blog, youtube"
+                                    : "ai, design"
                           }
                           className="h-8 text-xs bg-background"
                         />
@@ -469,7 +465,7 @@ export function CreateSmartCollectionModal({
                     <Select
                       value={ruleField}
                       onChange={(e) => {
-                        const val = e.target.value as any;
+                        const val = e.target.value as typeof ruleField;
                         setRuleField(val);
                         if (val === "favorite") setRuleValue("starred");
                         else if (val === "status") setRuleValue("dead");
@@ -551,12 +547,12 @@ export function CreateSmartCollectionModal({
                           ruleField === "domain"
                             ? "github.com"
                             : ruleField === "description"
-                            ? "Search text inside description..."
-                            : ruleField === "title"
-                            ? "Search text inside title..."
-                            : ruleField === "url"
-                            ? "e.g. docs, blog, youtube"
-                            : "ai, design"
+                              ? "Search text inside description..."
+                              : ruleField === "title"
+                                ? "Search text inside title..."
+                                : ruleField === "url"
+                                  ? "e.g. docs, blog, youtube"
+                                  : "ai, design"
                         }
                         className="h-8 text-xs bg-background"
                       />
@@ -590,8 +586,9 @@ export function CreateSmartCollectionModal({
             </Button>
           </div>
         </form>
-      </DialogContent>
-    </Dialog>
+        </>
+      )}
+    </ResizableDialog>
   );
 }
 

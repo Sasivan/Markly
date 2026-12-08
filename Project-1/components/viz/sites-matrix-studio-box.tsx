@@ -12,8 +12,10 @@ import { saveUniversalPreset } from "@/components/presets/universal-preset-hub";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { STUDIO_ACCENTS } from "@/lib/theme/palettes";
+import { clientLog } from "@/lib/logger";
+import { addStudioVisualToFolder, pinStudioVisualToHome } from "./studio-destination-helpers";
+import type { HomeWidgetConfig, WidgetColSpan, HomeSiteConfig } from "@/components/home/home-layout-modal";
 import type { BookmarkWithDetails, Folder as FolderType } from "@/server/db/schema";
-import type { WidgetColSpan } from "@/components/home/home-layout-modal";
 
 export type SitesVariationType = "all_grid" | "all_list" | "all_compact" | "favorites" | "recent" | "unsorted" | "domain_clustered";
 
@@ -47,13 +49,13 @@ export interface SitesMatrixStudioBoxProps {
     id: string;
     title: string;
     kind: "sites";
-    siteConfig: any;
+    siteConfig: HomeSiteConfig;
   }) => void;
   onAddToFolder?: (visual: {
     id: string;
     title: string;
     kind: "sites";
-    siteConfig: any;
+    siteConfig: HomeSiteConfig;
   }) => void;
   onOpenPreview?: (bm: BookmarkWithDetails) => void;
 }
@@ -101,7 +103,7 @@ export function SitesMatrixStudioBox({
   // Distinct tags list
   const allTags = React.useMemo(() => {
     const s = new Set<string>();
-    bookmarks.forEach((b) => (b.tags || []).forEach((t: any) => s.add(typeof t === "string" ? t : t.name)));
+    bookmarks.forEach((b) => (b.tags || []).forEach((t) => s.add(typeof t === "string" ? t : t.name)));
     return Array.from(s).sort();
   }, [bookmarks]);
 
@@ -112,7 +114,7 @@ export function SitesMatrixStudioBox({
     else if (effSource === "recent") list = [...list].sort((a, b) => (b.lastVisitedAt || b.createdAt || 0) - (a.lastVisitedAt || a.createdAt || 0));
     else if (effSource === "unsorted") list = list.filter((b) => !b.folderId);
     else if (effSource === "folder" && selectedSourceFolder !== "all") list = list.filter((b) => b.folderId === selectedSourceFolder);
-    else if (effSource === "tag" && selectedTag !== "all") list = list.filter((b) => (b.tags || []).some((t: any) => (typeof t === "string" ? t : t.name) === selectedTag));
+    else if (effSource === "tag" && selectedTag !== "all") list = list.filter((b) => (b.tags || []).some((t) => (typeof t === "string" ? t : t.name) === selectedTag));
 
     if (sortBy === "alpha") list = [...list].sort((a, b) => (a.title || a.domain || "").localeCompare(b.title || b.domain || ""));
     else if (sortBy === "visits") list = [...list].sort((a, b) => (b.visitCount || 0) - (a.visitCount || 0));
@@ -122,13 +124,14 @@ export function SitesMatrixStudioBox({
     return list;
   }, [bookmarks, sourceFilter, activeMeta.source, selectedSourceFolder, selectedTag, sortBy]);
 
-  const siteConfig = React.useMemo(() => ({
+  const siteConfig = React.useMemo<HomeSiteConfig>(() => ({
     source: activeMeta.source,
-    layout: activeViewMode,
+    viewMode: activeViewMode,
     limit: itemLimit,
+    sortBy: sortBy === "favorite" ? "recent" : sortBy,
     accentColor,
     icon,
-  }), [activeMeta.source, activeViewMode, itemLimit, accentColor, icon]);
+  }), [activeMeta.source, activeViewMode, itemLimit, sortBy, accentColor, icon]);
 
   const handleSaveAsPreset = () => {
     window.dispatchEvent(
@@ -162,12 +165,8 @@ export function SitesMatrixStudioBox({
       });
     } else {
       try {
-        const stored = localStorage.getItem("markly_home_widgets");
-        let list = stored ? JSON.parse(stored) : [];
-        if (!Array.isArray(list)) list = [];
-        const newId = `custom:sites_${Date.now()}`;
-        list.unshift({
-          id: newId,
+        pinStudioVisualToHome({
+          id: `custom:sites_${Date.now()}`,
           label: activeMeta.label,
           visible: true,
           kind: "custom",
@@ -177,11 +176,8 @@ export function SitesMatrixStudioBox({
           rowSpan: 2,
           siteConfig,
         });
-        localStorage.setItem("markly_home_widgets", JSON.stringify(list));
-        window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
-        window.dispatchEvent(new CustomEvent("markly-home-widgets-updated"));
       } catch (e) {
-        console.error(e);
+        clientLog.error("Pin sites matrix error:", e);
       }
     }
     setSavedPresetMsg("Pinned to Dashboard Home!");
@@ -191,10 +187,7 @@ export function SitesMatrixStudioBox({
   const handleConfirmAddToFolder = () => {
     if (!selectedFolderId) return;
     try {
-      const storageKey = `markly_folder_visuals_${selectedFolderId}`;
-      const stored = localStorage.getItem(storageKey);
-      const list = stored ? JSON.parse(stored) : [];
-      list.push({
+      addStudioVisualToFolder(selectedFolderId, {
         id: `folder_sites_${Date.now()}`,
         title: activeMeta.label,
         kind: "sites",
@@ -202,28 +195,6 @@ export function SitesMatrixStudioBox({
         rowSpan: 2,
         siteConfig,
       });
-      localStorage.setItem(storageKey, JSON.stringify(list));
-
-      const tabsKey = `markly_folder_tabs_${selectedFolderId}`;
-      const rawTabs = localStorage.getItem(tabsKey);
-      let tabs = rawTabs ? JSON.parse(rawTabs) : [];
-      if (!Array.isArray(tabs) || tabs.length === 0) {
-        tabs = [{ id: "tab_default", label: "Overview", visuals: [] }];
-      }
-      tabs[0].visuals = tabs[0].visuals || [];
-      tabs[0].visuals.push({
-        id: `folder_sites_${Date.now()}`,
-        title: activeMeta.label,
-        kind: "sites",
-        colSpan: 12,
-        rowSpan: 2,
-        siteConfig,
-      });
-      localStorage.setItem(tabsKey, JSON.stringify(tabs));
-
-      window.dispatchEvent(new CustomEvent("markly-folder-visuals-updated", { detail: { folderId: selectedFolderId } }));
-      window.dispatchEvent(new CustomEvent("markly-universal-tabs-updated", { detail: tabs }));
-      window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
       setFolderModalOpen(false);
       setSavedPresetMsg(`Added to ${folders.find((f) => f.id === selectedFolderId)?.name || "Folder"}!`);
       setTimeout(() => setSavedPresetMsg(null), 3000);
@@ -343,7 +314,7 @@ export function SitesMatrixStudioBox({
             <label className="mk-eyebrow block mb-1">Source</label>
             <Select
               value={sourceFilter}
-              onChange={(e) => setSourceFilter(e.target.value as any)}
+              onChange={(e) => setSourceFilter(e.target.value as typeof sourceFilter)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium"
             >
               <option value="all">Auto (From Pattern)</option>
@@ -359,7 +330,7 @@ export function SitesMatrixStudioBox({
             <label className="mk-eyebrow block mb-1">Sort By</label>
             <Select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
               className="w-full h-7 px-2 rounded-lg border border-border bg-background text-xs cursor-pointer font-medium"
             >
               <option value="recent">Most Recent</option>

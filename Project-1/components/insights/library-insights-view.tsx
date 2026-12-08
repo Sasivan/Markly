@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { bookmarksApi } from "@/lib/api";
+import { clientLog } from "@/lib/logger";
 import { DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
 import {
   BarChart3,
@@ -184,7 +185,7 @@ export function LibraryInsightsView({
       await bookmarksApi.recordVisit(bm.id);
       onRefreshData?.();
     } catch (e) {
-      console.error(e);
+      clientLog.error("Record visit error:", e);
     }
   };
 
@@ -222,11 +223,10 @@ export function LibraryInsightsView({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id as InsightsTab)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md cursor-pointer font-medium transition-colors ${
-                  isActive
-                    ? "bg-card text-foreground shadow-surface font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md cursor-pointer font-medium transition-colors ${isActive
+                  ? "bg-card text-foreground shadow-surface font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
               >
                 <Icon className={`h-3.5 w-3.5 ${isActive ? "text-primary" : ""}`} />
                 <span>{tab.label}</span>

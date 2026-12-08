@@ -6,6 +6,7 @@
 
 import type { VisualsPageSnapshot, ApplyResult } from "../types";
 import type { VizConfig } from "@/lib/viz/schema";
+import { STORAGE_KEYS, getStorageJSON, getStorageString, setStorageJSON, setStorageString } from "@/lib/storage";
 
 export class VisualsPagePresetAdapter {
   /**
@@ -17,15 +18,11 @@ export class VisualsPagePresetAdapter {
     const studioLayout: Record<string, { colSpan: number }> = {};
 
     if (typeof window !== "undefined") {
-      try {
-        const storedCore = window.localStorage.getItem("markly_core_visuals_list");
-        if (storedCore) coreVisuals = JSON.parse(storedCore);
-      } catch {}
+      const storedCore = getStorageJSON<VizConfig[]>(STORAGE_KEYS.coreVisualsList, []);
+      if (Array.isArray(storedCore)) coreVisuals = storedCore;
 
-      try {
-        const storedHidden = window.localStorage.getItem("markly_hidden_visual_studio_units");
-        if (storedHidden) hiddenStudioUnitIds = JSON.parse(storedHidden);
-      } catch {}
+      const storedHidden = getStorageJSON<string[]>(STORAGE_KEYS.hiddenVisualStudioUnits, []);
+      if (Array.isArray(storedHidden)) hiddenStudioUnitIds = storedHidden;
 
       const studioKeys = [
         "studio_observable_plot",
@@ -34,10 +31,8 @@ export class VisualsPagePresetAdapter {
         "studio_sites_matrix",
       ];
       for (const key of studioKeys) {
-        try {
-          const span = window.localStorage.getItem(`markly_box_colspan_${key}`);
-          if (span) studioLayout[key] = { colSpan: parseInt(span, 10) };
-        } catch {}
+        const span = getStorageString(STORAGE_KEYS.boxColSpan(key));
+        if (span) studioLayout[key] = { colSpan: parseInt(span, 10) };
       }
     }
 
@@ -60,23 +55,17 @@ export class VisualsPagePresetAdapter {
 
     try {
       if (Array.isArray(snapshot.coreVisuals)) {
-        window.localStorage.setItem(
-          "markly_core_visuals_list",
-          JSON.stringify(snapshot.coreVisuals)
-        );
+        setStorageJSON(STORAGE_KEYS.coreVisualsList, snapshot.coreVisuals);
       }
 
       if (Array.isArray(snapshot.hiddenStudioUnitIds)) {
-        window.localStorage.setItem(
-          "markly_hidden_visual_studio_units",
-          JSON.stringify(snapshot.hiddenStudioUnitIds)
-        );
+        setStorageJSON(STORAGE_KEYS.hiddenVisualStudioUnits, snapshot.hiddenStudioUnitIds);
       }
 
       if (snapshot.studioLayout) {
         for (const [key, layout] of Object.entries(snapshot.studioLayout)) {
           if (layout.colSpan) {
-            window.localStorage.setItem(`markly_box_colspan_${key}`, String(layout.colSpan));
+            setStorageString(STORAGE_KEYS.boxColSpan(key), String(layout.colSpan));
           }
         }
       }
@@ -87,10 +76,10 @@ export class VisualsPagePresetAdapter {
         success: true,
         affectedCount: (snapshot.coreVisuals?.length || 0) + (snapshot.hiddenStudioUnitIds?.length || 0),
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         success: false,
-        error: err?.message || "Failed to restore visuals page layout",
+        error: err instanceof Error ? err.message : "Failed to restore visuals page layout",
       };
     }
   }

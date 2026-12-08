@@ -4,10 +4,18 @@
  * never display stale or invalid tabs from another context.
  */
 
+import { STORAGE_KEYS, getStorageJSON } from "@/lib/storage";
+
 export interface AvailableFolderTab {
   id: string;
   label: string;
   visualsCount: number;
+}
+
+interface StoredTabEntry {
+  id: string;
+  label?: string;
+  visuals?: unknown[];
 }
 
 export class DestinationResolver {
@@ -22,26 +30,18 @@ export class DestinationResolver {
 
     const storageKey =
       scope === "custom" && folderId
-        ? `markly_folder_tabs_${folderId}`
-        : "markly_universal_folder_tabs";
+        ? STORAGE_KEYS.folderTabs(folderId)
+        : STORAGE_KEYS.universalFolderTabs;
 
-    try {
-      const raw = window.localStorage.getItem(storageKey);
-      if (!raw) {
-        return [{ id: "tab_default", label: "Overview", visualsCount: 0 }];
-      }
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed) || parsed.length === 0) {
-        return [{ id: "tab_default", label: "Overview", visualsCount: 0 }];
-      }
-      return parsed.map((t: any) => ({
-        id: t.id,
-        label: t.label || "Tab",
-        visualsCount: Array.isArray(t.visuals) ? t.visuals.length : 0,
-      }));
-    } catch {
+    const parsed = getStorageJSON<StoredTabEntry[]>(storageKey, []);
+    if (!Array.isArray(parsed) || parsed.length === 0) {
       return [{ id: "tab_default", label: "Overview", visualsCount: 0 }];
     }
+    return parsed.map((t) => ({
+      id: t.id,
+      label: t.label || "Tab",
+      visualsCount: Array.isArray(t.visuals) ? t.visuals.length : 0,
+    }));
   }
 
   /**

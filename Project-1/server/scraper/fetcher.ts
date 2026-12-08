@@ -45,11 +45,12 @@ export async function safeFetchHtml(initialUrl: string): Promise<FetchHtmlResult
         redirect: "manual",
         signal: controller.signal,
       });
-    } catch (err: any) {
-      if (err.name === "AbortError") {
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === "AbortError") {
         throw new Error(`Scraper timeout: Request exceeded ${TIMEOUT_MS / 1000}s limit`);
       }
-      throw new Error(`Failed to fetch '${url}': ${err.message}`);
+      const message = err instanceof Error ? err.message : String(err);
+      throw new Error(`Failed to fetch '${url}': ${message}`);
     } finally {
       clearTimeout(timeoutId);
     }

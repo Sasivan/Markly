@@ -118,7 +118,13 @@ export function suggestFolderAndTags(input: SuggestInput): SuggestOutput {
 /**
  * Helper to clean and parse JSON from AI outputs (stripping markdown fences)
  */
-function parseAiJson(rawText: string): any {
+interface ParsedAiSuggestion {
+  suggestedFolderName?: string | null;
+  suggestedTags?: string[];
+  summary?: string;
+}
+
+function parseAiJson(rawText: string): ParsedAiSuggestion {
   try {
     let cleaned = rawText.trim();
     if (cleaned.startsWith("```")) {
@@ -129,7 +135,7 @@ function parseAiJson(rawText: string): any {
     if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
       cleaned = cleaned.slice(firstBrace, lastBrace + 1);
     }
-    return JSON.parse(cleaned.trim());
+    return JSON.parse(cleaned.trim()) as ParsedAiSuggestion;
   } catch {
     return {};
   }

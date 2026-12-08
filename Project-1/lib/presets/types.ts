@@ -58,9 +58,9 @@ export interface HomeWidgetSnapshot {
   icon?: string;
   color?: string;
   chartConfig?: VizConfig;
-  plotConfig?: any;
-  intelConfig?: any;
-  siteConfig?: any;
+  plotConfig?: UniversalVisualConfig["plotConfig"];
+  intelConfig?: UniversalVisualConfig["intelConfig"];
+  siteConfig?: UniversalVisualConfig["siteConfig"];
   vizConfig?: VizConfig;
 }
 
@@ -238,7 +238,7 @@ export interface PresetSourceProvenance {
 export interface HomePresetPayload {
   version: 1;
   kind: "home";
-  widgets: any[];
+  widgets: Array<HomeWidgetConfig | HomeWidgetSnapshot>;
 }
 
 export interface FolderPresetPayload {
@@ -249,7 +249,7 @@ export interface FolderPresetPayload {
   tabs: Array<{
     id: string;
     label: string;
-    visuals: any[];
+    visuals: VisualBoxSnapshot[];
   }>;
 }
 
@@ -265,10 +265,10 @@ export interface BoxPresetPayload {
     colSpan?: number;
     rowSpan?: number;
     boxHeight?: number | null;
-    siteConfig?: any;
-    plotConfig?: any;
-    chartConfig?: any;
-    intelConfig?: any;
+    siteConfig?: UniversalVisualConfig["siteConfig"];
+    plotConfig?: UniversalVisualConfig["plotConfig"];
+    chartConfig?: VizConfig;
+    intelConfig?: UniversalVisualConfig["intelConfig"];
   };
 }
 
@@ -301,5 +301,5 @@ export interface UniversalPresetItem {
   isBuiltIn?: boolean;
   provenance?: PresetSourceProvenance;
   createdAt: number;
-  data: PresetPayload | any;
+  data: PresetPayload | Record<string, unknown> | unknown[] | null;
 }

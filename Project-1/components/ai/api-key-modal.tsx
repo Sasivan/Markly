@@ -3,13 +3,9 @@
 import * as React from "react";
 import { useAuth } from "@/components/auth/auth-context";
 import { apiRequest } from "@/lib/api";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { ResizableDialog } from "@/components/ui/resizable-dialog";
+import { DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ModalFormatControls } from "@/components/ui/modal-format-controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -37,8 +33,6 @@ import {
   setStoredAiApiKey,
   clearStoredAiApiKey,
 } from "@/lib/ai-config";
-import { ModalFormatControls } from "@/components/ui/modal-format-controls";
-import { useResizableModal } from "@/lib/use-resizable-modal";
 
 export interface GeminiModelOption {
   id: string;
@@ -92,23 +86,6 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
     success: boolean;
     message: string;
   } | null>(null);
-
-  const {
-    format,
-    toggleFormat,
-    modalStyle,
-    hasCustomSize,
-    handleRestoreDefaults,
-    startResize,
-  } = useResizableModal({
-    modalId: "api_key_modal",
-    defaultVerticalWidth: 540,
-    defaultHorizontalWidth: 740,
-    defaultVerticalHeight: 620,
-    defaultHorizontalHeight: 520,
-    minWidth: 420,
-    minHeight: 400,
-  });
 
   // Load configuration from browser localStorage on modal open
   React.useEffect(() => {
@@ -224,10 +201,11 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
           message: `Gemini verification failed: ${errMsg}`,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Please check connection";
       setTestStatus({
         success: false,
-        message: `Network error connecting to Google Gemini: ${err.message || "Please check connection"}`,
+        message: `Network error connecting to Google Gemini: ${msg}`,
       });
     } finally {
       setIsTesting(false);
@@ -235,11 +213,20 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        style={modalStyle}
-        className="p-0 max-h-[92vh] flex flex-col overflow-hidden border border-border shadow-overlay rounded-xl bg-card transition-none duration-0 select-none relative"
-      >
+    <ResizableDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      modalId="api_key_modal"
+      defaultVerticalWidth={540}
+      defaultHorizontalWidth={740}
+      defaultVerticalHeight={620}
+      defaultHorizontalHeight={520}
+      minWidth={420}
+      minHeight={400}
+      contentClassName="p-0 max-h-[92vh] flex flex-col overflow-hidden transition-none duration-0 select-none"
+    >
+      {({ format, toggleFormat, hasCustomSize, handleRestoreDefaults }) => (
+        <>
         {/* Header */}
         <div className="relative flex-shrink-0 overflow-hidden border-b border-border bg-secondary/60 px-5 py-4">
           <div className="flex items-center justify-between gap-3 mb-2">
@@ -435,16 +422,8 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
             </div>
           </div>
         </div>
-
-        {/* Resizer handle */}
-        <div
-          onMouseDown={(e) => startResize("corner", e)}
-          className="absolute bottom-1 right-1 w-4 h-4 cursor-se-resize flex items-center justify-center text-muted-foreground/40 hover:text-foreground select-none z-50 text-3xs"
-          title="Drag to resize dialog"
-        >
-          ⋰
-        </div>
-      </DialogContent>
-    </Dialog>
+        </>
+      )}
+    </ResizableDialog>
   );
 }

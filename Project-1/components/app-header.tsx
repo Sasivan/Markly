@@ -33,6 +33,8 @@ import { ThemeToggle } from "./theme-toggle";
 import { ThemeAccentPicker } from "./theme-accent-picker";
 import { useAuth } from "@/components/auth/auth-context";
 import { cn } from "@/lib/utils";
+import { STORAGE_KEYS, getStorageString } from "@/lib/storage";
+import type { SearchQuerySnapshot } from "@/lib/presets/types";
 import type { Folder } from "@/server/db/schema";
 
 interface AppHeaderProps {
@@ -41,7 +43,7 @@ interface AppHeaderProps {
   onOpenChromeExtension?: () => void;
   onOpenStashTabs?: () => void;
   onOpenSearch?: () => void;
-  onOpenSearchResults?: (query: string, snapshot?: any) => void;
+  onOpenSearchResults?: (query: string, snapshot?: SearchQuerySnapshot) => void;
   onOpenApiKeyModal?: () => void;
   onOpenProfile?: () => void;
   onNavigateHome?: () => void;
@@ -108,12 +110,13 @@ export function AppHeader({
 
   React.useEffect(() => {
     if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("markly_user_avatar");
+      const stored = getStorageString(STORAGE_KEYS.userAvatar);
       if (stored) setCustomAvatar(stored);
 
-      const handler = (e: any) => {
-        if (e.detail?.avatarUrl) {
-          setCustomAvatar(e.detail.avatarUrl);
+      const handler = (e: Event) => {
+        const detail = (e as CustomEvent<{ avatarUrl?: string }>).detail;
+        if (detail?.avatarUrl) {
+          setCustomAvatar(detail.avatarUrl);
         }
       };
       window.addEventListener("markly-avatar-updated", handler);
@@ -379,7 +382,7 @@ export function AppHeader({
         }
         currentFolderId={activeFolder?.id}
         folderName={activeFolder?.name}
-        onRunSearch={(q, s) => onOpenSearchResults?.(q, s)}
+        onRunSearch={(q, s) => onOpenSearchResults?.(q, s as SearchQuerySnapshot | undefined)}
       />
     </header>
   );

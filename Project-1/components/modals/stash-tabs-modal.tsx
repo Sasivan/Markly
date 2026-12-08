@@ -16,17 +16,11 @@ import {
   Columns3,
   RotateCcw,
 } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { ResizableDialog } from "@/components/ui/resizable-dialog";
+import { DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ModalFormatControls } from "@/components/ui/modal-format-controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
-import { ModalFormatControls } from "@/components/ui/modal-format-controls";
 import { UniversalColorPicker } from "@/components/ui/universal-color-picker";
 import { UniversalIconPicker } from "@/components/ui/universal-icon-picker";
 
@@ -46,22 +40,6 @@ export function StashTabsModal({ isOpen, onClose, onSuccess }: StashTabsModalPro
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [successCount, setSuccessCount] = React.useState<number | null>(null);
-
-  // Resizable Modal Hook with horizontal/vertical persistence
-  const {
-    format,
-    toggleFormat,
-    modalStyle,
-    hasCustomSize,
-    handleRestoreDefaults,
-    startResize,
-  } = useResizableModal({
-    modalId: "stash_tabs",
-    defaultHorizontalWidth: 840,
-    defaultVerticalWidth: 520,
-    defaultHorizontalHeight: 540,
-    defaultVerticalHeight: 560,
-  });
 
   // Parse lines/links from raw text
   const detectedTabs = React.useMemo(() => {
@@ -131,21 +109,26 @@ export function StashTabsModal({ isOpen, onClose, onSuccess }: StashTabsModalPro
         setSuccessCount(null);
         setRawText("");
       }, 1500);
-    } catch (e: any) {
-      setError(e.message || "An error occurred while saving the session.");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "An error occurred while saving the session.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        style={modalStyle}
-        className="relative bg-card border-border p-5 text-foreground flex flex-col overflow-hidden max-w-[95vw] max-h-[92vh]"
-      >
-        <ModalResizeHandles onStartResize={startResize} />
-
+    <ResizableDialog
+      open={isOpen}
+      onOpenChange={(open) => !open && onClose()}
+      modalId="stash_tabs"
+      defaultHorizontalWidth={840}
+      defaultVerticalWidth={520}
+      defaultHorizontalHeight={540}
+      defaultVerticalHeight={560}
+      contentClassName="text-foreground flex flex-col overflow-hidden max-h-[92vh]"
+    >
+      {({ format, toggleFormat, hasCustomSize, handleRestoreDefaults }) => (
+        <>
         <DialogHeader className="space-y-1 pb-2.5 border-b border-border/60 flex-shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -288,7 +271,8 @@ export function StashTabsModal({ isOpen, onClose, onSuccess }: StashTabsModalPro
             </Button>
           </div>
         )}
-      </DialogContent>
-    </Dialog>
+        </>
+      )}
+    </ResizableDialog>
   );
 }

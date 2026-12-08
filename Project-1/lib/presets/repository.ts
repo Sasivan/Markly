@@ -4,13 +4,57 @@
  * and immutable system built-ins lifecycle.
  */
 
-import type { PresetRecord, PresetKind, PresetCategory } from "./types";
+import type { PresetRecord, PresetKind, PresetCategory, PresetSnapshot } from "./types";
 import { presetRecordSchema } from "./schemas";
 import { BUILTIN_SYSTEM_PRESETS } from "./builtins";
+import { STORAGE_KEYS, getStorageJSON, removeStorageKey, setStorageJSON } from "@/lib/storage";
 
-export const PRESETS_STORAGE_KEY = "markly_universal_presets_hub";
+export const PRESETS_STORAGE_KEY = STORAGE_KEYS.universalPresetsHub;
 export const BUILTIN_TOMBSTONE_KEY = "markly_deleted_builtin_presets";
 export const SCOPED_DEFAULTS_KEY = "markly_preset_scoped_defaults";
+
+interface LegacyPresetRecordInput {
+  id?: string;
+  schemaVersion?: number;
+  kind?: PresetKind;
+  category?: PresetCategory;
+  name?: string;
+  description?: string;
+  tags?: string[];
+  isDefault?: boolean;
+  isBuiltIn?: boolean;
+  snapshot?: PresetSnapshot;
+  createdAt?: number;
+  provenance?: {
+    sourceType?: "home" | "visuals" | "folder" | "search" | "box";
+    folderId?: string | null;
+    folderName?: string;
+    scope?: "universal" | "custom";
+    tabId?: string;
+    tabLabel?: string;
+    timestamp?: number;
+  };
+  data?: {
+    widgets?: unknown[];
+    tabs?: unknown[];
+    captureMode?: string;
+    scope?: "universal" | "custom";
+    hiddenStudioUnits?: string[];
+    query?: string;
+    box?: {
+      title?: string;
+      kind?: string;
+      category?: string;
+      colSpan?: number;
+      rowSpan?: number;
+      boxHeight?: number | null;
+      siteConfig?: unknown;
+      plotConfig?: unknown;
+      chartConfig?: unknown;
+      intelConfig?: unknown;
+    };
+  };
+}
 
 export class PresetRepository {
   private static instance: PresetRepository;
@@ -31,41 +75,35 @@ export class PresetRepository {
     const tombstones = this.getTombstones();
     const activeBuiltIns = BUILTIN_SYSTEM_PRESETS.filter((b) => !tombstones.has(b.id));
 
-    try {
-      const stored = window.localStorage.getItem(PRESETS_STORAGE_KEY);
-      if (!stored) {
-        window.localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(activeBuiltIns));
-        return activeBuiltIns;
-      }
-
-      const parsed = JSON.parse(stored);
-      if (!Array.isArray(parsed)) return activeBuiltIns;
-
-      // Migrate & filter out tombstones
-      const validRecords: PresetRecord[] = [];
-      const seenIds = new Set<string>();
-
-      for (const item of parsed) {
-        if (!item || tombstones.has(item.id) || seenIds.has(item.id)) continue;
-        const normalized = this.normalizeLegacyRecord(item);
-        if (normalized) {
-          validRecords.push(normalized);
-          seenIds.add(normalized.id);
-        }
-      }
-
-      // Ensure active built-ins exist
-      for (const builtIn of activeBuiltIns) {
-        if (!seenIds.has(builtIn.id)) {
-          validRecords.push(builtIn);
-          seenIds.add(builtIn.id);
-        }
-      }
-
-      return validRecords;
-    } catch {
+    const parsed = getStorageJSON<LegacyPresetRecordInput[] | null>(PRESETS_STORAGE_KEY, null);
+    if (!parsed) {
+      setStorageJSON(PRESETS_STORAGE_KEY, activeBuiltIns);
       return activeBuiltIns;
     }
+    if (!Array.isArray(parsed)) return activeBuiltIns;
+
+    // Migrate & filter out tombstones
+    const validRecords: PresetRecord[] = [];
+    const seenIds = new Set<string>();
+
+    for (const item of parsed) {
+      if (!item || !item.id || tombstones.has(item.id) || seenIds.has(item.id)) continue;
+      const normalized = this.normalizeLegacyRecord(item);
+      if (normalized) {
+        validRecords.push(normalized);
+        seenIds.add(normalized.id);
+      }
+    }
+
+    // Ensure active built-ins exist
+    for (const builtIn of activeBuiltIns) {
+      if (!seenIds.has(builtIn.id)) {
+        validRecords.push(builtIn);
+        seenIds.add(builtIn.id);
+      }
+    }
+
+    return validRecords;
   }
 
   /**
@@ -136,7 +174,7 @@ export class PresetRepository {
       ];
     }
 
-    window.localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(updated));
+    setStorageJSON(PRESETS_STORAGE_KEY, updated);
     window.dispatchEvent(new CustomEvent("markly-presets-updated"));
   }
 
@@ -158,7 +196,7 @@ export class PresetRepository {
     }
 
     const filtered = all.filter((p) => p.id !== id);
-    window.localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(filtered));
+    setStorageJSON(PRESETS_STORAGE_KEY, filtered);
     window.dispatchEvent(new CustomEvent("markly-presets-updated"));
     return true;
   }
@@ -214,25 +252,16 @@ export class PresetRepository {
   public async setDefault(id: string, scopeTarget = "global"): Promise<void> {
     if (typeof window === "undefined") return;
 
-    try {
-      const stored = window.localStorage.getItem(SCOPED_DEFAULTS_KEY);
-      const defaults = stored ? JSON.parse(stored) : {};
-      defaults[scopeTarget] = id;
-      window.localStorage.setItem(SCOPED_DEFAULTS_KEY, JSON.stringify(defaults));
-      window.dispatchEvent(new CustomEvent("markly-presets-updated"));
-    } catch {}
+    const defaults = getStorageJSON<Record<string, string>>(SCOPED_DEFAULTS_KEY, {});
+    defaults[scopeTarget] = id;
+    setStorageJSON(SCOPED_DEFAULTS_KEY, defaults);
+    window.dispatchEvent(new CustomEvent("markly-presets-updated"));
   }
 
   public async getDefault(scopeTarget = "global"): Promise<string | null> {
     if (typeof window === "undefined") return null;
-    try {
-      const stored = window.localStorage.getItem(SCOPED_DEFAULTS_KEY);
-      if (!stored) return null;
-      const defaults = JSON.parse(stored);
-      return defaults[scopeTarget] || null;
-    } catch {
-      return null;
-    }
+    const defaults = getStorageJSON<Record<string, string>>(SCOPED_DEFAULTS_KEY, {});
+    return defaults[scopeTarget] || null;
   }
 
   /**
@@ -240,7 +269,7 @@ export class PresetRepository {
    */
   public async restoreBuiltIns(): Promise<void> {
     if (typeof window === "undefined") return;
-    window.localStorage.removeItem(BUILTIN_TOMBSTONE_KEY);
+    removeStorageKey(BUILTIN_TOMBSTONE_KEY);
     window.dispatchEvent(new CustomEvent("markly-presets-updated"));
   }
 
@@ -250,20 +279,16 @@ export class PresetRepository {
 
   private getTombstones(): Set<string> {
     if (typeof window === "undefined") return new Set();
-    try {
-      const raw = window.localStorage.getItem(BUILTIN_TOMBSTONE_KEY);
-      return raw ? new Set(JSON.parse(raw)) : new Set();
-    } catch {
-      return new Set();
-    }
+    const raw = getStorageJSON<string[]>(BUILTIN_TOMBSTONE_KEY, []);
+    return new Set(Array.isArray(raw) ? raw : []);
   }
 
   private saveTombstones(set: Set<string>): void {
     if (typeof window === "undefined") return;
-    window.localStorage.setItem(BUILTIN_TOMBSTONE_KEY, JSON.stringify(Array.from(set)));
+    setStorageJSON(BUILTIN_TOMBSTONE_KEY, Array.from(set));
   }
 
-  private normalizeLegacyRecord(raw: any): PresetRecord | null {
+  private normalizeLegacyRecord(raw: LegacyPresetRecordInput): PresetRecord | null {
     if (!raw || !raw.id || !raw.name) return null;
 
     // Already v2
@@ -274,14 +299,18 @@ export class PresetRepository {
     // Map v1 category to v2 kind
     const category: PresetCategory = raw.category || "home";
     let kind: PresetKind = "home-layout";
-    let snapshot: any = null;
+    let snapshot: PresetSnapshot;
 
     if (category === "home") {
       kind = "home-layout";
       snapshot = {
         version: 2,
         kind: "home-layout",
-        widgets: Array.isArray(raw.data?.widgets) ? raw.data.widgets : Array.isArray(raw.data) ? raw.data : [],
+        widgets: (Array.isArray(raw.data?.widgets)
+          ? raw.data.widgets
+          : Array.isArray(raw.data)
+          ? raw.data
+          : []) as PresetRecord<"home-layout">["snapshot"]["widgets"],
         grid: { columns: 12 },
         captureIncludes: {
           widgetOrder: true,
@@ -293,7 +322,11 @@ export class PresetRepository {
         },
       };
     } else if (category === "folder") {
-      const rawTabs = raw.data?.tabs || (Array.isArray(raw.data) ? raw.data : []);
+      const rawTabs = (raw.data?.tabs || (Array.isArray(raw.data) ? raw.data : [])) as Array<{
+        id: string;
+        label: string;
+        visuals: PresetRecord<"visual-box">["snapshot"][];
+      }>;
       const captureMode = raw.data?.captureMode || (rawTabs.length === 1 ? "active_tab" : "all_tabs");
 
       if (captureMode === "active_tab" && rawTabs.length === 1) {
@@ -326,20 +359,20 @@ export class PresetRepository {
       };
     } else if (category === "box") {
       kind = "visual-box";
-      const b = raw.data?.box || raw.data || {};
+      const b = (raw.data?.box || raw.data || {}) as NonNullable<NonNullable<LegacyPresetRecordInput["data"]>["box"]>;
       snapshot = {
         title: b.title || raw.name,
         kind: b.kind || "chart",
         category: b.category,
         colSpan: b.colSpan || 12,
-        rowSpan: b.rowSpan || 2,
+        rowSpan: (b.rowSpan as 1 | 2 | undefined) || 2,
         boxHeight: b.boxHeight || null,
-        siteConfig: b.siteConfig,
-        plotConfig: b.plotConfig,
-        chartConfig: b.chartConfig,
-        intelConfig: b.intelConfig,
+        siteConfig: b.siteConfig as PresetRecord<"visual-box">["snapshot"]["siteConfig"],
+        plotConfig: b.plotConfig as PresetRecord<"visual-box">["snapshot"]["plotConfig"],
+        chartConfig: b.chartConfig as PresetRecord<"visual-box">["snapshot"]["chartConfig"],
+        intelConfig: b.intelConfig as PresetRecord<"visual-box">["snapshot"]["intelConfig"],
       };
-    } else if (category === "search") {
+    } else {
       kind = "search-query";
       snapshot = {
         version: 2,

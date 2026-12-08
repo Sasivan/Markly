@@ -132,7 +132,7 @@ export function filterAndSortT1Sites(
     if (!cfg.tag || !cfg.tag.trim()) return [];
     const targetTag = cfg.tag.trim().toLowerCase();
     list = list.filter((b) =>
-      (b.tags || []).some((t: any) => (typeof t === "string" ? t : t.name).toLowerCase() === targetTag)
+      (b.tags || []).some((t) => (typeof t === "string" ? t : t.name).toLowerCase() === targetTag)
     );
   }
 

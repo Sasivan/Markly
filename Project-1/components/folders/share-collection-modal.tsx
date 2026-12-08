@@ -2,13 +2,8 @@
 
 import * as React from "react";
 import { sharesApi } from "@/lib/api";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { ResizableDialog } from "@/components/ui/resizable-dialog";
+import { clientLog } from "@/lib/logger";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -32,10 +27,11 @@ import {
   Clock,
   RotateCcw,
 } from "lucide-react";
-import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
-import { ModalFormatControls } from "@/components/ui/modal-format-controls";
-import type { Folder, BookmarkWithDetails } from "@/server/db/schema";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
+import { DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ModalFormatControls } from "@/components/ui/modal-format-controls";
+
+import type { Folder, BookmarkWithDetails } from "@/server/db/schema";
 
 interface ShareCollectionModalProps {
   folder: Folder | null;
@@ -50,22 +46,6 @@ export function ShareCollectionModal({
   open,
   onOpenChange,
 }: ShareCollectionModalProps) {
-  const {
-    format,
-    toggleFormat,
-    modalStyle,
-    hasCustomSize,
-    handleRestoreDefaults,
-    startResize,
-  } = useResizableModal({
-    modalId: "share_collection",
-    defaultVerticalWidth: 480,
-    defaultHorizontalWidth: 540,
-    defaultVerticalHeight: 520,
-    defaultHorizontalHeight: 520,
-    minWidth: 380,
-    minHeight: 400,
-  });
 
   const [copiedLink, setCopiedLink] = React.useState(false);
   const [copiedMarkdown, setCopiedMarkdown] = React.useState(false);
@@ -98,7 +78,7 @@ export function ShareCollectionModal({
         window.dispatchEvent(new CustomEvent("markly-shared-updated"));
       }
     } catch (e) {
-      console.warn("Share sync notice:", e);
+      clientLog.warn("Share sync notice", e);
     } finally {
       setIsGenerating(false);
     }
@@ -117,7 +97,7 @@ export function ShareCollectionModal({
       setShareUrl("");
       window.dispatchEvent(new CustomEvent("markly-shared-updated"));
     } catch (e) {
-      console.warn("Revoke error:", e);
+      clientLog.warn("Revoke share notice", e);
     } finally {
       setIsRevoking(false);
     }
@@ -175,13 +155,20 @@ export function ShareCollectionModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        style={modalStyle}
-        className="relative max-w-[95vw] bg-card border border-border p-5 shadow-overlay max-h-[92vh] overflow-y-auto rounded-xl"
-      >
-        <ModalResizeHandles onStartResize={startResize} />
-
+    <ResizableDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      modalId="share_collection"
+      defaultVerticalWidth={480}
+      defaultHorizontalWidth={540}
+      defaultVerticalHeight={520}
+      defaultHorizontalHeight={520}
+      minWidth={380}
+      minHeight={400}
+      contentClassName="max-h-[92vh]"
+    >
+      {({ format, toggleFormat, hasCustomSize, handleRestoreDefaults }) => (
+        <>
         <DialogHeader className="space-y-1 pb-3 border-b border-border">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -247,7 +234,7 @@ export function ShareCollectionModal({
                 { value: "7d", label: "Expires in 7 Days" },
                 { value: "30d", label: "Expires in 30 Days" },
               ]}
-              onValueChange={(v) => v && setExpiration(v as any)}
+              onValueChange={(v) => v && setExpiration(v as "never" | "24h" | "7d" | "30d")}
             >
               <SelectTrigger size="sm" className="w-full h-8 text-xs bg-background cursor-pointer">
                 <SelectValue />
@@ -352,8 +339,9 @@ export function ShareCollectionModal({
             Close
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+        </>
+      )}
+    </ResizableDialog>
   );
 }
 

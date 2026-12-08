@@ -7,6 +7,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import type { Folder as FolderType } from "@/server/db/schema";
 import { DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
+import { getFolderParentId } from "@/components/workspace/workspace-types";
+
+type BulkFolderNode = FolderType & { children: BulkFolderNode[] };
 
 interface BulkActionBarProps {
   selectedCount: number;
@@ -41,12 +44,12 @@ export function BulkActionBar({
 
   // Hierarchical folder tree
   const folderTree = React.useMemo(() => {
-    const map = new Map<string, FolderType & { children: (FolderType & { children: any[] })[] }>();
+    const map = new Map<string, BulkFolderNode>();
     folders.forEach((f) => map.set(f.id, { ...f, children: [] }));
-    const roots: (FolderType & { children: (FolderType & { children: any[] })[] })[] = [];
+    const roots: BulkFolderNode[] = [];
     folders.forEach((f) => {
       const node = map.get(f.id)!;
-      const pid = f.parentId ?? (f as any).parent_id;
+      const pid = getFolderParentId(f);
       if (pid && map.has(pid)) {
         map.get(pid)!.children.push(node);
       } else {
@@ -64,7 +67,7 @@ export function BulkActionBar({
   if (selectedCount === 0) return null;
 
   const renderFolderItem = (
-    node: FolderType & { children: any[] },
+    node: BulkFolderNode,
     depth: number,
     onSelect: (folderId: string | null) => void,
     searchVal: string
@@ -115,7 +118,7 @@ export function BulkActionBar({
 
         {hasChildren && isExpanded && (
           <div className="space-y-0.5 mt-0.5">
-            {node.children.map((child: any) => renderFolderItem(child, depth + 1, onSelect, searchVal))}
+            {node.children.map((child) => renderFolderItem(child, depth + 1, onSelect, searchVal))}
           </div>
         )}
       </div>

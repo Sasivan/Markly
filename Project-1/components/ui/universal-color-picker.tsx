@@ -2,8 +2,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Palette, Pipette, Check, Copy, RefreshCw, Sparkles, X, Dices, RotateCcw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Check, Copy, Dices, Palette, Pipette, RotateCcw, X } from "lucide-react";
 import {
   DEFAULT_FOLDER_COLOR,
   DEFAULT_RECENT_COLOR_SWATCHES,
@@ -13,8 +12,11 @@ import {
   RAINBOW_HUE_SPECTRUM,
   type HarmonicColumn,
 } from "@/lib/theme/palettes";
+import { STORAGE_KEYS, getStorageJSON, setStorageJSON } from "@/lib/storage";
+import { useResizablePopover } from "./use-resizable-popover";
+import { PopoverResizeHandles } from "./popover-resize-handles";
 
-export { OPEN_SOURCE_PALETTES, HARMONIC_COLUMNS, type HarmonicColumn };
+export { HARMONIC_COLUMNS, OPEN_SOURCE_PALETTES, type HarmonicColumn };
 
 export interface UniversalColorPickerProps {
   color?: string;
@@ -26,16 +28,15 @@ export interface UniversalColorPickerProps {
   contextKey?: string;
 }
 
-// Conversions
+type EyeDropperWindow = Window & {
+  EyeDropper?: new () => { open: () => Promise<{ sRGBHex?: string }> };
+};
+
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
   let clean = hex.replace("#", "").trim();
   if (clean.length === 3) clean = clean.split("").map((c) => c + c).join("");
   const num = parseInt(clean, 16);
-  return {
-    r: (num >> 16) & 255,
-    g: (num >> 8) & 255,
-    b: num & 255,
-  };
+  return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
 }
 
 function rgbToHsl(r: number, g: number, b: number): { h: number; s: number; l: number } {
@@ -72,8 +73,8 @@ function hslToHex(h: number, s: number, l: number): string {
   const a = (s * Math.min(l, 1 - l)) / 100;
   const f = (n: number) => {
     const k = (n + h / 30) % 12;
-    const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
-    return Math.round(255 * color).toString(16).padStart(2, "0");
+    const col = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+    return Math.round(255 * col).toString(16).padStart(2, "0");
   };
   return `#${f(0)}${f(8)}${f(4)}`;
 }
@@ -91,81 +92,21 @@ export function UniversalColorPicker({
   contextKey,
 }: UniversalColorPickerProps) {
   const activeColor = color || value || DEFAULT_FOLDER_COLOR;
-  const [isOpen, setIsOpen] = React.useState(false);
   const [format, setFormat] = React.useState<"hex" | "rgb" | "hsl">("hex");
   const [copied, setCopied] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState<"swatches" | "generator" | "custom" | "gradient">("swatches");
 
-  // Storage key uniquely scoped by location/context (e.g. top_accent vs folder_xxx)
   const storageKey = React.useMemo(() => {
     const base = contextKey || (label ? label.toLowerCase().replace(/[^a-z0-9_-]/g, "_") : "default");
     return `markly_popup_size_color_${base}`;
   }, [contextKey, label]);
 
-  // Portal trigger and popover refs
-  const triggerRef = React.useRef<HTMLButtonElement>(null);
-  const popoverRef = React.useRef<HTMLDivElement>(null);
-  const [coords, setCoords] = React.useState<{ top: number; left: number }>({ top: 0, left: 0 });
-
-  // Custom Resizable dimensions state (persisted per context location)
-  const [popupWidth, setPopupWidth] = React.useState<number>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem(storageKey);
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (typeof parsed.width === "number" && parsed.width >= 260) {
-            return parsed.width;
-          }
-        }
-      } catch {}
-    }
-    return getDefaultColorWidth();
+  const pop = useResizablePopover({
+    storageKey,
+    getDefaultWidth: getDefaultColorWidth,
+    getDefaultHeight: getDefaultColorHeight,
   });
 
-  const [popupHeight, setPopupHeight] = React.useState<number>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem(storageKey);
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (typeof parsed.height === "number" && parsed.height >= 260) {
-            return parsed.height;
-          }
-        }
-      } catch {}
-    }
-    return getDefaultColorHeight();
-  });
-
-  // Re-sync dimensions from localStorage whenever opened or context changes
-  React.useEffect(() => {
-    if (isOpen && typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem(storageKey);
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (typeof parsed.width === "number" && parsed.width >= 260) setPopupWidth(parsed.width);
-          if (typeof parsed.height === "number" && parsed.height >= 260) setPopupHeight(parsed.height);
-        }
-      } catch {}
-    }
-  }, [isOpen, storageKey]);
-
-  const hasCustomSize = popupWidth !== getDefaultColorWidth() || popupHeight !== getDefaultColorHeight();
-
-  const handleResetSize = (e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    setPopupWidth(getDefaultColorWidth());
-    setPopupHeight(getDefaultColorHeight());
-    try {
-      localStorage.removeItem(storageKey);
-    } catch {}
-  };
-
-  const [isResizing, setIsResizing] = React.useState<"width" | "height" | "both" | "e" | "w" | "s" | "n" | "se" | "sw" | "ne" | "nw" | null>(null);
-
-  // Derived formats
   const rgb = React.useMemo(() => {
     try {
       return hexToRgb(activeColor);
@@ -174,29 +115,17 @@ export function UniversalColorPicker({
     }
   }, [activeColor]);
 
-  const hsl = React.useMemo(() => {
-    return rgbToHsl(rgb.r, rgb.g, rgb.b);
-  }, [rgb]);
+  const hsl = React.useMemo(() => rgbToHsl(rgb.r, rgb.g, rgb.b), [rgb]);
 
-  // Recent Swatches
-  const [recentSwatches, setRecentSwatches] = React.useState<string[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem("markly_recent_color_swatches");
-        if (stored) return JSON.parse(stored);
-      } catch {}
-    }
-    return DEFAULT_RECENT_COLOR_SWATCHES;
-  });
+  const [recentSwatches, setRecentSwatches] = React.useState<string[]>(() =>
+    getStorageJSON<string[]>(STORAGE_KEYS.recentColorSwatches, DEFAULT_RECENT_COLOR_SWATCHES)
+  );
 
   const recordColorChoice = (c: string) => {
     onChange(c);
     setRecentSwatches((prev) => {
-      const filtered = prev.filter((item) => item.toLowerCase() !== c.toLowerCase());
-      const next = [c, ...filtered].slice(0, 8);
-      try {
-        localStorage.setItem("markly_recent_color_swatches", JSON.stringify(next));
-      } catch {}
+      const next = [c, ...prev.filter((item) => item.toLowerCase() !== c.toLowerCase())].slice(0, 8);
+      setStorageJSON(STORAGE_KEYS.recentColorSwatches, next);
       return next;
     });
   };
@@ -204,190 +133,12 @@ export function UniversalColorPicker({
   const handleRollRandomColor = (e?: React.MouseEvent) => {
     e?.stopPropagation();
     const all = HARMONIC_COLUMNS.flatMap((col) => col.colors);
-    const chosen = all[Math.floor(Math.random() * all.length)];
-    recordColorChoice(chosen);
+    recordColorChoice(all[Math.floor(Math.random() * all.length)]);
   };
 
   const handleRollColumn = (col: HarmonicColumn, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    const chosen = col.colors[Math.floor(Math.random() * col.colors.length)];
-    recordColorChoice(chosen);
-  };
-
-  // Synchronously compute fixed screen coordinates so the popup floats completely OUT of parent modals
-  const calculateCoords = React.useCallback(() => {
-    if (!triggerRef.current || typeof window === "undefined") return { top: 60, left: 60 };
-    const rect = triggerRef.current.getBoundingClientRect();
-    const pad = 8;
-
-    let top = rect.bottom + 4;
-    if (top + popupHeight > window.innerHeight - pad) {
-      if (rect.top - popupHeight - 4 > pad) {
-        top = rect.top - popupHeight - 4;
-      } else {
-        top = Math.max(pad, window.innerHeight - popupHeight - pad);
-      }
-    }
-
-    let left = rect.left;
-    if (left + popupWidth > window.innerWidth - pad) {
-      left = Math.max(pad, window.innerWidth - popupWidth - pad);
-    }
-
-    return { top: Math.max(pad, top), left: Math.max(pad, left) };
-  }, [popupWidth, popupHeight]);
-
-  const updateCoords = React.useCallback(() => {
-    const c = calculateCoords();
-    if (c) setCoords(c);
-  }, [calculateCoords]);
-
-  const handleClose = React.useCallback(() => {
-    setIsOpen(false);
-    setCoords({ top: 0, left: 0 });
-  }, []);
-
-  const handleToggle = (e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    if (!isOpen) {
-      const c = calculateCoords();
-      if (c) setCoords(c);
-      setIsOpen(true);
-    } else {
-      handleClose();
-    }
-  };
-
-  React.useLayoutEffect(() => {
-    if (isOpen) {
-      updateCoords();
-      window.addEventListener("resize", updateCoords);
-      window.addEventListener("scroll", updateCoords, true);
-      return () => {
-        window.removeEventListener("resize", updateCoords);
-        window.removeEventListener("scroll", updateCoords, true);
-      };
-    }
-  }, [isOpen, updateCoords]);
-
-  // Close when clicking outside
-  React.useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      const target = event.target as Node;
-      if (
-        popoverRef.current &&
-        !popoverRef.current.contains(target) &&
-        triggerRef.current &&
-        !triggerRef.current.contains(target)
-      ) {
-        handleClose();
-      }
-    }
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => document.removeEventListener("mousedown", handleClickOutside);
-    }
-  }, [isOpen, handleClose]);
-
-  // Escape key handler
-  React.useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        handleClose();
-      }
-    }
-    if (isOpen) {
-      document.addEventListener("keydown", handleKeyDown);
-      return () => document.removeEventListener("keydown", handleKeyDown);
-    }
-  }, [isOpen, handleClose]);
-
-  // Resizing handler for the portaled popup window
-  const startPopupResize = (
-    direction: "width" | "height" | "both" | "e" | "w" | "s" | "n" | "se" | "sw" | "ne" | "nw",
-    startEvent: React.MouseEvent
-  ) => {
-    startEvent.preventDefault();
-    startEvent.stopPropagation();
-    setIsResizing(direction);
-
-    const startX = startEvent.clientX;
-    const startY = startEvent.clientY;
-    const initialW = popupWidth;
-    const initialH = popupHeight;
-    const initialCoords = { ...coords };
-
-    const prevCursor = document.body.style.cursor;
-    const prevSelect = document.body.style.userSelect;
-    document.body.style.userSelect = "none";
-    if (direction === "width" || direction === "e" || direction === "w") {
-      document.body.style.cursor = "ew-resize";
-    } else if (direction === "height" || direction === "s" || direction === "n") {
-      document.body.style.cursor = "ns-resize";
-    } else if (direction === "ne" || direction === "sw") {
-      document.body.style.cursor = "nesw-resize";
-    } else {
-      document.body.style.cursor = "nwse-resize";
-    }
-
-    let currentW = initialW;
-    let currentH = initialH;
-
-    const onMouseMove = (moveEvent: MouseEvent) => {
-      // Horizontal resize
-      if (
-        direction === "width" ||
-        direction === "both" ||
-        direction === "e" ||
-        direction === "se" ||
-        direction === "ne"
-      ) {
-        const deltaX = moveEvent.clientX - startX;
-        currentW = Math.min(700, Math.max(260, initialW + deltaX));
-        setPopupWidth(currentW);
-      } else if (direction === "w" || direction === "sw" || direction === "nw") {
-        const deltaX = startX - moveEvent.clientX;
-        currentW = Math.min(700, Math.max(260, initialW + deltaX));
-        const appliedDelta = currentW - initialW;
-        setPopupWidth(currentW);
-        setCoords((prev) => ({ ...prev, left: initialCoords.left - appliedDelta }));
-      }
-
-      // Vertical resize
-      if (
-        direction === "height" ||
-        direction === "both" ||
-        direction === "s" ||
-        direction === "se" ||
-        direction === "sw"
-      ) {
-        const deltaY = moveEvent.clientY - startY;
-        currentH = Math.min(750, Math.max(260, initialH + deltaY));
-        setPopupHeight(currentH);
-      } else if (direction === "n" || direction === "ne" || direction === "nw") {
-        const deltaY = startY - moveEvent.clientY;
-        currentH = Math.min(750, Math.max(260, initialH + deltaY));
-        const appliedDelta = currentH - initialH;
-        setPopupHeight(currentH);
-        setCoords((prev) => ({ ...prev, top: initialCoords.top - appliedDelta }));
-      }
-    };
-
-    const onMouseUp = () => {
-      setIsResizing(null);
-      document.body.style.cursor = prevCursor;
-      document.body.style.userSelect = prevSelect;
-      window.removeEventListener("mousemove", onMouseMove);
-      window.removeEventListener("mouseup", onMouseUp);
-
-      // Persist size for this context/location
-      try {
-        localStorage.setItem(storageKey, JSON.stringify({ width: currentW, height: currentH }));
-      } catch {}
-    };
-
-    window.addEventListener("mousemove", onMouseMove);
-    window.addEventListener("mouseup", onMouseUp);
+    recordColorChoice(col.colors[Math.floor(Math.random() * col.colors.length)]);
   };
 
   const copyColor = () => {
@@ -399,27 +150,22 @@ export function UniversalColorPicker({
     setTimeout(() => setCopied(false), 1500);
   };
 
-  // EyeDropper API (Chromium open source feature)
   const handleEyeDropper = async () => {
-    if (typeof window !== "undefined" && "EyeDropper" in window) {
-      try {
-        const eyeDropper = new (window as any).EyeDropper();
-        const res = await eyeDropper.open();
-        if (res?.sRGBHex) {
-          recordColorChoice(res.sRGBHex);
-        }
-      } catch {}
-    }
+    const win = typeof window !== "undefined" ? (window as EyeDropperWindow) : undefined;
+    if (!win?.EyeDropper) return;
+    try {
+      const res = await new win.EyeDropper().open();
+      if (res?.sRGBHex) recordColorChoice(res.sRGBHex);
+    } catch {}
   };
 
   return (
     <div className="relative inline-flex items-center">
-      {/* Universal Trigger Button */}
       <button
-        ref={triggerRef}
+        ref={pop.triggerRef}
         type="button"
         onPointerDown={(e) => e.stopPropagation()}
-        onClick={handleToggle}
+        onClick={pop.handleToggle}
         className={`${compact ? "h-8 w-8 justify-center" : "h-8 px-2 justify-between gap-1.5"} flex items-center rounded-md border border-transparent text-muted-foreground hover:border-border hover:bg-secondary/70 cursor-pointer transition-colors group`}
         title={label}
       >
@@ -430,20 +176,19 @@ export function UniversalColorPicker({
         {!compact && <Palette className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground" />}
       </button>
 
-      {/* Portaled Resizable Window that pops completely OUT of any modal container */}
-      {isOpen &&
+      {pop.isOpen &&
         typeof document !== "undefined" &&
         createPortal(
           <div
-            ref={popoverRef}
+            ref={pop.popoverRef}
             data-universal-popover="true"
             onPointerDown={(e) => e.stopPropagation()}
             style={{
               position: "fixed",
-              top: `${coords.top}px`,
-              left: `${coords.left}px`,
-              width: `${popupWidth}px`,
-              height: `${popupHeight}px`,
+              top: `${pop.coords.top}px`,
+              left: `${pop.coords.left}px`,
+              width: `${pop.popupWidth}px`,
+              height: `${pop.popupHeight}px`,
               pointerEvents: "auto",
               zIndex: "var(--z-popover)",
               animation: "none",
@@ -453,7 +198,6 @@ export function UniversalColorPicker({
             }}
             className="flex select-none flex-col justify-between rounded-lg border border-border bg-popover p-3 text-foreground shadow-overlay"
           >
-            {/* Header & Tabs */}
             <div className="flex items-center justify-between border-b border-border/60 pb-2 mb-2 flex-shrink-0">
               <div className="flex items-center gap-2">
                 <span
@@ -466,47 +210,27 @@ export function UniversalColorPicker({
                 </span>
               </div>
               <div className="flex items-center gap-0.5 bg-secondary/80 p-0.5 rounded-lg border border-border/50 text-3xs font-medium overflow-x-auto">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("swatches")}
-                  className={`px-1.5 py-0.5 rounded cursor-pointer transition-colors whitespace-nowrap ${
-                    activeTab === "swatches" ? "bg-card text-foreground font-semibold shadow-surface" : "text-muted-foreground"
-                  }`}
-                >
-                  Palettes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("generator")}
-                  className={`px-1.5 py-0.5 rounded cursor-pointer transition-colors whitespace-nowrap flex items-center gap-1 ${
-                    activeTab === "generator" ? "bg-card text-foreground font-semibold shadow-surface" : "text-muted-foreground"
-                  }`}
-                >
-                  <Dices className="h-2.5 w-2.5 text-primary" />
-                  <span>Columns</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("custom")}
-                  className={`px-1.5 py-0.5 rounded cursor-pointer transition-colors whitespace-nowrap ${
-                    activeTab === "custom" ? "bg-card text-foreground font-semibold shadow-surface" : "text-muted-foreground"
-                  }`}
-                >
-                  Sliders
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("gradient")}
-                  className={`px-1.5 py-0.5 rounded cursor-pointer transition-colors whitespace-nowrap ${
-                    activeTab === "gradient" ? "bg-card text-foreground font-semibold shadow-surface" : "text-muted-foreground"
-                  }`}
-                >
-                  Gradients
-                </button>
+                {[
+                  { id: "swatches", label: "Palettes" },
+                  { id: "generator", label: "Columns", dice: true },
+                  { id: "custom", label: "Sliders" },
+                  { id: "gradient", label: "Gradients" },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setActiveTab(t.id as "swatches" | "generator" | "custom" | "gradient")}
+                    className={`px-1.5 py-0.5 rounded cursor-pointer transition-colors whitespace-nowrap flex items-center gap-1 ${
+                      activeTab === t.id ? "bg-card text-foreground font-semibold shadow-surface" : "text-muted-foreground"
+                    }`}
+                  >
+                    {t.dice && <Dices className="h-2.5 w-2.5 text-primary" />}
+                    <span>{t.label}</span>
+                  </button>
+                ))}
               </div>
 
               <div className="flex items-center gap-1 flex-shrink-0 ml-1">
-                {/* Random Harmonious Roll Button */}
                 <button
                   type="button"
                   onClick={handleRollRandomColor}
@@ -515,7 +239,6 @@ export function UniversalColorPicker({
                 >
                   <Dices className="h-3.5 w-3.5" />
                 </button>
-
                 {typeof window !== "undefined" && "EyeDropper" in window && (
                   <button
                     type="button"
@@ -526,22 +249,19 @@ export function UniversalColorPicker({
                     <Pipette className="h-3 w-3" />
                   </button>
                 )}
-
-                {/* Reset Custom Size Circle Button (since this popup has no 3-dots menu) */}
                 <button
                   type="button"
-                  onClick={handleResetSize}
-                  title={hasCustomSize ? "Reset custom size" : "Default size"}
+                  onClick={pop.handleResetSize}
+                  title={pop.hasCustomSize ? "Reset custom size" : "Default size"}
                   className={`h-6 w-6 rounded hover:bg-secondary flex items-center justify-center cursor-pointer transition-colors ${
-                    hasCustomSize ? "text-primary hover:text-foreground font-semibold" : "text-muted-foreground/50 hover:text-foreground"
+                    pop.hasCustomSize ? "text-primary hover:text-foreground font-semibold" : "text-muted-foreground/50 hover:text-foreground"
                   }`}
                 >
                   <RotateCcw className="h-3 w-3" />
                 </button>
-
                 <button
                   type="button"
-                  onClick={() => setIsOpen(false)}
+                  onClick={() => pop.setIsOpen(false)}
                   className="h-6 w-6 rounded hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -549,13 +269,10 @@ export function UniversalColorPicker({
               </div>
             </div>
 
-            {/* TAB 1: Open-Source Curated Palettes */}
             {activeTab === "swatches" && (
               <div className="space-y-2.5 overflow-y-auto mk-scroll flex-1 pr-1">
                 <div>
-                  <span className="mk-eyebrow block mb-1">
-                    Tailwind System Palettes
-                  </span>
+                  <span className="mk-eyebrow block mb-1">Tailwind System Palettes</span>
                   <div className="grid grid-cols-6 gap-1.5">
                     {OPEN_SOURCE_PALETTES.tailwind.map((item) => (
                       <button
@@ -566,18 +283,13 @@ export function UniversalColorPicker({
                         style={{ backgroundColor: item.hex }}
                         title={item.name}
                       >
-                        {activeColor.toLowerCase() === item.hex.toLowerCase() && (
-                          <Check className="h-3 w-3 text-white drop-shadow-sm" />
-                        )}
+                        {activeColor.toLowerCase() === item.hex.toLowerCase() && <Check className="h-3 w-3 text-white drop-shadow-sm" />}
                       </button>
                     ))}
                   </div>
                 </div>
-
                 <div>
-                  <span className="mk-eyebrow block mb-1">
-                    Observable / D3 Visual Schemes
-                  </span>
+                  <span className="mk-eyebrow block mb-1">Observable / D3 Visual Schemes</span>
                   <div className="grid grid-cols-5 gap-1.5">
                     {OPEN_SOURCE_PALETTES.d3Observable.map((item) => (
                       <button
@@ -588,9 +300,7 @@ export function UniversalColorPicker({
                         style={{ backgroundColor: item.hex }}
                         title={item.name}
                       >
-                        {activeColor.toLowerCase() === item.hex.toLowerCase() && (
-                          <Check className="h-2.5 w-2.5 text-white drop-shadow-sm" />
-                        )}
+                        {activeColor.toLowerCase() === item.hex.toLowerCase() && <Check className="h-2.5 w-2.5 text-white drop-shadow-sm" />}
                       </button>
                     ))}
                   </div>
@@ -598,13 +308,10 @@ export function UniversalColorPicker({
               </div>
             )}
 
-            {/* TAB 2: Random Harmonic Generator Columns */}
             {activeTab === "generator" && (
               <div className="space-y-2 overflow-y-auto flex-1 pr-1">
                 <div className="flex items-center justify-between">
-                  <span className="mk-eyebrow">
-                    Harmonic Columns
-                  </span>
+                  <span className="mk-eyebrow">Harmonic Columns</span>
                   <button
                     type="button"
                     onClick={handleRollRandomColor}
@@ -614,17 +321,11 @@ export function UniversalColorPicker({
                     <span>Shuffle Color</span>
                   </button>
                 </div>
-
                 <div className="grid grid-cols-2 gap-2">
                   {HARMONIC_COLUMNS.map((col) => (
-                    <div
-                      key={col.name}
-                      className="flex flex-col gap-1.5 rounded-lg border border-border bg-secondary/30 p-2 transition-colors hover:border-border-strong"
-                    >
+                    <div key={col.name} className="flex flex-col gap-1.5 rounded-lg border border-border bg-secondary/30 p-2 transition-colors hover:border-border-strong">
                       <div className="flex items-center justify-between">
-                        <span className="text-2xs font-semibold text-foreground truncate">
-                          {col.name}
-                        </span>
+                        <span className="text-2xs font-semibold text-foreground truncate">{col.name}</span>
                         <button
                           type="button"
                           onClick={(e) => handleRollColumn(col, e)}
@@ -634,24 +335,19 @@ export function UniversalColorPicker({
                           <Dices className="h-2.5 w-2.5" />
                         </button>
                       </div>
-
-                      {/* Swatch Column */}
                       <div className="grid grid-cols-6 gap-1">
-                        {col.colors.map((hex, i) => {
-                          const isMatch = activeColor.toLowerCase() === hex.toLowerCase();
-                          return (
-                            <button
-                              key={`${hex}_${i}`}
-                              type="button"
-                              onClick={() => recordColorChoice(hex)}
-                              className="relative flex h-4 items-center justify-center rounded-sm border border-black/15 transition-shadow hover:z-10 hover:ring-2 hover:ring-ring/40 cursor-pointer dark:border-white/15"
-                              style={{ backgroundColor: hex }}
-                              title={hex}
-                            >
-                              {isMatch && <Check className="h-2 w-2 text-white drop-shadow-sm" />}
-                            </button>
-                          );
-                        })}
+                        {col.colors.map((hex, i) => (
+                          <button
+                            key={`${hex}_${i}`}
+                            type="button"
+                            onClick={() => recordColorChoice(hex)}
+                            className="relative flex h-4 items-center justify-center rounded-sm border border-black/15 transition-shadow hover:z-10 hover:ring-2 hover:ring-ring/40 cursor-pointer dark:border-white/15"
+                            style={{ backgroundColor: hex }}
+                            title={hex}
+                          >
+                            {activeColor.toLowerCase() === hex.toLowerCase() && <Check className="h-2 w-2 text-white drop-shadow-sm" />}
+                          </button>
+                        ))}
                       </div>
                     </div>
                   ))}
@@ -659,10 +355,8 @@ export function UniversalColorPicker({
               </div>
             )}
 
-            {/* TAB 3: Custom HSL Sliders & Native Hex Input */}
             {activeTab === "custom" && (
               <div className="space-y-3 py-1 overflow-y-auto flex-1 pr-1">
-                {/* Hue Range Slider */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-2xs text-muted-foreground">
                     <span>Hue: {hsl.h}°</span>
@@ -672,18 +366,11 @@ export function UniversalColorPicker({
                     min={0}
                     max={360}
                     value={hsl.h}
-                    onChange={(e) => {
-                      const nextHex = hslToHex(Number(e.target.value), hsl.s, hsl.l);
-                      recordColorChoice(nextHex);
-                    }}
+                    onChange={(e) => recordColorChoice(hslToHex(Number(e.target.value), hsl.s, hsl.l))}
                     className="w-full h-2 rounded-lg appearance-none cursor-pointer"
-                    style={{
-                      background: RAINBOW_HUE_SPECTRUM,
-                    }}
+                    style={{ background: RAINBOW_HUE_SPECTRUM }}
                   />
                 </div>
-
-                {/* Saturation Range Slider */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-2xs text-muted-foreground">
                     <span>Saturation: {hsl.s}%</span>
@@ -693,15 +380,10 @@ export function UniversalColorPicker({
                     min={0}
                     max={100}
                     value={hsl.s}
-                    onChange={(e) => {
-                      const nextHex = hslToHex(hsl.h, Number(e.target.value), hsl.l);
-                      recordColorChoice(nextHex);
-                    }}
+                    onChange={(e) => recordColorChoice(hslToHex(hsl.h, Number(e.target.value), hsl.l))}
                     className="w-full h-2 rounded-lg appearance-none cursor-pointer bg-secondary"
                   />
                 </div>
-
-                {/* Lightness Range Slider */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-2xs text-muted-foreground">
                     <span>Lightness: {hsl.l}%</span>
@@ -711,22 +393,16 @@ export function UniversalColorPicker({
                     min={10}
                     max={90}
                     value={hsl.l}
-                    onChange={(e) => {
-                      const nextHex = hslToHex(hsl.h, hsl.s, Number(e.target.value));
-                      recordColorChoice(nextHex);
-                    }}
+                    onChange={(e) => recordColorChoice(hslToHex(hsl.h, hsl.s, Number(e.target.value)))}
                     className="w-full h-2 rounded-lg appearance-none cursor-pointer bg-secondary"
                   />
                 </div>
               </div>
             )}
 
-            {/* TAB 4: Curated Visual Gradients */}
             {activeTab === "gradient" && (
               <div className="space-y-2 overflow-y-auto flex-1 pr-1">
-                <span className="mk-eyebrow block mb-1">
-                  Harmonic Gradient Pairs
-                </span>
+                <span className="mk-eyebrow block mb-1">Harmonic Gradient Pairs</span>
                 <div className="grid grid-cols-2 gap-1.5">
                   {HARMONIC_GRADIENT_PAIRS.map((g) => (
                     <button
@@ -743,7 +419,6 @@ export function UniversalColorPicker({
               </div>
             )}
 
-            {/* Multi-Format Output Bar (Hex / RGB / HSL) */}
             <div className="mt-2 pt-2 border-t border-border/60 flex items-center justify-between gap-1.5 text-xs flex-shrink-0">
               {showFormatSwitcher && (
                 <button
@@ -755,25 +430,17 @@ export function UniversalColorPicker({
                   {format.toUpperCase()}
                 </button>
               )}
-
               <input
                 type="text"
                 value={
-                  format === "hex"
-                    ? activeColor
-                    : format === "rgb"
-                    ? `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`
-                    : `hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%)`
+                  format === "hex" ? activeColor : format === "rgb" ? `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})` : `hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%)`
                 }
                 onChange={(e) => {
                   const val = e.target.value.trim();
-                  if (val.startsWith("#") && (val.length === 4 || val.length === 7)) {
-                    recordColorChoice(val);
-                  }
+                  if (val.startsWith("#") && (val.length === 4 || val.length === 7)) recordColorChoice(val);
                 }}
                 className="flex-1 h-7 px-2 font-mono text-2xs rounded-md border border-border bg-background text-foreground"
               />
-
               <button
                 type="button"
                 onClick={copyColor}
@@ -784,7 +451,6 @@ export function UniversalColorPicker({
               </button>
             </div>
 
-            {/* Recent Swatches */}
             {recentSwatches.length > 0 && (
               <div className="mt-1.5 pt-1.5 border-t border-border/40 flex items-center gap-1 flex-shrink-0">
                 <span className="text-3xs font-mono text-muted-foreground mr-1">Recent:</span>
@@ -802,93 +468,7 @@ export function UniversalColorPicker({
               </div>
             )}
 
-            {/* Right Edge (East) */}
-            <div
-              onMouseDown={(e) => startPopupResize("e", e)}
-              className="absolute top-2 -right-1.5 bottom-2 w-3 cursor-ew-resize z-30 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity"
-              title="Drag right edge to resize width"
-            >
-              <div className="w-1 h-8 rounded-full bg-primary" />
-            </div>
-
-            {/* Left Edge (West) */}
-            <div
-              onMouseDown={(e) => startPopupResize("w", e)}
-              className="absolute top-2 -left-1.5 bottom-2 w-3 cursor-ew-resize z-30 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity"
-              title="Drag left edge to resize width"
-            >
-              <div className="w-1 h-8 rounded-full bg-primary" />
-            </div>
-
-            {/* Bottom Edge (South) */}
-            <div
-              onMouseDown={(e) => startPopupResize("s", e)}
-              className="absolute -bottom-1.5 left-2 right-2 h-3 cursor-ns-resize z-30 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity"
-              title="Drag bottom edge to resize height"
-            >
-              <div className="h-1 w-12 rounded-full bg-primary" />
-            </div>
-
-            {/* Top Edge (North) */}
-            <div
-              onMouseDown={(e) => startPopupResize("n", e)}
-              className="absolute -top-1.5 left-2 right-2 h-3 cursor-ns-resize z-30 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity"
-              title="Drag top edge to resize height"
-            >
-              <div className="h-1 w-12 rounded-full bg-primary" />
-            </div>
-
-            {/* Bottom-Right Corner (South-East) */}
-            <div
-              onMouseDown={(e) => startPopupResize("se", e)}
-              className="absolute -bottom-1 -right-1 w-5 h-5 cursor-nwse-resize z-30 flex items-end justify-end p-0.5 opacity-60 hover:opacity-100 transition-opacity"
-              title="Drag corner to freely resize color picker"
-            >
-              <svg className="w-3 h-3 text-muted-foreground hover:text-primary transition-colors" viewBox="0 0 16 16" fill="currentColor">
-                <circle cx="14" cy="14" r="1.5" />
-                <circle cx="9" cy="14" r="1.5" />
-                <circle cx="14" cy="9" r="1.5" />
-              </svg>
-            </div>
-
-            {/* Bottom-Left Corner (South-West) */}
-            <div
-              onMouseDown={(e) => startPopupResize("sw", e)}
-              className="absolute -bottom-1 -left-1 w-5 h-5 cursor-nesw-resize z-30 flex items-end justify-start p-0.5 opacity-60 hover:opacity-100 transition-opacity"
-              title="Drag corner to freely resize color picker"
-            >
-              <svg className="w-3 h-3 text-muted-foreground hover:text-primary transition-colors" viewBox="0 0 16 16" fill="currentColor">
-                <circle cx="2" cy="14" r="1.5" />
-                <circle cx="7" cy="14" r="1.5" />
-                <circle cx="2" cy="9" r="1.5" />
-              </svg>
-            </div>
-
-            {/* Top-Right Corner (North-East) */}
-            <div
-              onMouseDown={(e) => startPopupResize("ne", e)}
-              className="absolute -top-1 -right-1 w-5 h-5 cursor-nesw-resize z-30 flex items-start justify-end p-0.5 opacity-60 hover:opacity-100 transition-opacity"
-              title="Drag corner to freely resize color picker"
-            >
-              <svg className="w-3 h-3 text-muted-foreground hover:text-primary transition-colors" viewBox="0 0 16 16" fill="currentColor">
-                <circle cx="14" cy="2" r="1.5" />
-                <circle cx="9" cy="2" r="1.5" />
-                <circle cx="14" cy="7" r="1.5" />
-              </svg>
-            </div>
-
-            {/* Top-Left Corner (North-West) */}
-            <div
-              onMouseDown={(e) => startPopupResize("nw", e)}
-              className="absolute -top-1 -left-1 w-5 h-5 cursor-nwse-resize z-30 flex items-start justify-start p-0.5 opacity-60 hover:opacity-100 transition-opacity"
-              title="Drag corner to freely resize color picker"
-            >
-              <svg className="w-3 h-3 text-muted-foreground hover:text-primary transition-colors" viewBox="0 0 16 16" fill="currentColor">
-                <circle cx="2" cy="2" r="1.5" />
-                <circle cx="7" cy="2" r="1.5" />
-                <circle cx="2" cy="7" r="1.5" />
-              </svg>
-            </div>
+            <PopoverResizeHandles onStartResize={pop.startPopupResize} cornerTitle="Drag corner to freely resize color picker" />
           </div>,
           document.body
         )}

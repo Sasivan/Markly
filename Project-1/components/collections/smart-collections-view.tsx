@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { apiRequest, foldersApi, smartCollectionsApi } from "@/lib/api";
+import { clientLog } from "@/lib/logger";
 import { DEFAULT_UNSORTED_COLOR } from "@/lib/theme/palettes";
+import type { WorkspaceView } from "@/components/workspace/workspace-types";
 import {
   Sparkles,
   Plus,
@@ -42,7 +44,7 @@ interface SmartCollectionsViewProps {
   onOpenPreview?: (bm: BookmarkWithDetails) => void;
   onNavigateHome?: () => void;
   onSelectFolder?: (folderId: string) => void;
-  onSelectView?: (view: any) => void;
+  onSelectView?: (view: WorkspaceView) => void;
 }
 
 interface SmartRule {
@@ -121,7 +123,7 @@ export function SmartCollectionsView({
         if (newId) {
           setSelectedCollectionId(newId);
         } else if (json.collections.length > 0 && !selectedCollectionId) {
-          setSelectedCollectionId((json.collections[0] as any).id);
+          setSelectedCollectionId((json.collections[0] as { id: string }).id);
         }
       }
     } catch {
@@ -170,9 +172,9 @@ export function SmartCollectionsView({
       setConvertSuccess(true);
       window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
       setTimeout(() => setConvertSuccess(false), 5000);
-    } catch (err: any) {
-      console.error("Convert to folder error:", err);
-      setError(err.message || "Failed to convert collection to folder");
+    } catch (err: unknown) {
+      clientLog.error("Convert to folder error:", err);
+      setError(err instanceof Error ? err.message : "Failed to convert collection to folder");
     } finally {
       setIsConverting(false);
     }
@@ -193,7 +195,7 @@ export function SmartCollectionsView({
         }
       }
     } catch (e) {
-      console.error("Failed to delete smart collection:", e);
+      clientLog.error("Failed to delete smart collection:", e);
     } finally {
       setDeleteTarget(null);
     }
@@ -304,7 +306,7 @@ export function SmartCollectionsView({
                 let parsedRules: SmartRule[] = [];
                 try {
                   parsedRules = JSON.parse(col.rulesJson);
-                } catch {}
+                } catch { }
 
                 const count = bookmarks.filter((bm) => matchBookmarkToRules(bm, parsedRules)).length;
 
@@ -312,11 +314,10 @@ export function SmartCollectionsView({
                   <div
                     key={col.id}
                     onClick={() => setSelectedCollectionId(col.id)}
-                    className={`p-3.5 rounded-xl border cursor-pointer transition-colors space-y-2 ${
-                      isSelected
-                        ? "border-primary bg-primary/5 shadow-surface"
-                        : "border-border bg-card hover:bg-secondary/40"
-                    }`}
+                    className={`p-3.5 rounded-xl border cursor-pointer transition-colors space-y-2 ${isSelected
+                      ? "border-primary bg-primary/5 shadow-surface"
+                      : "border-border bg-card hover:bg-secondary/40"
+                      }`}
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5 min-w-0">

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { StickyNote, Copy, Check, Trash2, Eye, EyeOff, Plus, Edit2 } from "lucide-react";
+import { STORAGE_KEYS, getStorageJSON, getStorageString, setStorageJSON } from "@/lib/storage";
 
 export interface ScratchNote {
   id: string;
@@ -31,30 +32,24 @@ export function ScratchpadWidget({ bare = false }: ScratchpadWidgetProps) {
 
   // Load notes from localStorage
   React.useEffect(() => {
-    try {
-      const stored = localStorage.getItem("markly_scratchpad_notes");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setNotes(parsed);
-          setActiveNoteId(parsed[0].id);
-          return;
-        }
-      }
-      // Migrate legacy single note if present
-      const legacy = localStorage.getItem("markly_home_scratchpad");
-      if (legacy) {
-        const initialNote: ScratchNote = {
-          id: "note-1",
-          title: "My Notes",
-          content: legacy,
-          updatedAt: Date.now(),
-        };
-        setNotes([initialNote]);
-        setActiveNoteId(initialNote.id);
-        localStorage.setItem("markly_scratchpad_notes", JSON.stringify([initialNote]));
-      }
-    } catch {}
+    const parsed = getStorageJSON<ScratchNote[]>(STORAGE_KEYS.scratchpadNotes, []);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      setNotes(parsed);
+      setActiveNoteId(parsed[0].id);
+      return;
+    }
+    const legacy = getStorageString(STORAGE_KEYS.homeScratchpad);
+    if (legacy) {
+      const initialNote: ScratchNote = {
+        id: "note-1",
+        title: "My Notes",
+        content: legacy,
+        updatedAt: Date.now(),
+      };
+      setNotes([initialNote]);
+      setActiveNoteId(initialNote.id);
+      setStorageJSON(STORAGE_KEYS.scratchpadNotes, [initialNote]);
+    }
   }, []);
 
   const activeNote = React.useMemo(() => {
@@ -63,10 +58,9 @@ export function ScratchpadWidget({ bare = false }: ScratchpadWidgetProps) {
 
   const saveNotes = (updated: ScratchNote[]) => {
     setNotes(updated);
-    try {
-      localStorage.setItem("markly_scratchpad_notes", JSON.stringify(updated));
+    if (setStorageJSON(STORAGE_KEYS.scratchpadNotes, updated)) {
       setLastSaved("Saved just now");
-    } catch {}
+    }
   };
 
   const handleContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {

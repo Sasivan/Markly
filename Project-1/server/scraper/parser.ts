@@ -53,8 +53,10 @@ export async function parseHtmlMetadata(html: string, pageUrl: string, domain: s
       if (typeof parsed.description === "string" && parsed.description.trim()) {
         jsonLdDesc = parsed.description.trim();
       } else if (Array.isArray(parsed["@graph"])) {
-        const item = parsed["@graph"].find((g: any) => typeof g.description === "string" && g.description.trim());
-        if (item?.description) jsonLdDesc = item.description.trim();
+        const item = (parsed["@graph"] as Array<{ description?: unknown }>).find(
+          (g) => typeof g?.description === "string" && g.description.trim()
+        );
+        if (typeof item?.description === "string") jsonLdDesc = item.description.trim();
       }
     } catch {}
   });

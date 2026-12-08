@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { clientLog } from "@/lib/logger";
 import {
   Layers,
   Plus,
@@ -130,7 +131,7 @@ export function SessionsView({
       onRefreshData();
       window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
     } catch (err) {
-      console.error("Failed to delete session:", err);
+      clientLog.error("Failed to delete session:", err);
     } finally {
       setDeleteSessionTarget(null);
     }
@@ -147,7 +148,7 @@ export function SessionsView({
       onRefreshData();
       window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
     } catch (err) {
-      console.error("Failed to rename session:", err);
+      clientLog.error("Failed to rename session:", err);
     }
   };
 

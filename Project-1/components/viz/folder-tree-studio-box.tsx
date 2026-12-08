@@ -25,6 +25,9 @@ import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { saveUniversalPreset } from "@/components/presets/universal-preset-hub";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { STUDIO_ACCENTS } from "@/lib/theme/palettes";
+import { clientLog } from "@/lib/logger";
+import { STORAGE_KEYS, getStorageString, setStorageString } from "@/lib/storage";
+import { addStudioVisualToFolder, pinStudioVisualToHome } from "./studio-destination-helpers";
 import type { BookmarkWithDetails, Folder as FolderType, FolderTreeNode } from "@/server/db/schema";
 import type { WidgetColSpan } from "@/components/home/home-layout-modal";
 
@@ -42,13 +45,13 @@ export interface FolderTreeStudioBoxProps {
     id: string;
     title: string;
     kind: "tree_studio";
-    treeConfig?: any;
+    treeConfig?: Record<string, unknown>;
   }) => void;
   onAddToFolder?: (visual: {
     id: string;
     title: string;
     kind: "tree_studio";
-    treeConfig?: any;
+    treeConfig?: Record<string, unknown>;
   }) => void;
 }
 
@@ -70,16 +73,10 @@ export function FolderTreeStudioBox({
     return new Set(folders.map((f) => f.id));
   });
   const [accentColor, setAccentColor] = React.useState<string>(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem(`markly_tree_box_color_${id}`) || STUDIO_ACCENTS.folderTree;
-    }
-    return STUDIO_ACCENTS.folderTree;
+    return getStorageString(STORAGE_KEYS.treeBoxColor(id)) || STUDIO_ACCENTS.folderTree;
   });
   const [boxIcon, setBoxIcon] = React.useState<string>(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem(`markly_tree_box_icon_${id}`) || "folder-tree";
-    }
-    return "folder-tree";
+    return getStorageString(STORAGE_KEYS.treeBoxIcon(id)) || "folder-tree";
   });
 
   // Target Placement Dialog State
@@ -193,26 +190,19 @@ export function FolderTreeStudioBox({
       return;
     }
     try {
-      const raw = localStorage.getItem("markly_home_widgets");
-      let list = raw ? JSON.parse(raw) : [];
-      if (!Array.isArray(list)) list = [];
-      const newId = `custom:tree_${Date.now()}`;
-      list.unshift({
-        id: newId,
+      pinStudioVisualToHome({
+        id: `custom:tree_${Date.now()}`,
         label: "Folder Hierarchy & Collections Tree",
         visible: true,
         kind: "studio",
         category: "tree_studio",
         colSpan: initialColSpan,
-        rowSpan: rowSpan,
+        rowSpan,
       });
-      localStorage.setItem("markly_home_widgets", JSON.stringify(list));
-      window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
-      window.dispatchEvent(new CustomEvent("markly-home-widgets-updated"));
       setPlacementSuccess(true);
       setTimeout(() => setPlacementSuccess(false), 2000);
     } catch (e) {
-      console.error(e);
+      clientLog.error("Pin tree studio error:", e);
     }
   };
 
@@ -248,28 +238,18 @@ export function FolderTreeStudioBox({
       return;
     }
     try {
-      const storageKey = `markly_folder_tabs_${targetFolderId}`;
-      const raw = localStorage.getItem(storageKey);
-      let tabs = raw ? JSON.parse(raw) : [];
-      if (!Array.isArray(tabs) || tabs.length === 0) {
-        tabs = [{ id: "tab_default", label: "Overview", visuals: [] }];
-      }
-      tabs[0].visuals = tabs[0].visuals || [];
-      tabs[0].visuals.unshift({
+      addStudioVisualToFolder(targetFolderId, {
         id: `tree_${Date.now()}`,
         title: "Folder Hierarchy & Collections Tree",
         kind: "tree_studio",
         colSpan: initialColSpan,
-        rowSpan: rowSpan,
+        rowSpan,
       });
-      localStorage.setItem(storageKey, JSON.stringify(tabs));
-      window.dispatchEvent(new CustomEvent("markly-folder-tabs-updated", { detail: { folderId: targetFolderId, tabs, scope: "custom" } }));
-      window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
       setPlacementModalOpen(false);
       setPlacementSuccess(true);
       setTimeout(() => setPlacementSuccess(false), 2000);
     } catch (e) {
-      console.error(e);
+      clientLog.error("Add tree studio to folder error:", e);
     }
   };
 
@@ -436,9 +416,7 @@ export function FolderTreeStudioBox({
               color={accentColor}
               onChange={(c) => {
                 setAccentColor(c);
-                try {
-                  localStorage.setItem(`markly_tree_box_color_${id}`, c);
-                } catch {}
+                setStorageString(STORAGE_KEYS.treeBoxColor(id), c);
               }}
               compact={true}
               contextKey={`tree_box_color_${id}`}
@@ -448,9 +426,7 @@ export function FolderTreeStudioBox({
               color={accentColor}
               onChange={(i) => {
                 setBoxIcon(i);
-                try {
-                  localStorage.setItem(`markly_tree_box_icon_${id}`, i);
-                } catch {}
+                setStorageString(STORAGE_KEYS.treeBoxIcon(id), i);
               }}
               compact={true}
               contextKey={`tree_box_icon_${id}`}

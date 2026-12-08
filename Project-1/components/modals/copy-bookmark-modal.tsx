@@ -5,6 +5,8 @@ import { Folder as FolderIcon, X, Search, Check, Copy, ChevronRight, ChevronDown
 import type { BookmarkWithDetails, Folder, FolderTreeNode } from "@/server/db/schema";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { bookmarksApi } from "@/lib/api";
+import { clientLog } from "@/lib/logger";
+import { getFolderParentId } from "@/components/workspace/workspace-types";
 import { DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,7 +50,7 @@ export function CopyBookmarkModal({
     const roots: FolderTreeNode[] = [];
     folders.forEach((f) => {
       const node = map.get(f.id)!;
-      const pid = f.parentId ?? (f as any).parent_id ?? null;
+      const pid = getFolderParentId(f);
       if (pid && map.has(pid)) {
         map.get(pid)!.children.push(node);
       } else {
@@ -93,7 +95,7 @@ export function CopyBookmarkModal({
       onSuccess?.();
       onClose();
     } catch (e) {
-      console.error("Copy bookmark error:", e);
+      clientLog.error("Copy bookmark error:", e);
     } finally {
       setIsSubmitting(false);
     }
@@ -110,11 +112,10 @@ export function CopyBookmarkModal({
     return (
       <div key={node.id} className="relative">
         <div
-          className={`flex items-center justify-between px-2.5 py-1.5 rounded-md cursor-pointer text-xs group transition-colors ${
-            isSelected
-              ? "bg-primary/10 text-primary font-medium border border-primary/20"
-              : "hover:bg-secondary text-foreground"
-          } ${depth > 0 ? "border-l border-border ml-2.5" : ""}`}
+          className={`flex items-center justify-between px-2.5 py-1.5 rounded-md cursor-pointer text-xs group transition-colors ${isSelected
+            ? "bg-primary/10 text-primary font-medium border border-primary/20"
+            : "hover:bg-secondary text-foreground"
+            } ${depth > 0 ? "border-l border-border ml-2.5" : ""}`}
           style={{ paddingLeft: `${Math.max(8, depth * 14)}px` }}
           onClick={() => setSelectedFolderId(node.id)}
         >
@@ -222,11 +223,10 @@ export function CopyBookmarkModal({
             {/* Unsorted Option */}
             <div
               onClick={() => setSelectedFolderId(null)}
-              className={`flex items-center justify-between px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors ${
-                selectedFolderId === null
-                  ? "bg-primary/10 text-primary font-medium border border-primary/20"
-                  : "hover:bg-secondary text-foreground"
-              }`}
+              className={`flex items-center justify-between px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors ${selectedFolderId === null
+                ? "bg-primary/10 text-primary font-medium border border-primary/20"
+                : "hover:bg-secondary text-foreground"
+                }`}
             >
               <div className="flex items-center gap-2">
                 <FolderIconRenderer icon="inbox" className="h-4 w-4" />

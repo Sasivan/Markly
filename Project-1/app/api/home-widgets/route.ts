@@ -75,11 +75,11 @@ export async function GET(req: Request) {
       return jsonPrivateWithETag(req, { success: true, widgets: [] });
     }
 
-    const rawConfigs = data.map((row: any) => row.config);
+    const rawConfigs = (data as Array<{ config: unknown }>).map((row) => row.config);
     const sanitized = safeParseStoredWidgets(rawConfigs);
 
     return jsonPrivateWithETag(req, { success: true, widgets: sanitized });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
     return NextResponse.json(
@@ -201,8 +201,8 @@ export async function PUT(req: Request) {
     }
 
     return NextResponse.json({ success: true, widgets: sanitized });
-  } catch (error: any) {
-    if (error?.message === "WIDGET_CONFIG_TOO_LARGE") {
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === "WIDGET_CONFIG_TOO_LARGE") {
       return NextResponse.json(
         { success: false, error: "Widget config exceeds 16KB limit" },
         { status: 413 }
@@ -251,7 +251,7 @@ export async function DELETE(req: Request) {
     }
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;
     return NextResponse.json(

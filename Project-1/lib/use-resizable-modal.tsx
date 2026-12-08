@@ -1,19 +1,20 @@
 "use client";
 
 import * as React from "react";
+import {
+  STORAGE_KEYS,
+  getStorageNumber,
+  getStorageString,
+  hasStorageKey,
+  removeStorageKey,
+  setStorageNumber,
+  setStorageString,
+} from "@/lib/storage";
+import type { ModalFormat, ModalResizeDirection } from "@/lib/schemas";
 
-export type ModalResizeDirection =
-  | "right"
-  | "left"
-  | "bottom"
-  | "top"
-  | "corner"
-  | "top-left"
-  | "top-right"
-  | "bottom-left"
-  | "bottom-right";
+export type { ModalFormat, ModalResizeDirection };
 
-interface UseResizableModalOptions {
+export interface UseResizableModalOptions {
   modalId: string;
   defaultVerticalWidth?: number;
   defaultHorizontalWidth?: number;
@@ -22,6 +23,18 @@ interface UseResizableModalOptions {
   minWidth?: number;
   minHeight?: number;
   forceFixedDefaultHeight?: boolean;
+}
+
+export interface UseResizableModalReturn {
+  format: ModalFormat;
+  toggleFormat: (newFormat: ModalFormat) => void;
+  effectiveWidth: number;
+  effectiveHeight: number;
+  modalStyle: React.CSSProperties;
+  isResizing: ModalResizeDirection | null;
+  hasCustomSize: boolean;
+  handleRestoreDefaults: () => void;
+  startResize: (type: ModalResizeDirection, e: React.MouseEvent) => void;
 }
 
 export function useResizableModal({
@@ -33,24 +46,20 @@ export function useResizableModal({
   minWidth = 380,
   minHeight = 320,
   forceFixedDefaultHeight = false,
-}: UseResizableModalOptions) {
+}: UseResizableModalOptions): UseResizableModalReturn {
   // 1. Format: vertical vs horizontal (default wrt window auto)
-  const [format, setFormat] = React.useState<"vertical" | "horizontal">(() => {
+  const [format, setFormat] = React.useState<ModalFormat>(() => {
     if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem(`markly_modal_format_${modalId}`);
-        if (stored === "vertical" || stored === "horizontal") return stored;
-        return window.innerWidth >= 1024 ? "horizontal" : "vertical";
-      } catch { }
+      const stored = getStorageString(STORAGE_KEYS.modalFormat(modalId));
+      if (stored === "vertical" || stored === "horizontal") return stored;
+      return window.innerWidth >= 1024 ? "horizontal" : "vertical";
     }
     return "horizontal";
   });
 
   const [hasCustomFormat, setHasCustomFormat] = React.useState<boolean>(() => {
     if (typeof window !== "undefined") {
-      try {
-        return Boolean(localStorage.getItem(`markly_modal_format_${modalId}`));
-      } catch { }
+      return hasStorageKey(STORAGE_KEYS.modalFormat(modalId));
     }
     return false;
   });
@@ -58,53 +67,44 @@ export function useResizableModal({
   // 2. Custom dimensions stored in localStorage
   const [customWidth, setCustomWidth] = React.useState<number | null>(() => {
     if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem(`markly_modal_w_${modalId}`);
-        if (stored) {
-          const parsed = parseInt(stored, 10);
-          if (!isNaN(parsed) && parsed >= minWidth) return parsed;
-        }
-      } catch { }
+      return getStorageNumber(STORAGE_KEYS.modalWidth(modalId), {
+        min: minWidth,
+        integer: true,
+      });
     }
     return null;
   });
 
   const [customHeight, setCustomHeight] = React.useState<number | null>(() => {
     if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem(`markly_modal_h_${modalId}`);
-        if (stored) {
-          const parsed = parseInt(stored, 10);
-          if (!isNaN(parsed) && parsed >= minHeight) return parsed;
-        }
-      } catch { }
+      return getStorageNumber(STORAGE_KEYS.modalHeight(modalId), {
+        min: minHeight,
+        integer: true,
+      });
     }
     return null;
   });
 
-  // Change format and persist
-  const toggleFormat = (newFormat: "vertical" | "horizontal") => {
-    setFormat(newFormat);
-    setHasCustomFormat(true);
-    try {
-      localStorage.setItem(`markly_modal_format_${modalId}`, newFormat);
-    } catch { }
-  };
+  const toggleFormat = React.useCallback(
+    (newFormat: ModalFormat) => {
+      setFormat(newFormat);
+      setHasCustomFormat(true);
+      setStorageString(STORAGE_KEYS.modalFormat(modalId), newFormat);
+    },
+    [modalId]
+  );
 
-  // Restore defaults wrt window auto
-  const handleRestoreDefaults = () => {
+  const handleRestoreDefaults = React.useCallback(() => {
     setCustomWidth(null);
     setCustomHeight(null);
     setHasCustomFormat(false);
-    try {
-      localStorage.removeItem(`markly_modal_w_${modalId}`);
-      localStorage.removeItem(`markly_modal_h_${modalId}`);
-      localStorage.removeItem(`markly_modal_format_${modalId}`);
-    } catch { }
+    removeStorageKey(STORAGE_KEYS.modalWidth(modalId));
+    removeStorageKey(STORAGE_KEYS.modalHeight(modalId));
+    removeStorageKey(STORAGE_KEYS.modalFormat(modalId));
     if (typeof window !== "undefined") {
       setFormat(window.innerWidth >= 1024 ? "horizontal" : "vertical");
     }
-  };
+  }, [modalId]);
 
   // Drag Resizing State
   const [isResizing, setIsResizing] = React.useState<ModalResizeDirection | null>(null);
@@ -121,18 +121,21 @@ export function useResizableModal({
   const effectiveWidth = customWidth ?? currentDefaultWidth;
   const effectiveHeight = customHeight ?? currentDefaultHeight;
 
-  const startResize = (type: ModalResizeDirection, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsResizing(type);
+  const startResize = React.useCallback(
+    (type: ModalResizeDirection, e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setIsResizing(type);
 
-    dragRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      startWidth: effectiveWidth,
-      startHeight: effectiveHeight,
-    };
-  };
+      dragRef.current = {
+        startX: e.clientX,
+        startY: e.clientY,
+        startWidth: effectiveWidth,
+        startHeight: effectiveHeight,
+      };
+    },
+    [effectiveHeight, effectiveWidth]
+  );
 
   React.useEffect(() => {
     if (!isResizing) return;
@@ -184,20 +187,15 @@ export function useResizableModal({
 
     const handleMouseUp = () => {
       setIsResizing(null);
-      // Persist to localStorage
       setCustomWidth((w) => {
         if (w !== null) {
-          try {
-            localStorage.setItem(`markly_modal_w_${modalId}`, String(w));
-          } catch { }
+          setStorageNumber(STORAGE_KEYS.modalWidth(modalId), w);
         }
         return w;
       });
       setCustomHeight((h) => {
         if (h !== null) {
-          try {
-            localStorage.setItem(`markly_modal_h_${modalId}`, String(h));
-          } catch { }
+          setStorageNumber(STORAGE_KEYS.modalHeight(modalId), h);
         }
         return h;
       });
@@ -246,7 +244,6 @@ export function ModalResizeHandles({
 }) {
   return (
     <>
-      {/* Right border drag handle (East) */}
       <div
         onMouseDown={(e) => onStartResize("right", e)}
         title="Drag right border to resize width"
@@ -255,7 +252,6 @@ export function ModalResizeHandles({
         <div className="w-1 h-12 rounded-full bg-primary/0 group-hover/edge:bg-primary transition-colors shadow-xs" />
       </div>
 
-      {/* Left border drag handle (West) */}
       <div
         onMouseDown={(e) => onStartResize("left", e)}
         title="Drag left border to resize width"
@@ -264,7 +260,6 @@ export function ModalResizeHandles({
         <div className="w-1 h-12 rounded-full bg-primary/0 group-hover/edge:bg-primary transition-colors shadow-xs" />
       </div>
 
-      {/* Bottom border drag handle (South) */}
       <div
         onMouseDown={(e) => onStartResize("bottom", e)}
         title="Drag bottom border to resize height"
@@ -273,7 +268,6 @@ export function ModalResizeHandles({
         <div className="h-1 w-16 rounded-full bg-primary/0 group-hover/edge:bg-primary transition-colors shadow-xs" />
       </div>
 
-      {/* Top border drag handle (North) */}
       <div
         onMouseDown={(e) => onStartResize("top", e)}
         title="Drag top border to resize height"
@@ -282,7 +276,6 @@ export function ModalResizeHandles({
         <div className="h-1 w-16 rounded-full bg-primary/0 group-hover/edge:bg-primary transition-colors shadow-xs" />
       </div>
 
-      {/* Bottom-right corner drag handle (South-East) */}
       <div
         onMouseDown={(e) => onStartResize("bottom-right", e)}
         title="Drag bottom-right corner to freely resize width and height"
@@ -298,7 +291,6 @@ export function ModalResizeHandles({
         </svg>
       </div>
 
-      {/* Bottom-left corner drag handle (South-West) */}
       <div
         onMouseDown={(e) => onStartResize("bottom-left", e)}
         title="Drag bottom-left corner to freely resize width and height"
@@ -314,7 +306,6 @@ export function ModalResizeHandles({
         </svg>
       </div>
 
-      {/* Top-right corner drag handle (North-East) */}
       <div
         onMouseDown={(e) => onStartResize("top-right", e)}
         title="Drag top-right corner to freely resize width and height"
@@ -330,7 +321,6 @@ export function ModalResizeHandles({
         </svg>
       </div>
 
-      {/* Top-left corner drag handle (North-West) */}
       <div
         onMouseDown={(e) => onStartResize("top-left", e)}
         title="Drag top-left corner to freely resize width and height"

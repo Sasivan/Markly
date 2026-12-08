@@ -1,13 +1,9 @@
 "use client";
 
 import * as React from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { ResizableDialog } from "@/components/ui/resizable-dialog";
+import { DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ModalFormatControls } from "@/components/ui/modal-format-controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UniversalColorPicker } from "@/components/ui/universal-color-picker";
@@ -31,8 +27,6 @@ import {
   ArrowRight,
   RotateCcw,
 } from "lucide-react";
-import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
-import { ModalFormatControls } from "@/components/ui/modal-format-controls";
 import type { Folder, FolderTreeNode } from "@/server/db/schema";
 
 interface EditCollectionModalProps {
@@ -68,22 +62,6 @@ export function EditCollectionModal({
   onCopyFolder,
   onDeleteFolder,
 }: EditCollectionModalProps) {
-  const {
-    format,
-    toggleFormat,
-    modalStyle,
-    hasCustomSize,
-    handleRestoreDefaults,
-    startResize,
-  } = useResizableModal({
-    modalId: "edit_collection",
-    defaultVerticalWidth: 500,
-    defaultHorizontalWidth: 620,
-    defaultVerticalHeight: 520,
-    defaultHorizontalHeight: 520,
-    minWidth: 400,
-    minHeight: 400,
-  });
 
   const [name, setName] = React.useState("");
   const [selectedIcon, setSelectedIcon] = React.useState("folder");
@@ -100,7 +78,7 @@ export function EditCollectionModal({
       setName(folder.name);
       setSelectedIcon(folder.icon || (isPermanent ? "inbox" : "folder"));
       setSelectedColor(folder.color || (isPermanent ? DEFAULT_UNSORTED_COLOR : DEFAULT_FOLDER_COLOR));
-      const p = folder.parentId ?? (folder as any).parent_id ?? null;
+      const p = folder.parentId ?? (folder as Folder & { parent_id?: string | null }).parent_id ?? null;
       setParentId(p);
     }
   }, [folder, isPermanent, open]);
@@ -114,7 +92,7 @@ export function EditCollectionModal({
     const getDescendants = (pId: string) => {
       descendantIds.add(pId);
       folders
-        .filter((f) => (f.parentId ?? (f as any).parent_id) === pId)
+        .filter((f) => (f.parentId ?? (f as Folder & { parent_id?: string | null }).parent_id) === pId)
         .forEach((kid) => {
           if (!descendantIds.has(kid.id)) {
             getDescendants(kid.id);
@@ -152,13 +130,20 @@ export function EditCollectionModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        style={modalStyle}
-        className="relative sm:max-w-none max-w-[95vw] p-6 max-h-[92vh] overflow-y-auto rounded-xl border border-border bg-card shadow-overlay"
-      >
-        <ModalResizeHandles onStartResize={startResize} />
-
+    <ResizableDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      modalId="edit_collection"
+      defaultVerticalWidth={500}
+      defaultHorizontalWidth={620}
+      defaultVerticalHeight={520}
+      defaultHorizontalHeight={520}
+      minWidth={400}
+      minHeight={400}
+      contentClassName="sm:max-w-none p-6 max-h-[92vh]"
+    >
+      {({ format, toggleFormat, hasCustomSize, handleRestoreDefaults }) => (
+        <>
         <DialogHeader className="space-y-1">
           <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -326,7 +311,8 @@ export function EditCollectionModal({
             </Button>
           </div>
         </form>
-      </DialogContent>
-    </Dialog>
+        </>
+      )}
+    </ResizableDialog>
   );
 }

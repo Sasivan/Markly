@@ -4,6 +4,7 @@ import * as React from "react";
 import { Folder as FolderIcon, X, Search, Check, FolderInput, Home, ChevronRight, ChevronDown } from "lucide-react";
 import type { Folder, FolderTreeNode } from "@/server/db/schema";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
+import { getFolderParentId } from "@/components/workspace/workspace-types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -40,7 +41,7 @@ export function MoveFolderModal({
   // Initialize selected parent whenever folder changes
   React.useEffect(() => {
     if (folder) {
-      setSelectedParentId(folder.parentId ?? (folder as any).parent_id ?? null);
+      setSelectedParentId(getFolderParentId(folder));
       setSearchQuery("");
       // Expand all nodes by default
       const allIds = new Set<string>();
@@ -62,7 +63,7 @@ export function MoveFolderModal({
   forbiddenIds.add(folder.id);
   const markDescendants = (parentId: string) => {
     for (const f of folders) {
-      const pid = f.parentId ?? (f as any).parent_id ?? null;
+      const pid = getFolderParentId(f);
       if (pid === parentId && !forbiddenIds.has(f.id)) {
         forbiddenIds.add(f.id);
         markDescendants(f.id);
@@ -83,7 +84,7 @@ export function MoveFolderModal({
 
   const handleConfirm = async () => {
     if (!folder) return;
-    const currentPid = folder.parentId ?? (folder as any).parent_id ?? null;
+    const currentPid = getFolderParentId(folder);
     if (selectedParentId === currentPid) {
       onClose();
       return;

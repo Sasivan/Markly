@@ -1,16 +1,10 @@
 "use client";
 
 import * as React from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import { Keyboard, ArrowDown, ArrowUp, CornerDownLeft } from "lucide-react";
+import { ResizableDialog } from "@/components/ui/resizable-dialog";
+import { DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { ModalFormatControls } from "@/components/ui/modal-format-controls";
-import { useResizableModal } from "@/lib/use-resizable-modal";
+import { Keyboard } from "lucide-react";
 
 interface KeyboardShortcutsModalProps {
   open: boolean;
@@ -75,29 +69,21 @@ export function KeyboardShortcutsModal({
   open,
   onOpenChange,
 }: KeyboardShortcutsModalProps) {
-  const {
-    format,
-    toggleFormat,
-    modalStyle,
-    hasCustomSize,
-    handleRestoreDefaults,
-    startResize,
-  } = useResizableModal({
-    modalId: "keyboard_shortcuts_modal",
-    defaultVerticalWidth: 680,
-    defaultHorizontalWidth: 840,
-    defaultVerticalHeight: 560,
-    defaultHorizontalHeight: 520,
-    minWidth: 480,
-    minHeight: 380,
-  });
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        style={modalStyle}
-        className="bg-card border border-border p-5 shadow-raised max-h-[92vh] overflow-y-auto flex flex-col justify-between transition-none duration-0 select-none relative"
-      >
+    <ResizableDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      modalId="keyboard_shortcuts_modal"
+      defaultVerticalWidth={680}
+      defaultHorizontalWidth={840}
+      defaultVerticalHeight={560}
+      defaultHorizontalHeight={520}
+      minWidth={480}
+      minHeight={380}
+      contentClassName="shadow-raised max-h-[92vh] flex flex-col justify-between transition-none duration-0 select-none"
+    >
+      {({ format, toggleFormat, hasCustomSize, handleRestoreDefaults }) => (
+        <>
         <DialogHeader className="space-y-1 pb-3 border-b border-border flex-shrink-0">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -154,17 +140,9 @@ export function KeyboardShortcutsModal({
           <span>Tip: Press <kbd className="px-1.5 py-0.5 rounded bg-secondary border border-border font-mono text-2xs text-foreground">Esc</kbd> anytime to dismiss this dialog.</span>
           <span className="font-mono text-2xs">Markly Power Navigation</span>
         </div>
-
-        {/* Resizer Handle */}
-        <div
-          onMouseDown={(e) => startResize("corner", e)}
-          className="absolute bottom-1 right-1 w-4 h-4 cursor-se-resize flex items-center justify-center text-muted-foreground/40 hover:text-foreground select-none z-50 text-3xs"
-          title="Drag to resize dialog"
-        >
-          ⋰
-        </div>
-      </DialogContent>
-    </Dialog>
+        </>
+      )}
+    </ResizableDialog>
   );
 }
 

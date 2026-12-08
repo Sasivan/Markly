@@ -1,13 +1,10 @@
 "use client";
 
 import * as React from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { ResizableDialog } from "@/components/ui/resizable-dialog";
+import { DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ModalFormatControls } from "@/components/ui/modal-format-controls";
+import { STORAGE_KEYS, getStorageJSON, setStorageJSON } from "@/lib/storage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -19,8 +16,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { GitBranch, Plus, Trash2, Check, Sparkles, Folder as FolderIcon, RotateCcw } from "lucide-react";
-import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
-import { ModalFormatControls } from "@/components/ui/modal-format-controls";
 import { UniversalFolderSelect } from "@/components/ui/universal-folder-select";
 import type { Folder } from "@/server/db/schema";
 
@@ -47,25 +42,11 @@ export const DEFAULT_ROUTING_RULES: Omit<FolderRoutingRule, "folderId">[] = [
 ];
 
 export function getSavedRoutingRules(): FolderRoutingRule[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const saved = localStorage.getItem("markly_folder_routing_rules");
-    if (saved) {
-      return JSON.parse(saved);
-    }
-  } catch {
-    // ignore
-  }
-  return [];
+  return getStorageJSON<FolderRoutingRule[]>(STORAGE_KEYS.folderRoutingRules, []);
 }
 
 export function saveRoutingRules(rules: FolderRoutingRule[]) {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem("markly_folder_routing_rules", JSON.stringify(rules));
-  } catch {
-    // ignore
-  }
+  setStorageJSON(STORAGE_KEYS.folderRoutingRules, rules);
 }
 
 export function matchFolderRule(
@@ -99,23 +80,6 @@ export function FolderRoutingModal({
   onOpenChange,
   folders,
 }: FolderRoutingModalProps) {
-  const {
-    format,
-    toggleFormat,
-    modalStyle,
-    hasCustomSize,
-    handleRestoreDefaults,
-    startResize,
-  } = useResizableModal({
-    modalId: "folder_routing",
-    defaultVerticalWidth: 480,
-    defaultHorizontalWidth: 540,
-    defaultVerticalHeight: 520,
-    defaultHorizontalHeight: 520,
-    minWidth: 380,
-    minHeight: 400,
-  });
-
   const [rules, setRules] = React.useState<FolderRoutingRule[]>([]);
   const [patternInput, setPatternInput] = React.useState("");
   const [ruleType, setRuleType] = React.useState<"domain" | "keyword">("domain");
@@ -161,13 +125,20 @@ export function FolderRoutingModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        style={modalStyle}
-        className="relative max-w-[95vw] bg-card border border-border p-5 shadow-overlay max-h-[92vh] overflow-y-auto rounded-xl"
-      >
-        <ModalResizeHandles onStartResize={startResize} />
-
+    <ResizableDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      modalId="folder_routing"
+      defaultVerticalWidth={480}
+      defaultHorizontalWidth={540}
+      defaultVerticalHeight={520}
+      defaultHorizontalHeight={520}
+      minWidth={380}
+      minHeight={400}
+      contentClassName="max-h-[92vh]"
+    >
+      {({ format, toggleFormat, hasCustomSize, handleRestoreDefaults }) => (
+        <>
         <DialogHeader className="space-y-1 pb-3 border-b border-border">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -303,8 +274,9 @@ export function FolderRoutingModal({
             Done
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+        </>
+      )}
+    </ResizableDialog>
   );
 }
 

@@ -1,33 +1,21 @@
 import type { HomeWidgetConfig } from "@/components/home/home-layout-modal";
-import { safeParseStoredWidgets, MAX_CUSTOM_WIDGETS, MAX_VIZ_CONFIG_BYTES } from "./schema";
+import { STORAGE_KEYS, getStorageJSON, setStorageJSON } from "@/lib/storage";
+import { safeParseStoredWidgets } from "./schema";
 
 export interface WidgetStore {
   loadWidgets(): Promise<HomeWidgetConfig[]>;
   saveWidgets(widgets: HomeWidgetConfig[]): Promise<void>;
 }
 
-const STORAGE_KEY = "markly_home_widgets";
-
-/**
- * LocalStorage implementation of WidgetStore
- */
 export class LocalStorageWidgetStore implements WidgetStore {
   async loadWidgets(): Promise<HomeWidgetConfig[]> {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (!saved) return [];
-      const parsed = JSON.parse(saved);
-      return safeParseStoredWidgets(parsed) as HomeWidgetConfig[];
-    } catch {
-      return [];
-    }
+    const parsed = getStorageJSON<unknown[]>(STORAGE_KEYS.homeWidgets, []);
+    return safeParseStoredWidgets(parsed) as HomeWidgetConfig[];
   }
 
   async saveWidgets(widgets: HomeWidgetConfig[]): Promise<void> {
-    if (typeof window === "undefined") return;
     const sanitized = safeParseStoredWidgets(widgets) as HomeWidgetConfig[];
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitized));
+    setStorageJSON(STORAGE_KEYS.homeWidgets, sanitized);
   }
 }
 

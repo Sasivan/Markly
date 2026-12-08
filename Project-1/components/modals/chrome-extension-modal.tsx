@@ -2,13 +2,10 @@
 
 import * as React from "react";
 import JSZip from "jszip";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { ResizableDialog } from "@/components/ui/resizable-dialog";
+import { DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ModalFormatControls } from "@/components/ui/modal-format-controls";
+import { clientLog } from "@/lib/logger";
 import { Button } from "@/components/ui/button";
 import {
   Puzzle,
@@ -23,8 +20,6 @@ import {
   Copy,
   Check,
 } from "lucide-react";
-import { ModalFormatControls } from "@/components/ui/modal-format-controls";
-import { useResizableModal } from "@/lib/use-resizable-modal";
 import { extensionApi } from "@/lib/api";
 
 interface ChromeExtensionModalProps {
@@ -38,23 +33,6 @@ export function ChromeExtensionModal({
 }: ChromeExtensionModalProps) {
   const [downloading, setDownloading] = React.useState(false);
   const [copiedLink, setCopiedLink] = React.useState(false);
-
-  const {
-    format,
-    toggleFormat,
-    modalStyle,
-    hasCustomSize,
-    handleRestoreDefaults,
-    startResize,
-  } = useResizableModal({
-    modalId: "chrome_extension_modal",
-    defaultVerticalWidth: 620,
-    defaultHorizontalWidth: 780,
-    defaultVerticalHeight: 600,
-    defaultHorizontalHeight: 520,
-    minWidth: 460,
-    minHeight: 400,
-  });
 
   const handleDownload = async () => {
     setDownloading(true);
@@ -75,7 +53,7 @@ export function ChromeExtensionModal({
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch (err) {
-      console.error("Failed to generate extension zip:", err);
+      clientLog.error("Failed to generate extension zip", err);
     } finally {
       setDownloading(false);
     }
@@ -90,11 +68,20 @@ export function ChromeExtensionModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        style={modalStyle}
-        className="p-6 max-h-[92vh] overflow-y-auto flex flex-col justify-between transition-none duration-0 select-none relative"
-      >
+    <ResizableDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      modalId="chrome_extension_modal"
+      defaultVerticalWidth={620}
+      defaultHorizontalWidth={780}
+      defaultVerticalHeight={600}
+      defaultHorizontalHeight={520}
+      minWidth={460}
+      minHeight={400}
+      contentClassName="p-6 max-h-[92vh] flex flex-col justify-between transition-none duration-0 select-none"
+    >
+      {({ format, toggleFormat, hasCustomSize, handleRestoreDefaults }) => (
+        <>
         <DialogHeader className="flex-shrink-0">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -221,17 +208,9 @@ export function ChromeExtensionModal({
             </div>
           </div>
         </div>
-
-        {/* Resizer Handle */}
-        <div
-          onMouseDown={(e) => startResize("corner", e)}
-          className="absolute bottom-1 right-1 w-4 h-4 cursor-se-resize flex items-center justify-center text-muted-foreground/40 hover:text-foreground select-none z-50 text-3xs"
-          title="Drag to resize dialog"
-        >
-          ⋰
-        </div>
-      </DialogContent>
-    </Dialog>
+        </>
+      )}
+    </ResizableDialog>
   );
 }
 

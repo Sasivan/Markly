@@ -6,7 +6,18 @@
 
 import type { VisualBoxSnapshot, TabDestinationTarget, ApplyResult } from "../types";
 import { RemoteWidgetStore } from "@/lib/viz/store";
-import type { HomeWidgetConfig } from "@/components/home/home-layout-modal";
+import type { HomeWidgetConfig, WidgetColSpan } from "@/components/home/home-layout-modal";
+import { STORAGE_KEYS, getStorageJSON, setStorageJSON } from "@/lib/storage";
+
+interface FolderTabVisualItem extends VisualBoxSnapshot {
+  id: string;
+}
+
+interface FolderTabEntry {
+  id: string;
+  label: string;
+  visuals: FolderTabVisualItem[];
+}
 
 export class VisualBoxPresetAdapter {
   private static widgetStore = new RemoteWidgetStore();
@@ -27,7 +38,7 @@ export class VisualBoxPresetAdapter {
         label: box.title,
         visible: true,
         span: box.colSpan === 12 ? "2" : "1",
-        colSpan: (box.colSpan as any) || 12,
+        colSpan: (box.colSpan as WidgetColSpan | undefined) || 12,
         rowSpan: box.rowSpan || 2,
         kind: box.kind.startsWith("studio_") ? "studio" : "custom",
         category: box.category,
@@ -39,12 +50,9 @@ export class VisualBoxPresetAdapter {
         intelConfig: box.intelConfig,
       };
 
-      let nextWidgets: HomeWidgetConfig[];
-      if (replaceTargetId) {
-        nextWidgets = existingWidgets.map((w) => (w.id === replaceTargetId ? newWidget : w));
-      } else {
-        nextWidgets = [newWidget, ...existingWidgets.filter((w) => w.id !== generatedId)];
-      }
+      const nextWidgets = replaceTargetId
+        ? existingWidgets.map((w) => (w.id === replaceTargetId ? newWidget : w))
+        : [newWidget, ...existingWidgets.filter((w) => w.id !== generatedId)];
 
       await this.widgetStore.saveWidgets(nextWidgets);
 
@@ -58,10 +66,10 @@ export class VisualBoxPresetAdapter {
         affectedCount: 1,
         details: { target: "home", id: generatedId },
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         success: false,
-        error: err?.message || "Failed to insert visual box into Homepage",
+        error: err instanceof Error ? err.message : "Failed to insert visual box into Homepage",
       };
     }
   }
@@ -86,22 +94,17 @@ export class VisualBoxPresetAdapter {
     }
 
     const storageKey =
-      targetScope === "custom"
-        ? `markly_folder_tabs_${targetFolderId}`
-        : "markly_universal_folder_tabs";
+      targetScope === "custom" && targetFolderId
+        ? STORAGE_KEYS.folderTabs(targetFolderId)
+        : STORAGE_KEYS.universalFolderTabs;
 
-    let tabs: any[] = [];
-    try {
-      const raw = window.localStorage.getItem(storageKey);
-      if (raw) tabs = JSON.parse(raw);
-      if (!Array.isArray(tabs) || tabs.length === 0) {
-        tabs = [{ id: "tab_default", label: "Overview", visuals: [] }];
-      }
-    } catch {
-      tabs = [{ id: "tab_default", label: "Overview", visuals: [] }];
-    }
+    const rawTabs = getStorageJSON<FolderTabEntry[]>(storageKey, []);
+    const tabs: FolderTabEntry[] =
+      Array.isArray(rawTabs) && rawTabs.length > 0
+        ? rawTabs
+        : [{ id: "tab_default", label: "Overview", visuals: [] }];
 
-    const boxToInsert = {
+    const boxToInsert: FolderTabVisualItem = {
       id: replaceVisualId || `viz_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       title: box.title,
       kind: box.kind,
@@ -125,7 +128,7 @@ export class VisualBoxPresetAdapter {
         visuals: [boxToInsert],
       });
     } else {
-      let targetTabId = tabTarget.mode === "existing" ? tabTarget.tabId : tabs[0]?.id;
+      const targetTabId = tabTarget.mode === "existing" ? tabTarget.tabId : tabs[0]?.id;
       if (!targetTabId) {
         return { success: false, error: "No target tab available in destination." };
       }
@@ -140,16 +143,15 @@ export class VisualBoxPresetAdapter {
 
       const existingVisuals = tabs[targetIdx].visuals || [];
       if (replaceVisualId) {
-        tabs[targetIdx].visuals = existingVisuals.map((v: any) =>
+        tabs[targetIdx].visuals = existingVisuals.map((v) =>
           v.id === replaceVisualId ? boxToInsert : v
         );
       } else {
-        tabs[targetIdx].visuals = [boxToInsert, ...existingVisuals.filter((v: any) => v.id !== boxToInsert.id)];
+        tabs[targetIdx].visuals = [boxToInsert, ...existingVisuals.filter((v) => v.id !== boxToInsert.id)];
       }
     }
 
-    // Persist STRICTLY to chosen scope
-    window.localStorage.setItem(storageKey, JSON.stringify(tabs));
+    setStorageJSON(storageKey, tabs);
 
     if (targetScope === "custom" && targetFolderId) {
       window.dispatchEvent(

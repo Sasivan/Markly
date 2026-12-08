@@ -4,6 +4,7 @@ import * as React from "react";
 import { ChevronRight, ChevronDown, MoreHorizontal, Plus, Edit2, Palette, Copy, Trash2, GripVertical, FolderInput, Share2 } from "lucide-react";
 import type { FolderTreeNode } from "@/server/db/schema";
 import { bookmarksApi } from "@/lib/api";
+import { clientLog } from "@/lib/logger";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import {
   DropdownMenu,
@@ -151,7 +152,7 @@ export function FolderTreeNodeComponent({
           }
         }
       } catch (err) {
-        console.error("Failed to move bookmarks via drag and drop:", err);
+        clientLog.error("Failed to move bookmarks via drag and drop:", err);
       }
       return;
     }

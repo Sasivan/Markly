@@ -109,11 +109,11 @@ export function VizChart({
 
   // Safe color accent & dynamic active palette
   const singleAccent = config.displayOptions?.colorAccent || VIZ_PALETTE[0];
+  const gradientPreset = (config.displayOptions as { gradientPreset?: string } | undefined)?.gradientPreset;
   const activePalette = React.useMemo(() => {
     const accent = config.displayOptions?.colorAccent;
-    const gradId = (config.displayOptions as any)?.gradientPreset;
-    if (gradId) {
-      const grad = VIZ_GRADIENTS.find((g) => g.id === gradId);
+    if (gradientPreset) {
+      const grad = VIZ_GRADIENTS.find((g) => g.id === gradientPreset);
       if (grad) {
         return [grad.from, grad.to, ...VIZ_PALETTE.slice(2)];
       }
@@ -122,7 +122,7 @@ export function VizChart({
       return [accent, ...VIZ_PALETTE.filter((c) => c !== accent)];
     }
     return VIZ_PALETTE;
-  }, [config.displayOptions?.colorAccent, (config.displayOptions as any)?.gradientPreset]);
+  }, [config.displayOptions?.colorAccent, gradientPreset]);
 
   // Aria summary for accessibility
   const ariaSummary = React.useMemo(() => {
@@ -164,8 +164,20 @@ export function VizChart({
     );
   }
 
+  interface ChartTooltipPayloadItem {
+    value?: number | string | ReadonlyArray<number | string>;
+    name?: string | number;
+    color?: string;
+    payload?: { dimension?: string };
+  }
+  interface ChartTooltipProps {
+    active?: boolean;
+    payload?: ReadonlyArray<ChartTooltipPayloadItem>;
+    label?: string | number;
+  }
+
   // Custom quiet, high-contrast tooltip
-  const CustomTooltip = ({ active, payload, label }: any) => {
+  const CustomTooltip = ({ active, payload, label }: ChartTooltipProps) => {
     if (!active || !payload || !payload.length) return null;
     const p = payload[0];
     const row = queryResult.rows.find((r) => r.dimension === (label || p.payload?.dimension));
@@ -360,7 +372,10 @@ export function VizChart({
                 innerRadius={effectiveHeight * 0.22}
                 outerRadius={effectiveHeight * 0.38}
                 paddingAngle={2}
-                onClick={(entry: any) => handleItemClick(entry.dimension)}
+                onClick={(entry) => {
+                  const dim = (entry as { dimension?: string } | undefined)?.dimension;
+                  if (dim) handleItemClick(dim);
+                }}
                 cursor="pointer"
               >
                 {queryResult.rows.slice(0, 8).map((entry, index) => (
@@ -414,7 +429,10 @@ export function VizChart({
                 dataKey="value"
                 fill={singleAccent}
                 radius={[0, 4, 4, 0]}
-                onClick={(data: any) => handleItemClick(data.dimension)}
+                onClick={(data) => {
+                  const dim = (data as { dimension?: string } | undefined)?.dimension;
+                  if (dim) handleItemClick(dim);
+                }}
                 cursor="pointer"
                 className="hover:opacity-85 transition-opacity"
               >
@@ -456,12 +474,12 @@ export function VizChart({
                 axisLine={false}
               />
               <Tooltip
-                content={({ active, payload, label }: any) => {
+                content={({ active, payload, label }: ChartTooltipProps) => {
                   if (!active || !payload) return null;
                   return (
                     <div className="rounded-lg border border-border bg-card p-2 text-xs shadow-surface space-y-1 font-mono">
                       <div className="font-semibold text-foreground">{label}</div>
-                      {payload.map((entry: any, i: number) => (
+                      {payload.map((entry, i) => (
                         <div key={i} className="flex items-center justify-between gap-3 text-2xs">
                           <span style={{ color: entry.color }}>{entry.name}:</span>
                           <span className="font-semibold text-foreground tabular-nums">{entry.value}</span>
@@ -581,7 +599,10 @@ export function VizChart({
                 dataKey="value"
                 fill={singleAccent}
                 radius={[4, 4, 0, 0]}
-                onClick={(data: any) => handleItemClick(data.dimension)}
+                onClick={(data) => {
+                  const dim = (data as { dimension?: string } | undefined)?.dimension;
+                  if (dim) handleItemClick(dim);
+                }}
                 cursor="pointer"
                 className="hover:opacity-85 transition-opacity"
               />

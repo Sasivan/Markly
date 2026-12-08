@@ -64,8 +64,8 @@ export interface ComputedPlotRow {
   group: string;
   value: number;
   count: number;
-  x: any;
-  y: any;
+  x: string | number | Date;
+  y: string | number | Date;
   z?: string;
   timestamp?: number;
 }
@@ -219,7 +219,9 @@ export function computePlotData(
       }
       case "tag": {
         if (!b.tags || b.tags.length === 0) return ["Untagged"];
-        return b.tags.map((t: any) => (typeof t === "string" ? t.trim() : (t?.name || "").trim())).filter(Boolean);
+        return b.tags
+          .map((t: string | { name?: string }) => (typeof t === "string" ? t.trim() : (t?.name || "").trim()))
+          .filter(Boolean);
       }
       case "hasNotes":
         return [b.notes && b.notes.trim().length > 0 ? "With Notes" : "No Notes"];

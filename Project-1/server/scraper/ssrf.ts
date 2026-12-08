@@ -91,8 +91,9 @@ export async function validateHostForSSRF(hostname: string): Promise<string[]> {
   let addresses: Array<{ address: string; family: number }> = [];
   try {
     addresses = await dns.lookup(hostname, { all: true });
-  } catch (err: any) {
-    throw new Error(`SSRF Guard: DNS lookup failed for '${hostname}': ${err.message}`);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    throw new Error(`SSRF Guard: DNS lookup failed for '${hostname}': ${message}`);
   }
 
   if (!addresses || addresses.length === 0) {

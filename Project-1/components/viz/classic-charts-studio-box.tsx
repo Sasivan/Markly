@@ -13,6 +13,8 @@ import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { VizChart, type VizChartProps } from "./viz-chart";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { STUDIO_ACCENTS } from "@/lib/theme/palettes";
+import { clientLog } from "@/lib/logger";
+import { addStudioVisualToFolder, pinStudioVisualToHome } from "./studio-destination-helpers";
 import type { BookmarkWithDetails, Folder as FolderType } from "@/server/db/schema";
 import type { WidgetColSpan } from "@/components/home/home-layout-modal";
 import type { VizChartType, VizDimension, VizMeasure, VizConfig } from "@/lib/viz";
@@ -111,10 +113,19 @@ export function ClassicChartsStudioBox({
   }, [chartType]);
 
   const currentConfig: VizConfig = React.useMemo(() => {
-    const filters: any = {};
+    const filters: VizConfig["filters"] = {};
     if (filterFolderId !== "all") filters.folderId = filterFolderId;
     if (filterOnlyFavorites) filters.favorite = true;
     if (filterOnlyAlive) filters.status = ["alive"];
+
+    const resolvedSplitBy: VizConfig["splitBy"] =
+      splitBy === "none"
+        ? undefined
+        : splitBy === "folder"
+          ? "folder_top"
+          : splitBy === "is_favorite"
+            ? "favorite"
+            : (splitBy as NonNullable<VizConfig["splitBy"]>);
 
     return {
       version: 1,
@@ -122,7 +133,7 @@ export function ClassicChartsStudioBox({
       title: `${activeMeta.label}`,
       chartType: mapToVizChartType(chartType),
       dimension,
-      splitBy: splitBy === "none" ? undefined : (splitBy as any),
+      splitBy: resolvedSplitBy,
       measure,
       filters,
       sort: { by: "measure", direction: sortOrder },
@@ -180,12 +191,8 @@ export function ClassicChartsStudioBox({
       });
     } else {
       try {
-        const stored = localStorage.getItem("markly_home_widgets");
-        let list = stored ? JSON.parse(stored) : [];
-        if (!Array.isArray(list)) list = [];
-        const newId = `custom:chart_${Date.now()}`;
-        list.unshift({
-          id: newId,
+        pinStudioVisualToHome({
+          id: `custom:chart_${Date.now()}`,
           label: activeMeta.label,
           visible: true,
           kind: "custom",
@@ -195,11 +202,8 @@ export function ClassicChartsStudioBox({
           rowSpan: 2,
           chartConfig: currentConfig,
         });
-        localStorage.setItem("markly_home_widgets", JSON.stringify(list));
-        window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
-        window.dispatchEvent(new CustomEvent("markly-home-widgets-updated"));
       } catch (e) {
-        console.error(e);
+        clientLog.error("Pin classic chart error:", e);
       }
     }
     setSavedPresetMsg("Pinned to Dashboard Home!");
@@ -209,10 +213,7 @@ export function ClassicChartsStudioBox({
   const handleConfirmAddToFolder = () => {
     if (!selectedFolderId) return;
     try {
-      const storageKey = `markly_folder_visuals_${selectedFolderId}`;
-      const stored = localStorage.getItem(storageKey);
-      const list = stored ? JSON.parse(stored) : [];
-      list.push({
+      addStudioVisualToFolder(selectedFolderId, {
         id: `folder_chart_${Date.now()}`,
         title: activeMeta.label,
         kind: "chart",
@@ -220,28 +221,6 @@ export function ClassicChartsStudioBox({
         rowSpan: 2,
         chartConfig: currentConfig,
       });
-      localStorage.setItem(storageKey, JSON.stringify(list));
-
-      const tabsKey = `markly_folder_tabs_${selectedFolderId}`;
-      const rawTabs = localStorage.getItem(tabsKey);
-      let tabs = rawTabs ? JSON.parse(rawTabs) : [];
-      if (!Array.isArray(tabs) || tabs.length === 0) {
-        tabs = [{ id: "tab_default", label: "Overview", visuals: [] }];
-      }
-      tabs[0].visuals = tabs[0].visuals || [];
-      tabs[0].visuals.push({
-        id: `folder_chart_${Date.now()}`,
-        title: activeMeta.label,
-        kind: "chart",
-        colSpan: 12,
-        rowSpan: 2,
-        chartConfig: currentConfig,
-      });
-      localStorage.setItem(tabsKey, JSON.stringify(tabs));
-
-      window.dispatchEvent(new CustomEvent("markly-folder-visuals-updated", { detail: { folderId: selectedFolderId } }));
-      window.dispatchEvent(new CustomEvent("markly-universal-tabs-updated", { detail: tabs }));
-      window.dispatchEvent(new CustomEvent("markly-workspace-updated"));
       setFolderModalOpen(false);
       setSavedPresetMsg(`Added to ${folders.find((f) => f.id === selectedFolderId)?.name || "Folder"}!`);
       setTimeout(() => setSavedPresetMsg(null), 3000);

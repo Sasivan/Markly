@@ -4,6 +4,7 @@ import * as React from "react";
 import { ChevronRight, Folder as FolderIcon, Layers, Star, Clock, Inbox, Archive, Compass, User, Trash2, Search, Globe, FolderTree, Share2, Sparkles, BarChart3 } from "lucide-react";
 import type { Folder } from "@/server/db/schema";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
+import { getFolderParentId } from "@/components/workspace/workspace-types";
 
 interface BreadcrumbsProps {
   activeFolderId: string | null;
@@ -41,7 +42,7 @@ export function Breadcrumbs({
       const found = folders.find((f) => f.id === currentId);
       if (found) {
         path.unshift(found);
-        currentId = found.parentId ?? (found as any).parent_id ?? null;
+        currentId = getFolderParentId(found);
       } else {
         break;
       }

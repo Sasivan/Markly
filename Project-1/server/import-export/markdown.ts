@@ -72,8 +72,34 @@ export function exportToObsidianCanvas(bookmarks: BookmarkWithDetails[], folders
     folderMap.set(f.id, f.name);
   }
 
-  const nodes: any[] = [];
-  const edges: any[] = [];
+  interface CanvasGroupNode {
+    id: string;
+    type: "group";
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    label: string;
+  }
+  interface CanvasLinkNode {
+    id: string;
+    type: "link";
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    url: string;
+  }
+  interface CanvasEdge {
+    id: string;
+    fromNode: string;
+    fromSide: "bottom";
+    toNode: string;
+    toSide: "top";
+  }
+
+  const nodes: Array<CanvasGroupNode | CanvasLinkNode> = [];
+  const edges: CanvasEdge[] = [];
 
   const grouped = new Map<string, BookmarkWithDetails[]>();
   for (const bm of bookmarks) {

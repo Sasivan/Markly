@@ -6,7 +6,8 @@
 
 import type { HomeLayoutSnapshot, HomeWidgetSnapshot, ApplyResult } from "../types";
 import { RemoteWidgetStore } from "@/lib/viz/store";
-import type { HomeWidgetConfig } from "@/components/home/home-layout-modal";
+import type { HomeWidgetConfig, WidgetColSpan } from "@/components/home/home-layout-modal";
+import { STORAGE_KEYS, getStorageJSON, getStorageString, setStorageJSON, setStorageString } from "@/lib/storage";
 
 export class HomePresetAdapter {
   private static widgetStore = new RemoteWidgetStore();
@@ -18,19 +19,14 @@ export class HomePresetAdapter {
   public static async capture(): Promise<HomeLayoutSnapshot> {
     const rawWidgets = await this.widgetStore.loadWidgets();
 
-    let widgetViews: Record<string, string> = {};
-    let itemLimits: Record<string, string | number> = {};
-
-    if (typeof window !== "undefined") {
-      try {
-        const v = window.localStorage.getItem("markly_home_widget_views");
-        if (v) widgetViews = JSON.parse(v);
-      } catch {}
-      try {
-        const l = window.localStorage.getItem("markly_widget_item_limits");
-        if (l) itemLimits = JSON.parse(l);
-      } catch {}
-    }
+    const widgetViews =
+      typeof window !== "undefined"
+        ? getStorageJSON<Record<string, HomeWidgetSnapshot["viewMode"]>>(STORAGE_KEYS.homeWidgetViews, {})
+        : {};
+    const itemLimits =
+      typeof window !== "undefined"
+        ? getStorageJSON<Record<string, HomeWidgetSnapshot["itemLimit"]>>(STORAGE_KEYS.widgetItemLimits, {})
+        : {};
 
     const widgetsSnapshot: HomeWidgetSnapshot[] = rawWidgets.map((w: HomeWidgetConfig) => {
       let colSpan: number | undefined = w.colSpan;
@@ -38,14 +34,12 @@ export class HomePresetAdapter {
       let boxHeight: number | null | undefined = null;
 
       if (typeof window !== "undefined") {
-        try {
-          const cs = window.localStorage.getItem(`markly_box_colspan_${w.id}`);
-          if (cs) colSpan = parseInt(cs, 10);
-          const rs = window.localStorage.getItem(`markly_box_rowspan_${w.id}`);
-          if (rs) rowSpan = parseInt(rs, 10) as 1 | 2;
-          const h = window.localStorage.getItem(`markly_box_h_${w.id}`);
-          if (h) boxHeight = parseInt(h, 10);
-        } catch {}
+        const cs = getStorageString(STORAGE_KEYS.boxColSpan(w.id));
+        if (cs) colSpan = parseInt(cs, 10);
+        const rs = getStorageString(STORAGE_KEYS.boxRowSpan(w.id));
+        if (rs) rowSpan = parseInt(rs, 10) as 1 | 2;
+        const h = getStorageString(STORAGE_KEYS.boxHeight(w.id));
+        if (h) boxHeight = parseInt(h, 10);
       }
 
       return {
@@ -57,8 +51,8 @@ export class HomePresetAdapter {
         colSpan: colSpan || (w.span === "2" ? 12 : 6),
         rowSpan: rowSpan || 1,
         boxHeight,
-        itemLimit: (itemLimits[w.id] as any) || "auto",
-        viewMode: (widgetViews[w.id] as any) || "grid",
+        itemLimit: itemLimits[w.id] ?? "auto",
+        viewMode: widgetViews[w.id] ?? "grid",
         icon: w.icon,
         color: w.color,
         chartConfig: w.chartConfig,
@@ -102,11 +96,9 @@ export class HomePresetAdapter {
         if (s.itemLimit) itemLimits[s.id] = s.itemLimit;
 
         if (typeof window !== "undefined") {
-          try {
-            if (s.colSpan) window.localStorage.setItem(`markly_box_colspan_${s.id}`, String(s.colSpan));
-            if (s.rowSpan) window.localStorage.setItem(`markly_box_rowspan_${s.id}`, String(s.rowSpan));
-            if (s.boxHeight) window.localStorage.setItem(`markly_box_h_${s.id}`, String(s.boxHeight));
-          } catch {}
+          if (s.colSpan) setStorageString(STORAGE_KEYS.boxColSpan(s.id), String(s.colSpan));
+          if (s.rowSpan) setStorageString(STORAGE_KEYS.boxRowSpan(s.id), String(s.rowSpan));
+          if (s.boxHeight) setStorageString(STORAGE_KEYS.boxHeight(s.id), String(s.boxHeight));
         }
 
         return {
@@ -114,7 +106,7 @@ export class HomePresetAdapter {
           label: s.label,
           visible: s.visible !== false,
           span: s.colSpan === 12 ? "2" : "1",
-          colSpan: (s.colSpan as any) || 6,
+          colSpan: (s.colSpan as WidgetColSpan | undefined) || 6,
           rowSpan: s.rowSpan || 1,
           kind: s.kind || "builtin",
           category: s.category,
@@ -129,10 +121,8 @@ export class HomePresetAdapter {
       });
 
       if (typeof window !== "undefined") {
-        try {
-          window.localStorage.setItem("markly_home_widget_views", JSON.stringify(widgetViews));
-          window.localStorage.setItem("markly_widget_item_limits", JSON.stringify(itemLimits));
-        } catch {}
+        setStorageJSON(STORAGE_KEYS.homeWidgetViews, widgetViews);
+        setStorageJSON(STORAGE_KEYS.widgetItemLimits, itemLimits);
       }
 
       // Persist to RemoteWidgetStore (saves locally immediately, then syncs to Supabase)
@@ -147,10 +137,10 @@ export class HomePresetAdapter {
         success: true,
         affectedCount: restoredWidgets.length,
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         success: false,
-        error: err?.message || "Failed to restore homepage layout",
+        error: err instanceof Error ? err.message : "Failed to restore homepage layout",
       };
     }
   }

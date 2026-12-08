@@ -4,6 +4,7 @@ import * as React from "react";
 import { Folder as FolderIcon, X, Search, Check, Copy, Home, ChevronRight, ChevronDown, Loader2 } from "lucide-react";
 import type { Folder, FolderTreeNode } from "@/server/db/schema";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
+import { getFolderParentId } from "@/components/workspace/workspace-types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -40,7 +41,7 @@ export function CopyFolderModal({
 
   React.useEffect(() => {
     if (folder) {
-      const pid = folder.parentId ?? (folder as any).parent_id ?? null;
+      const pid = getFolderParentId(folder);
       setSelectedParentId(pid);
       setFolderName(`${folder.name} (Copy)`);
       setSearchQuery("");
@@ -63,7 +64,7 @@ export function CopyFolderModal({
   forbiddenIds.add(folder.id);
   const markDescendants = (parentId: string) => {
     for (const f of folders) {
-      const pid = f.parentId ?? (f as any).parent_id ?? null;
+      const pid = getFolderParentId(f);
       if (pid === parentId && !forbiddenIds.has(f.id)) {
         forbiddenIds.add(f.id);
         markDescendants(f.id);

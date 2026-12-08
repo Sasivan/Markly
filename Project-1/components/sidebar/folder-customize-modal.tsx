@@ -1,15 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ResizableDialog } from "@/components/ui/resizable-dialog";
+import { DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ModalFormatControls } from "@/components/ui/modal-format-controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UniversalIconPicker } from "@/components/ui/universal-icon-picker";
 import { UniversalColorPicker } from "@/components/ui/universal-color-picker";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import type { Folder } from "@/server/db/schema";
-import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
-import { ModalFormatControls } from "@/components/ui/modal-format-controls";
 import { DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
 
 interface FolderCustomizeModalProps {
@@ -29,22 +29,6 @@ export function FolderCustomizeModal({
   const [selectedIcon, setSelectedIcon] = React.useState("Folder");
   const [selectedColor, setSelectedColor] = React.useState<string>(DEFAULT_FOLDER_COLOR);
   const [saving, setSaving] = React.useState(false);
-
-  // Adaptive Resizable Modal state with custom width & height persisted
-  const {
-    format: modalFormat,
-    toggleFormat: toggleModalFormat,
-    modalStyle,
-    hasCustomSize,
-    handleRestoreDefaults,
-    startResize,
-  } = useResizableModal({
-    modalId: "folder_customize",
-    defaultVerticalWidth: 480,
-    defaultHorizontalWidth: 720,
-    defaultVerticalHeight: 380,
-    defaultHorizontalHeight: 360,
-  });
 
   React.useEffect(() => {
     if (folder) {
@@ -74,13 +58,18 @@ export function FolderCustomizeModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        style={modalStyle}
-        className="relative flex flex-col bg-card border-border p-5 text-foreground overflow-hidden max-w-[95vw] max-h-[92vh]"
-      >
-        <ModalResizeHandles onStartResize={startResize} />
-
+    <ResizableDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      modalId="folder_customize"
+      defaultVerticalWidth={480}
+      defaultHorizontalWidth={720}
+      defaultVerticalHeight={380}
+      defaultHorizontalHeight={360}
+      contentClassName="flex flex-col text-foreground overflow-hidden max-h-[92vh]"
+    >
+      {({ format: modalFormat, toggleFormat: toggleModalFormat, hasCustomSize, handleRestoreDefaults }) => (
+        <>
         <DialogHeader className="pb-3 border-b border-border/60">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -177,7 +166,8 @@ export function FolderCustomizeModal({
             </Button>
           </div>
         </form>
-      </DialogContent>
-    </Dialog>
+        </>
+      )}
+    </ResizableDialog>
   );
 }

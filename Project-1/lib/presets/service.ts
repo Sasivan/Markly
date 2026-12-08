@@ -17,6 +17,12 @@ import type {
   ApplyResult,
   FolderApplyMode,
   TabDestinationTarget,
+  SearchQuerySnapshot,
+  HomeLayoutSnapshot,
+  VisualBoxSnapshot,
+  VisualsPageSnapshot,
+  FolderTabsSnapshot,
+  FolderTabSnapshot,
 } from "./types";
 
 export class PresetService {
@@ -34,21 +40,21 @@ export class PresetService {
     }
 
     if (preset.kind === "search-query") {
-      return SearchPresetAdapter.apply(preset.snapshot as any);
+      return SearchPresetAdapter.apply(preset.snapshot as SearchQuerySnapshot);
     }
 
     if (destination.kind === "home") {
       if (preset.kind === "home-layout") {
-        return HomePresetAdapter.apply(preset.snapshot as any);
+        return HomePresetAdapter.apply(preset.snapshot as HomeLayoutSnapshot);
       } else if (preset.kind === "visual-box") {
-        return VisualBoxPresetAdapter.insertIntoHome(preset.snapshot as any);
+        return VisualBoxPresetAdapter.insertIntoHome(preset.snapshot as VisualBoxSnapshot);
       }
       return { success: false, error: `Preset kind '${preset.kind}' cannot be applied to Dashboard Home.` };
     }
 
     if (destination.kind === "visuals-page") {
       if (preset.kind === "visuals-page-layout") {
-        return VisualsPagePresetAdapter.apply(preset.snapshot as any);
+        return VisualsPagePresetAdapter.apply(preset.snapshot as VisualsPageSnapshot);
       }
       return { success: false, error: `Preset kind '${preset.kind}' cannot be applied to Visuals Page.` };
     }
@@ -56,7 +62,7 @@ export class PresetService {
     if (destination.kind === "folder-universal") {
       if (preset.kind === "folder-tabs-layout" || preset.kind === "folder-tab-layout") {
         return FolderTabsPresetAdapter.apply(
-          preset.snapshot as any,
+          preset.snapshot as FolderTabsSnapshot | FolderTabSnapshot,
           "universal",
           null,
           destination.applyMode,
@@ -64,7 +70,7 @@ export class PresetService {
         );
       } else if (preset.kind === "visual-box") {
         return VisualBoxPresetAdapter.insertIntoFolder(
-          preset.snapshot as any,
+          preset.snapshot as VisualBoxSnapshot,
           "universal",
           null,
           destination.tabTarget
@@ -79,7 +85,7 @@ export class PresetService {
       }
       if (preset.kind === "folder-tabs-layout" || preset.kind === "folder-tab-layout") {
         return FolderTabsPresetAdapter.apply(
-          preset.snapshot as any,
+          preset.snapshot as FolderTabsSnapshot | FolderTabSnapshot,
           "custom",
           destination.folderId,
           destination.applyMode,
@@ -87,7 +93,7 @@ export class PresetService {
         );
       } else if (preset.kind === "visual-box") {
         return VisualBoxPresetAdapter.insertIntoFolder(
-          preset.snapshot as any,
+          preset.snapshot as VisualBoxSnapshot,
           "custom",
           destination.folderId,
           destination.tabTarget

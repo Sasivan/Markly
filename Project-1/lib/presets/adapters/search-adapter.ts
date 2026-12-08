@@ -3,6 +3,7 @@
  */
 
 import type { SearchQuerySnapshot, ApplyResult } from "../types";
+import { STORAGE_KEYS, setStorageJSON } from "@/lib/storage";
 
 export class SearchPresetAdapter {
   public static capture(
@@ -30,9 +31,7 @@ export class SearchPresetAdapter {
       return { success: false, error: "Empty search query" };
     }
 
-    try {
-      localStorage.setItem("markly_active_search_preset", JSON.stringify(snapshot));
-    } catch {}
+    setStorageJSON(STORAGE_KEYS.activeSearchPreset, snapshot);
 
     window.dispatchEvent(
       new CustomEvent("markly-execute-search", { detail: snapshot })

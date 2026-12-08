@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ResizableDialog } from "@/components/ui/resizable-dialog";
+import { DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ModalFormatControls } from "@/components/ui/modal-format-controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -28,20 +30,30 @@ import {
   Trash2,
   RotateCcw,
 } from "lucide-react";
-import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
-import { ModalFormatControls } from "@/components/ui/modal-format-controls";
 import type { BookmarkWithDetails, Folder } from "@/server/db/schema";
 import { FolderTreeSelect } from "@/components/modals/folder-tree-select";
 import { useAuth } from "@/components/auth/auth-context";
 import { getAiRequestHeaders } from "@/lib/ai-config";
 import { bookmarksApi } from "@/lib/api";
 
+export type EditBookmarkUpdates = {
+  title: string;
+  url: string;
+  imageUrl: string | null;
+  description: string | null;
+  folderId: string | null;
+  isFavorite: boolean;
+  isArchived: boolean;
+  status: "alive" | "dead";
+  tagNames: string[];
+};
+
 interface EditBookmarkModalProps {
   bookmark: BookmarkWithDetails | null;
   folders: Folder[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (id: string, updates: any) => Promise<void>;
+  onSave: (id: string, updates: EditBookmarkUpdates) => Promise<void>;
 }
 
 export function EditBookmarkModal({
@@ -52,23 +64,6 @@ export function EditBookmarkModal({
   onSave,
 }: EditBookmarkModalProps) {
   const { user } = useAuth();
-
-  const {
-    format,
-    toggleFormat,
-    modalStyle,
-    hasCustomSize,
-    handleRestoreDefaults,
-    startResize,
-  } = useResizableModal({
-    modalId: "edit_bookmark",
-    defaultVerticalWidth: 580,
-    defaultHorizontalWidth: 680,
-    defaultVerticalHeight: 600,
-    defaultHorizontalHeight: 600,
-    minWidth: 420,
-    minHeight: 440,
-  });
   const [title, setTitle] = React.useState("");
   const [url, setUrl] = React.useState("");
   const [imageUrl, setImageUrl] = React.useState("");
@@ -117,7 +112,13 @@ export function EditBookmarkModal({
           saveImmediately: false,
         },
         getAiRequestHeaders(user?.id)
-      )) as any;
+      )) as {
+        success?: boolean;
+        error?: string;
+        message?: string;
+        scraped?: { ogImage?: string; imageUrl?: string; title?: string; description?: string };
+        metadata?: { ogImage?: string; imageUrl?: string; title?: string; description?: string };
+      };
 
       const meta = data.scraped || data.metadata;
       if (data.success && meta) {
@@ -143,10 +144,10 @@ export function EditBookmarkModal({
           text: data.error || data.message || "Failed to re-scrape site.",
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setScrapeNotice({
         type: "error",
-        text: err.message || "Failed to connect to scraper.",
+        text: err instanceof Error ? err.message : "Failed to connect to scraper.",
       });
     } finally {
       setIsScraping(false);
@@ -202,13 +203,20 @@ export function EditBookmarkModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        style={modalStyle}
-        className="relative max-w-[95vw] p-5 max-h-[92vh] overflow-y-auto rounded-xl border border-border bg-card shadow-overlay"
-      >
-        <ModalResizeHandles onStartResize={startResize} />
-
+    <ResizableDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      modalId="edit_bookmark"
+      defaultVerticalWidth={580}
+      defaultHorizontalWidth={680}
+      defaultVerticalHeight={600}
+      defaultHorizontalHeight={600}
+      minWidth={420}
+      minHeight={440}
+      contentClassName="max-h-[92vh]"
+    >
+      {({ format, toggleFormat, hasCustomSize, handleRestoreDefaults }) => (
+        <>
         <DialogHeader>
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -502,7 +510,8 @@ export function EditBookmarkModal({
             </Button>
           </div>
         </form>
-      </DialogContent>
-    </Dialog>
+        </>
+      )}
+    </ResizableDialog>
   );
 }

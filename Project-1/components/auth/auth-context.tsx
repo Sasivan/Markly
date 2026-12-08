@@ -5,6 +5,8 @@ import type { User, Session } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { clearStoredAiApiKey } from "@/lib/ai-config";
 import { ApiError, authApi, profileApi } from "@/lib/api";
+import { clientLog } from "@/lib/logger";
+import { STORAGE_KEYS, setStorageString } from "@/lib/storage";
 
 interface AuthContextType {
   user: User | null;
@@ -67,9 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               setUser(u);
               setSession(oauthSession.session);
               if (typeof window !== "undefined" && u.email) {
-                try {
-                  localStorage.setItem("markly_user_email", u.email);
-                } catch {}
+                setStorageString(STORAGE_KEYS.userEmail, u.email);
               }
 
               // Clean URL hash so the user doesn't see access token in address bar
@@ -91,9 +91,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(data.session.user);
           setSession(data.session);
           if (typeof window !== "undefined" && data.session.user.email) {
-            try {
-              localStorage.setItem("markly_user_email", data.session.user.email);
-            } catch {}
+            setStorageString(STORAGE_KEYS.userEmail, data.session.user.email);
           }
 
           // Clean hash if present
@@ -103,7 +101,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await refreshAdminFlag();
         }
       } catch (err) {
-        console.error("Auth init error:", err);
+        clientLog.error("Auth init error:", err);
       } finally {
         setIsLoading(false);
       }
@@ -122,9 +120,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSession(newSession);
         setUser(newSession.user);
         if (typeof window !== "undefined" && newSession.user.email) {
-          try {
-            localStorage.setItem("markly_user_email", newSession.user.email);
-          } catch {}
+          setStorageString(STORAGE_KEYS.userEmail, newSession.user.email);
         }
         await refreshAdminFlag();
       }
@@ -182,16 +178,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(sessionData.session.user);
         setSession(sessionData.session);
         if (typeof window !== "undefined" && sessionData.session.user.email) {
-          try {
-            localStorage.setItem("markly_user_email", sessionData.session.user.email);
-          } catch {}
+          setStorageString(STORAGE_KEYS.userEmail, sessionData.session.user.email);
         }
       } else if (data.user) {
         setUser(data.user as User);
         if (typeof window !== "undefined" && (data.user as { email?: string }).email) {
-          try {
-            localStorage.setItem("markly_user_email", (data.user as { email: string }).email);
-          } catch {}
+          setStorageString(STORAGE_KEYS.userEmail, (data.user as { email: string }).email);
         }
       }
 
@@ -202,8 +194,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await refreshAdminFlag();
 
       return { success: true };
-    } catch (err: any) {
-      return { success: false, error: err.message || "Failed to sign in" };
+    } catch (err: unknown) {
+      return { success: false, error: err instanceof Error ? err.message : "Failed to sign in" };
     }
   };
 
@@ -276,8 +268,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       return { success: false, error: "Could not create account. Please try again." };
-    } catch (err: any) {
-      return { success: false, error: err.message || "Failed to sign up" };
+    } catch (err: unknown) {
+      return { success: false, error: err instanceof Error ? err.message : "Failed to sign up" };
     }
   };
 
@@ -297,8 +289,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       return { success: true };
-    } catch (err: any) {
-      return { success: false, error: err.message || "OAuth initiation failed" };
+    } catch (err: unknown) {
+      return { success: false, error: err instanceof Error ? err.message : "OAuth initiation failed" };
     }
   };
 
@@ -311,7 +303,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSession(null);
       setIsAdmin(false);
     } catch (e) {
-      console.error("Sign out error:", e);
+      clientLog.error("Sign out error:", e);
     }
   };
 
@@ -324,7 +316,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSession(null);
       setIsAdmin(false);
     } catch (e) {
-      console.error("Sign out all devices error:", e);
+      clientLog.error("Sign out all devices error:", e);
     }
   };
 

@@ -190,15 +190,38 @@ BEGIN
       ALTER COLUMN created_at TYPE BIGINT USING (EXTRACT(EPOCH FROM created_at) * 1000)::BIGINT;
   END IF;
 
+  -- Legacy 007 policy references expires_at (TIMESTAMPTZ) and must be dropped before altering column types.
+  -- Active share resolution is handled server-side via IRepository; keep shares owner-scoped under RLS.
+  IF to_regclass('public.shares') IS NOT NULL THEN
+    DROP POLICY IF EXISTS "Public can view active shares by token" ON public.shares;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'shares'
+      AND column_name = 'expires_at' AND data_type = 'timestamp with time zone'
+  ) THEN
+    ALTER TABLE public.shares
+      ALTER COLUMN expires_at DROP DEFAULT,
+      ALTER COLUMN expires_at TYPE BIGINT USING (CASE WHEN expires_at IS NULL THEN NULL ELSE (EXTRACT(EPOCH FROM expires_at) * 1000)::BIGINT END);
+  END IF;
+
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'shares'
       AND column_name = 'created_at' AND data_type = 'timestamp with time zone'
   ) THEN
     ALTER TABLE public.shares
-      ALTER COLUMN expires_at TYPE BIGINT USING (CASE WHEN expires_at IS NULL THEN NULL ELSE (EXTRACT(EPOCH FROM expires_at) * 1000)::BIGINT END),
       ALTER COLUMN created_at DROP DEFAULT,
-      ALTER COLUMN created_at TYPE BIGINT USING (EXTRACT(EPOCH FROM created_at) * 1000)::BIGINT,
+      ALTER COLUMN created_at TYPE BIGINT USING (EXTRACT(EPOCH FROM created_at) * 1000)::BIGINT;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'shares'
+      AND column_name = 'updated_at' AND data_type = 'timestamp with time zone'
+  ) THEN
+    ALTER TABLE public.shares
       ALTER COLUMN updated_at DROP DEFAULT,
       ALTER COLUMN updated_at TYPE BIGINT USING (EXTRACT(EPOCH FROM updated_at) * 1000)::BIGINT;
   END IF;
@@ -310,6 +333,7 @@ BEGIN
 
     ALTER TABLE public.shares ENABLE ROW LEVEL SECURITY;
     ALTER TABLE public.shares FORCE ROW LEVEL SECURITY;
+    DROP POLICY IF EXISTS "Public can view active shares by token" ON public.shares;
     DROP POLICY IF EXISTS "Users can manage own shares" ON public.shares;
     CREATE POLICY "Users can manage own shares" ON public.shares
       FOR ALL TO authenticated

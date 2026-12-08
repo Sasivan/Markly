@@ -411,3 +411,31 @@ export function getUserCounts(userId: string): { foldersCount: number; bookmarks
     bookmarksCount: localBms?.c || 0,
   };
 }
+
+export function deleteUserAccount(userId: string): boolean {
+  if (!userId || userId === DEFAULT_USER_ID) return false;
+  const runDelete = sqlite.transaction(() => {
+    sqlite.prepare(`DELETE FROM shares WHERE user_id = ?`).run(userId);
+    sqlite.prepare(`DELETE FROM smart_collections WHERE user_id = ?`).run(userId);
+    sqlite.prepare(`DELETE FROM recycle_bin WHERE user_id = ?`).run(userId);
+    sqlite.prepare(`DELETE FROM deleted_bookmarks WHERE user_id = ?`).run(userId);
+    sqlite.prepare(`DELETE FROM deleted_folders WHERE user_id = ?`).run(userId);
+    sqlite
+      .prepare(
+        `DELETE FROM feedback_replies WHERE user_id = ? OR feedback_id IN (SELECT id FROM feedbacks WHERE user_id = ?)`
+      )
+      .run(userId, userId);
+    sqlite.prepare(`DELETE FROM feedbacks WHERE user_id = ?`).run(userId);
+    sqlite
+      .prepare(
+        `DELETE FROM bookmark_tags WHERE bookmark_id IN (SELECT id FROM bookmarks WHERE user_id = ?) OR tag_id IN (SELECT id FROM tags WHERE user_id = ?)`
+      )
+      .run(userId, userId);
+    sqlite.prepare(`DELETE FROM tags WHERE user_id = ?`).run(userId);
+    sqlite.prepare(`DELETE FROM bookmarks WHERE user_id = ?`).run(userId);
+    sqlite.prepare(`DELETE FROM folders WHERE user_id = ?`).run(userId);
+    sqlite.prepare(`DELETE FROM users WHERE id = ?`).run(userId);
+    return true;
+  });
+  return runDelete();
+}

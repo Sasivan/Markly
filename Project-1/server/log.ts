@@ -93,9 +93,34 @@ function emit(level: LogLevel, message: string, context?: unknown): void {
   }
 }
 
+export function getRequestId(req?: { headers?: { get(name: string): string | null } } | null): string {
+  const headerId = req?.headers?.get("x-request-id")?.trim();
+  if (headerId) return headerId.slice(0, 64);
+  if (typeof globalThis.crypto?.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
+  }
+  return `req_${Date.now().toString(36)}`;
+}
+
 export const log = {
   debug: (message: string, context?: unknown) => emit("debug", message, context),
   info: (message: string, context?: unknown) => emit("info", message, context),
   warn: (message: string, context?: unknown) => emit("warn", message, context),
   error: (message: string, context?: unknown) => emit("error", message, context),
+  forRequest: (req?: { headers?: { get(name: string): string | null } } | null) => {
+    const requestId = getRequestId(req);
+    const wrap = (ctx?: unknown) =>
+      ctx && typeof ctx === "object" && !Array.isArray(ctx)
+        ? { requestId, ...(ctx as Record<string, unknown>) }
+        : ctx !== undefined
+        ? { requestId, detail: ctx }
+        : { requestId };
+    return {
+      requestId,
+      debug: (message: string, context?: unknown) => emit("debug", message, wrap(context)),
+      info: (message: string, context?: unknown) => emit("info", message, wrap(context)),
+      warn: (message: string, context?: unknown) => emit("warn", message, wrap(context)),
+      error: (message: string, context?: unknown) => emit("error", message, wrap(context)),
+    };
+  },
 };

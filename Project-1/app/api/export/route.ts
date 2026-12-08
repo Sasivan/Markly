@@ -93,11 +93,64 @@ export async function GET(req: Request) {
       });
     }
 
+    if (format === "account") {
+      const [profile, smartCollections, shares, recycleBin, feedback] = await Promise.all([
+        repo.getUserById(user.id),
+        repo.getSmartCollections(user.id),
+        repo.getUserShares(user.id),
+        repo.getRecycleBinItems(user.id),
+        repo.getFeedbacks(user.id),
+      ]);
+
+      const safeProfile = profile
+        ? {
+            id: profile.id,
+            username: profile.username,
+            displayName: profile.displayName,
+            avatarUrl: profile.avatarUrl,
+            createdAt: profile.createdAt,
+          }
+        : null;
+
+      return new NextResponse(
+        JSON.stringify(
+          {
+            exportFormat: "markly-account",
+            exportedAt: new Date().toISOString(),
+            profile: safeProfile,
+            folders,
+            bookmarks,
+            smartCollections,
+            shares: shares.map((s) => ({
+              id: s.id,
+              folderId: s.folderId,
+              shareToken: s.shareToken,
+              viewCount: s.viewCount,
+              expiresAt: s.expiresAt,
+              createdAt: s.createdAt,
+            })),
+            recycleBin,
+            feedback,
+          },
+          null,
+          2
+        ),
+        {
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Content-Disposition": `attachment; filename="markly-account-export-${timestamp}.json"`,
+            "Cache-Control": "no-store",
+          },
+        }
+      );
+    }
+
     // Default: JSON
     return new NextResponse(JSON.stringify({ bookmarks, folders, exportedAt: new Date().toISOString() }, null, 2), {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         "Content-Disposition": `attachment; filename="markly-bookmarks-${timestamp}.json"`,
+        "Cache-Control": "no-store",
       },
     });
   } catch (error: unknown) {

@@ -1,5 +1,19 @@
-import { and, eq, sql } from "drizzle-orm";
-import { pgBookmarks, pgFolders, pgUsers } from "../pg-schema";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
+import {
+  pgBookmarks,
+  pgBookmarkTags,
+  pgDeletedBookmarks,
+  pgDeletedFolders,
+  pgFeedbackReplies,
+  pgFeedbacks,
+  pgFolders,
+  pgRecycleBin,
+  pgShares,
+  pgSmartCollections,
+  pgTags,
+  pgUsers,
+  pgUserSettings,
+} from "../pg-schema";
 import type { User } from "../schema";
 import {
   createBookmarkWithExec,
@@ -227,4 +241,51 @@ export async function pgEnsureAdminStarterData(db: PgDb, userId: string) {
   if (existingHub.length === 0) {
     await pgEnsureUserStarterData(db, userId);
   }
+}
+
+export async function pgDeleteUserAccount(db: PgDb, userId: string): Promise<boolean> {
+  if (!userId || userId === DEFAULT_USER_ID) return false;
+  await db.transaction(async (tx) => {
+    const userBookmarks = await tx
+      .select({ id: pgBookmarks.id })
+      .from(pgBookmarks)
+      .where(eq(pgBookmarks.userId, userId));
+    const bookmarkIds = userBookmarks.map((b) => b.id);
+    if (bookmarkIds.length > 0) {
+      await tx.delete(pgBookmarkTags).where(inArray(pgBookmarkTags.bookmarkId, bookmarkIds));
+    }
+
+    const userFeedbacks = await tx
+      .select({ id: pgFeedbacks.id })
+      .from(pgFeedbacks)
+      .where(eq(pgFeedbacks.userId, userId));
+    const feedbackIds = userFeedbacks.map((f) => f.id);
+    if (feedbackIds.length > 0) {
+      await tx
+        .delete(pgFeedbackReplies)
+        .where(
+          or(
+            eq(pgFeedbackReplies.userId, userId),
+            inArray(pgFeedbackReplies.feedbackId, feedbackIds)
+          )
+        );
+    } else {
+      await tx.delete(pgFeedbackReplies).where(eq(pgFeedbackReplies.userId, userId));
+    }
+
+    await tx.delete(pgFeedbacks).where(eq(pgFeedbacks.userId, userId));
+    await tx.delete(pgShares).where(eq(pgShares.userId, userId));
+    await tx.delete(pgSmartCollections).where(eq(pgSmartCollections.userId, userId));
+    await tx.delete(pgRecycleBin).where(eq(pgRecycleBin.userId, userId));
+    await tx.delete(pgDeletedBookmarks).where(eq(pgDeletedBookmarks.userId, userId));
+    await tx.delete(pgDeletedFolders).where(eq(pgDeletedFolders.userId, userId));
+    await tx.delete(pgTags).where(eq(pgTags.userId, userId));
+    await tx.delete(pgBookmarks).where(eq(pgBookmarks.userId, userId));
+    await tx.delete(pgFolders).where(eq(pgFolders.userId, userId));
+    await tx
+      .delete(pgUserSettings)
+      .where(eq(pgUserSettings.key, `recycle_bin_retention_days_${userId}`));
+    await tx.delete(pgUsers).where(eq(pgUsers.id, userId));
+  });
+  return true;
 }

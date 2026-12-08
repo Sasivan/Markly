@@ -9,6 +9,7 @@ import {
   type PgDb,
 } from "./pg/pg-helpers";
 import {
+  pgDeleteUserAccount,
   pgEnsureAdminStarterData,
   pgEnsureDefaultUser,
   pgEnsureUser,
@@ -181,4 +182,5 @@ export class PostgresRepository implements IRepository {
   getShareByToken = (shareToken: string) => pgGetShareByToken(this.db, shareToken);
   revokeShare = (userId: string, folderIdOrToken: string) => pgRevokeShare(this.db, userId, folderIdOrToken);
   incrementShareView = (shareToken: string) => pgIncrementShareView(this.db, shareToken);
+  deleteUserAccount = (userId: string) => pgDeleteUserAccount(this.db, userId);
 }

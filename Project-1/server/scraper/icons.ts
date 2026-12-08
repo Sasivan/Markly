@@ -19,42 +19,109 @@ export interface CandidateIcon {
   source: "apple-touch-icon" | "favicon" | "manifest" | "root-favicon" | "google-s2" | "svg-fallback";
 }
 
+const MAX_ICON_REDIRECTS = 3;
+const MAX_ICON_BYTES = 1024 * 1024; // 1MB cap
+const MAX_ICON_INPUT_PIXELS = 25_000_000;
+
 /**
- * Downloads an image buffer, validates image format, resizes to 64x64, converts to WebP (or preserves valid ICO/SVG),
- * and saves to /public/icons/<hash>.<ext>.
+ * Downloads an image buffer with SSRF protection on every redirect hop,
+ * strict timeout and 1MB size cap, validates image format, resizes to 64x64 via Sharp,
+ * converts to WebP (or preserves valid ICO/SVG/PNG), and saves to /public/icons/<hash>.<ext>.
  * Returns the public relative path `/icons/<hash>.<ext>`.
  */
 export async function downloadAndConvertIcon(iconUrl: string, domain: string): Promise<string> {
-  const parsed = new URL(iconUrl);
-  // SSRF guard on icon download host
-  await validateHostForSSRF(parsed.hostname);
+  let currentUrl = iconUrl;
+  let response: Response | null = null;
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 7000);
+  for (let hop = 0; hop <= MAX_ICON_REDIRECTS; hop++) {
+    const parsed = new URL(currentUrl);
+    if (!["http:", "https:"].includes(parsed.protocol)) {
+      throw new Error("Unsupported icon URL protocol");
+    }
 
-  const response = await fetch(iconUrl, {
-    headers: {
-      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-      "Accept": "image/webp,image/png,image/svg+xml,image/x-icon,image/*,*/*;q=0.8",
-    },
-    signal: controller.signal,
-  });
-  clearTimeout(timeout);
+    // SSRF guard on every hop
+    await validateHostForSSRF(parsed.hostname);
 
-  if (!response.ok) {
-    throw new Error(`Failed to download icon from ${iconUrl}: status ${response.status}`);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 7000);
+    let res: Response;
+    try {
+      res = await fetch(currentUrl, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+          "Accept": "image/webp,image/png,image/svg+xml,image/x-icon,image/*,*/*;q=0.8",
+        },
+        redirect: "manual",
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const location = res.headers.get("location");
+      if (!location || hop >= MAX_ICON_REDIRECTS) {
+        throw new Error(`Icon download exceeded redirect limit or missing Location header`);
+      }
+      currentUrl = new URL(location, currentUrl).toString();
+      continue;
+    }
+
+    response = res;
+    break;
   }
 
-  const arrayBuffer = await response.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
+  if (!response || !response.ok) {
+    throw new Error(`Failed to download icon from ${iconUrl}: status ${response?.status ?? "unknown"}`);
+  }
+
+  const contentType = (response.headers.get("content-type") || "").toLowerCase();
+  if (
+    contentType &&
+    !contentType.startsWith("image/") &&
+    !contentType.includes("application/octet-stream")
+  ) {
+    throw new Error(`Rejected non-image content-type for icon: ${contentType}`);
+  }
+
+  const contentLengthHeader = response.headers.get("content-length");
+  if (contentLengthHeader && Number(contentLengthHeader) > MAX_ICON_BYTES) {
+    throw new Error(`Icon payload exceeds ${MAX_ICON_BYTES} byte limit`);
+  }
+
+  let buffer: Buffer;
+  if (response.body) {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        total += value.length;
+        if (total > MAX_ICON_BYTES) {
+          await reader.cancel();
+          throw new Error(`Icon stream exceeded ${MAX_ICON_BYTES} byte limit`);
+        }
+        chunks.push(value);
+      }
+    }
+    buffer = Buffer.concat(chunks.map((c) => Buffer.from(c)), total);
+  } else {
+    const arrayBuffer = await response.arrayBuffer();
+    if (arrayBuffer.byteLength > MAX_ICON_BYTES) {
+      throw new Error(`Icon buffer exceeded ${MAX_ICON_BYTES} byte limit`);
+    }
+    buffer = Buffer.from(arrayBuffer);
+  }
 
   if (buffer.length === 0) {
     throw new Error("Downloaded icon buffer is empty");
   }
 
-  // 1. Try converting and resizing with Sharp (WebP 64x64)
+  // 1. Try converting and resizing with Sharp (WebP 64x64) with pixel limit
   try {
-    const webpBuffer = await sharp(buffer)
+    const webpBuffer = await sharp(buffer, { limitInputPixels: MAX_ICON_INPUT_PIXELS })
       .resize(64, 64, {
         fit: "contain",
         background: { r: 0, g: 0, b: 0, alpha: 0 },

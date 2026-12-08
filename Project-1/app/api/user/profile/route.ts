@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { isUserAdmin } from "@/server/auth/admin";
+import { SupabaseManager } from "@/server/supabase/supabase-client";
 import { jsonPrivateWithETag } from "@/server/timing";
 import { log } from "@/server/log";
 
@@ -103,5 +104,64 @@ export async function POST(req: Request) {
     if (authRes) return authRes;
     log.error("Profile update failed", { error: err });
     return NextResponse.json({ success: false, error: "Failed to update profile" }, { status: 500 });
+  }
+}
+
+const DeleteAccountSchema = z.object({
+  confirmDelete: z.literal("DELETE"),
+});
+
+export async function DELETE(req: Request) {
+  const reqLog = log.forRequest(req);
+  try {
+    const user = await requireUser(req);
+    const body = await req.json().catch(() => null);
+    const parsed = DeleteAccountSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: "Type DELETE to confirm account deletion" },
+        { status: 400 }
+      );
+    }
+
+    const repo = getRepository();
+    const deleted = await repo.deleteUserAccount(user.id);
+    if (!deleted) {
+      return NextResponse.json(
+        { success: false, error: "Account deletion is not allowed for this user" },
+        { status: 400 }
+      );
+    }
+
+    // Best-effort cleanup of Supabase auxiliary tables & Auth identity (strictly limited to verified caller user.id)
+    try {
+      const supabase = await createClient();
+      await Promise.allSettled([
+        supabase.from("dashboard_widgets").delete().eq("user_id", user.id),
+        supabase.from("presets").delete().eq("user_id", user.id),
+        supabase.from("profiles").delete().eq("id", user.id),
+      ]);
+      await supabase.auth.signOut().catch(() => {});
+    } catch (e) {
+      reqLog.warn("Supabase auxiliary cleanup notice during account delete", { error: e });
+    }
+
+    const adminClient = SupabaseManager.getAdminServiceClient();
+    if (adminClient) {
+      const { error: adminDeleteError } = await adminClient.auth.admin.deleteUser(user.id);
+      if (adminDeleteError) {
+        reqLog.warn("Supabase Auth admin deleteUser returned warning", {
+          error: adminDeleteError.message,
+        });
+      }
+    }
+
+    reqLog.info("User account deleted cleanly", { userId: user.id });
+    return NextResponse.json({ success: true, deleted: true });
+  } catch (err: unknown) {
+    const authRes = handleAuthError(err);
+    if (authRes) return authRes;
+    reqLog.error("Account deletion failed", { error: err });
+    return NextResponse.json({ success: false, error: "Failed to delete account" }, { status: 500 });
   }
 }

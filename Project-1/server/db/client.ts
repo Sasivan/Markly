@@ -1,21 +1,13 @@
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "./schema";
+import { validateServerEnv } from "@/server/env";
 import { log } from "@/server/log";
 import fs from "node:fs";
 import path from "node:path";
 
 export function assertDatabaseStartupEnv(): void {
-  const isProdRuntime =
-    process.env.NODE_ENV === "production" &&
-    process.env.NEXT_PHASE !== "phase-production-build" &&
-    process.env.MARKLY_ALLOW_SQLITE_IN_PROD !== "1";
-
-  if (isProdRuntime && !process.env.DATABASE_URL?.trim()) {
-    throw new Error(
-      "FATAL: DATABASE_URL is required in production. Ephemeral SQLite fallback is disabled."
-    );
-  }
+  validateServerEnv();
 }
 
 assertDatabaseStartupEnv();
@@ -34,6 +26,11 @@ if (!usePostgresOnly) {
   }
 
   sqlite = new Database(dbPath);
+  try {
+    sqlite.pragma("busy_timeout = 5000");
+  } catch (err) {
+    log.warn("Failed to set busy_timeout on SQLite", { error: err });
+  }
   try {
     sqlite.pragma("journal_mode = WAL");
   } catch (err) {

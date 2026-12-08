@@ -416,6 +416,12 @@ export const profileApi = {
         body: payload,
       }
     ),
+
+  deleteAccount: () =>
+    apiRequest<{ success: boolean; deleted: boolean }>("/api/user/profile", {
+      method: "DELETE",
+      body: { confirmDelete: "DELETE" },
+    }),
 };
 
 export const feedbackApi = {

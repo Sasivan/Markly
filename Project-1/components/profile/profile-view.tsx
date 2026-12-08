@@ -14,8 +14,11 @@ import {
   Calendar,
   LogIn,
   Camera,
+  Download,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DicebearAvatarModal } from "./dicebear-avatar-modal";
 import { useProfileState } from "./use-profile-state";
@@ -364,26 +367,74 @@ export function ProfileView({
         </div>
       </div>
 
-      {/* Sign Out (Only when logged in) */}
+      {/* Data Privacy, Export & Account Deletion (Only when logged in) */}
       {!isGuest && (
-        <div className="rounded-lg border border-border bg-card p-5 flex items-center justify-between">
-          <div>
-            <div className="text-xs font-semibold text-foreground">Sign Out of Account</div>
-            <div className="text-xs text-muted-foreground font-mono">
-              End your 30-day session on this browser. Your bookmarks remain safely stored in Supabase.
+        <div className="space-y-3">
+          <div className="rounded-lg border border-border bg-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-semibold text-foreground">Export My Data</div>
+              <div className="text-xs text-muted-foreground font-mono">
+                Download your profile, folders, bookmarks, smart collections, shares, recycle bin, and feedback as JSON.
+              </div>
             </div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={s.isExportingAccount}
+              onClick={s.handleExportAccountData}
+              className="text-xs h-8 border-border hover:bg-secondary cursor-pointer gap-1.5 shrink-0"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>{s.isExportingAccount ? "Exporting..." : "Export My Data"}</span>
+            </Button>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={s.signOut}
-            className="text-xs h-8 border-border hover:bg-secondary cursor-pointer gap-1.5"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>Sign Out</span>
-          </Button>
+
+          <div className="rounded-lg border border-border bg-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-semibold text-foreground">Sign Out of Account</div>
+              <div className="text-xs text-muted-foreground font-mono">
+                End your 30-day session on this browser. Your bookmarks remain safely stored in Supabase.
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={s.signOut}
+              className="text-xs h-8 border-border hover:bg-secondary cursor-pointer gap-1.5 shrink-0"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Sign Out</span>
+            </Button>
+          </div>
+
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-semibold text-destructive">Delete Account</div>
+              <div className="text-xs text-muted-foreground font-mono">
+                Permanently remove your profile, folders, bookmarks, shares, smart collections, and recycle bin items.
+              </div>
+            </div>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => s.setIsDeleteAccountModalOpen(true)}
+              className="text-xs h-8 cursor-pointer gap-1.5 shrink-0"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Delete Account</span>
+            </Button>
+          </div>
         </div>
       )}
+
+      <ConfirmDeleteModal
+        open={s.isDeleteAccountModalOpen}
+        onOpenChange={s.setIsDeleteAccountModalOpen}
+        onConfirm={s.handleDeleteAccount}
+        title="Delete your account?"
+        description="This permanently erases your account, bookmarks, folders, shared links, recycle bin, and smart collections. This action cannot be undone."
+        itemName={s.user?.email || "Account"}
+      />
 
       <DicebearAvatarModal
         open={s.isAvatarModalOpen}

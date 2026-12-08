@@ -15,19 +15,34 @@ document.addEventListener("DOMContentLoaded", async () => {
   let isFavorite = false;
   let faviconUrl = "";
 
-  // 1. Get Markly Base URL from storage or default to current origin
+  // 1. Get Markly Base URL and optional API bearer token from extension storage
   let marklyBaseUrl = "http://localhost:3000";
+  let bearerToken = "";
   if (typeof chrome !== "undefined" && chrome.storage) {
     try {
-      const stored = await chrome.storage.sync.get(["markly_base_url"]);
-      if (stored.markly_base_url) marklyBaseUrl = stored.markly_base_url;
+      const [syncStored, localStored] = await Promise.all([
+        chrome.storage.sync.get(["markly_base_url"]),
+        chrome.storage.local.get(["markly_bearer_token"]),
+      ]);
+      if (syncStored.markly_base_url) marklyBaseUrl = syncStored.markly_base_url;
+      if (localStored.markly_bearer_token) bearerToken = localStored.markly_bearer_token;
     } catch {}
   }
   if (workspaceLink) workspaceLink.href = marklyBaseUrl;
 
+  const buildApiHeaders = (includeJson = false) => {
+    const headers = { "X-Markly-Extension": "1" };
+    if (includeJson) headers["Content-Type"] = "application/json";
+    if (bearerToken) headers["Authorization"] = `Bearer ${bearerToken}`;
+    return headers;
+  };
+
   // 2. Load User's Folders from Markly API
   try {
-    const res = await fetch(`${marklyBaseUrl}/api/folders`, { credentials: "include" });
+    const res = await fetch(`${marklyBaseUrl}/api/folders`, {
+      credentials: "include",
+      headers: buildApiHeaders(false),
+    });
     if (res.ok) {
       const json = await res.json();
       const folders = json.folders || json.data || [];
@@ -37,14 +52,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           if (f.id !== "__UNSORTED__") {
             const opt = document.createElement("option");
             opt.value = f.id;
-            opt.textContent = `${f.icon || "📁"} ${f.name}`;
+            opt.textContent = f.name;
             folderSelect.appendChild(opt);
           }
         });
       }
     }
   } catch (e) {
-    console.log("Offline or non-connected Markly server, using defaults.");
+    // Fallback to default Inbox option when offline or unauthenticated
   }
 
   // 3. Inspect Active Chrome Tab
@@ -125,13 +140,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const res = await fetch(`${marklyBaseUrl}/api/bookmarks`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildApiHeaders(true),
         credentials: "include",
         body: JSON.stringify(payload),
       });
 
       if (res.ok) {
-        statusMsg.textContent = "✓ Saved to your Markly library!";
+        statusMsg.textContent = "Saved to your Markly library.";
         statusMsg.className = "status-msg status-success";
         setTimeout(() => window.close(), 1200);
       } else {
@@ -141,7 +156,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           const list = stored.pending_bookmarks || [];
           list.push({ ...payload, savedAt: Date.now() });
           await chrome.storage.local.set({ pending_bookmarks: list });
-          statusMsg.textContent = "✓ Saved offline! Will sync on next Markly visit.";
+          statusMsg.textContent = "Saved offline. Will sync on next Markly visit.";
           statusMsg.className = "status-msg status-success";
           setTimeout(() => window.close(), 1200);
         } else {
@@ -156,7 +171,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const list = stored.pending_bookmarks || [];
         list.push({ ...payload, savedAt: Date.now() });
         await chrome.storage.local.set({ pending_bookmarks: list });
-        statusMsg.textContent = "✓ Saved offline! Will sync on next Markly visit.";
+        statusMsg.textContent = "Saved offline. Will sync on next Markly visit.";
         statusMsg.className = "status-msg status-success";
         setTimeout(() => window.close(), 1200);
       } else {
@@ -197,13 +212,13 @@ document.addEventListener("DOMContentLoaded", async () => {
             try {
               const res = await fetch(`${marklyBaseUrl}/api/bookmarks/stash-tabs`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: buildApiHeaders(true),
                 credentials: "include",
                 body: JSON.stringify({ folderName, tabs: validTabs }),
               });
 
               if (res.ok) {
-                statusMsg.textContent = `✓ Stashed ${validTabs.length} tabs into Markly!`;
+                statusMsg.textContent = `Stashed ${validTabs.length} tabs into Markly.`;
                 statusMsg.className = "status-msg status-success";
                 setTimeout(() => window.close(), 1200);
               } else {
@@ -215,13 +230,13 @@ document.addEventListener("DOMContentLoaded", async () => {
               statusMsg.className = "status-msg status-error";
             } finally {
               stashWindowBtn.disabled = false;
-              stashWindowBtn.textContent = "📥 Stash All Tabs in Window";
+              stashWindowBtn.textContent = "Stash All Tabs in Window";
             }
           });
         }
       } catch (err) {
         stashWindowBtn.disabled = false;
-        stashWindowBtn.textContent = "📥 Stash All Tabs in Window";
+        stashWindowBtn.textContent = "Stash All Tabs in Window";
       }
     });
   }

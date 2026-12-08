@@ -81,8 +81,14 @@ export async function DELETE(req: Request) {
     if (!id || id.length > 128) {
       return NextResponse.json({ success: false, error: "id is required" }, { status: 400 });
     }
-    await getRepository().deleteSmartCollection(id, user.id);
-    return NextResponse.json({ success: true });
+    const deleted = await getRepository().deleteSmartCollection(id, user.id);
+    if (!deleted) {
+      return NextResponse.json(
+        { success: false, error: "Smart collection not found" },
+        { status: 404 }
+      );
+    }
+    return NextResponse.json({ success: true, deleted: true });
   } catch (error: unknown) {
     const authRes = handleAuthError(error);
     if (authRes) return authRes;

@@ -460,4 +460,5 @@ export interface IRepository {
   getShareByToken(shareToken: string): Promise<ShareLookupResult | null>;
   revokeShare(userId: string, folderIdOrToken: string): Promise<boolean>;
   incrementShareView(shareToken: string): Promise<void>;
+  deleteUserAccount(userId: string): Promise<boolean>;
 }

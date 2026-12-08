@@ -78,6 +78,17 @@ export async function safeFetchHtml(initialUrl: string): Promise<FetchHtmlResult
     }
 
     const contentType = response.headers.get("content-type") || "";
+    const lowerCt = contentType.toLowerCase();
+    if (
+      lowerCt &&
+      !lowerCt.includes("text/html") &&
+      !lowerCt.includes("application/xhtml+xml") &&
+      !lowerCt.includes("text/plain") &&
+      !lowerCt.includes("application/xml") &&
+      !lowerCt.includes("text/xml")
+    ) {
+      throw new Error(`Unsupported content-type '${contentType}' for page scraper`);
+    }
 
     // Read response body stream with 2MB limit
     if (!response.body) {

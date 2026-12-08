@@ -59,6 +59,8 @@ export function useProfileState(onRefreshData?: () => void) {
   const [isEditingDetails, setIsEditingDetails] = React.useState(false);
   const [isSavingDetails, setIsSavingDetails] = React.useState(false);
   const [isSyncing, setIsSyncing] = React.useState(false);
+  const [isExportingAccount, setIsExportingAccount] = React.useState(false);
+  const [isDeleteAccountModalOpen, setIsDeleteAccountModalOpen] = React.useState(false);
 
   const [aiQuota, setAiQuota] = React.useState<DailyAiQuota>(() => getDailyAiQuota(user?.id));
 
@@ -389,6 +391,51 @@ export function useProfileState(onRefreshData?: () => void) {
     }
   };
 
+  const handleExportAccountData = async () => {
+    if (!user?.id) return;
+    setIsExportingAccount(true);
+    try {
+      const response = await fetch("/api/export?format=account", { cache: "no-store" });
+      if (!response.ok) throw new Error("Failed to export account archive");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `markly-account-export-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setStatusMessage({ type: "success", text: "Account data export downloaded." });
+    } catch (err) {
+      setStatusMessage({
+        type: "error",
+        text: getErrorMessage(err, "Failed to export account archive."),
+      });
+    } finally {
+      setIsExportingAccount(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!user?.id) return;
+    try {
+      const res = await profileApi.deleteAccount();
+      if (!res?.success) {
+        throw new Error("Could not delete account.");
+      }
+      await signOut();
+      if (typeof window !== "undefined") {
+        window.location.href = "/";
+      }
+    } catch (err) {
+      setStatusMessage({
+        type: "error",
+        text: getErrorMessage(err, "Failed to delete account."),
+      });
+    }
+  };
+
   const appProviders = Array.isArray(user?.app_metadata?.providers)
     ? (user.app_metadata.providers as string[])
     : [];
@@ -427,6 +474,9 @@ export function useProfileState(onRefreshData?: () => void) {
     setIsEditingDetails,
     isSavingDetails,
     isSyncing,
+    isExportingAccount,
+    isDeleteAccountModalOpen,
+    setIsDeleteAccountModalOpen,
     aiQuota,
     showPasswordForm,
     setShowPasswordForm,
@@ -444,6 +494,8 @@ export function useProfileState(onRefreshData?: () => void) {
     handleSetPassword,
     handleLinkIdentity,
     handleSyncNow,
+    handleExportAccountData,
+    handleDeleteAccount,
     isGoogleLinked,
     isGithubLinked,
   };

@@ -25,6 +25,7 @@ function buildCspHeader(nonce: string, isHttps: boolean): string {
 
 export async function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const requestId = request.headers.get("x-request-id") || crypto.randomUUID();
   const isHttps =
     request.nextUrl.protocol === "https:" ||
     request.headers.get("x-forwarded-proto") === "https";
@@ -32,6 +33,7 @@ export async function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("x-request-id", requestId);
   requestHeaders.set("Content-Security-Policy", cspHeaderValue);
 
   let supabaseResponse = NextResponse.next({
@@ -40,6 +42,7 @@ export async function proxy(request: NextRequest) {
     },
   });
   supabaseResponse.headers.set("Content-Security-Policy", cspHeaderValue);
+  supabaseResponse.headers.set("x-request-id", requestId);
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey =
@@ -73,6 +76,7 @@ export async function proxy(request: NextRequest) {
             },
           });
           supabaseResponse.headers.set("Content-Security-Policy", cspHeaderValue);
+          supabaseResponse.headers.set("x-request-id", requestId);
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
           );

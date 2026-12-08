@@ -71,11 +71,40 @@ export async function POST(req: Request) {
     } else if (filename.endsWith(".json")) {
       const data = JSON.parse(text);
       const bookmarksList = Array.isArray(data) ? data : data.bookmarks || [];
+      const foldersList = !Array.isArray(data) && Array.isArray(data.folders) ? data.folders : [];
+
+      const folderNameById = new Map<string, string>();
+      const seenFolderNames = new Set<string>();
+      for (const f of foldersList) {
+        if (
+          f &&
+          typeof f.id === "string" &&
+          typeof f.name === "string" &&
+          f.id !== "__UNSORTED__" &&
+          !f.id.startsWith("fld_unsorted_")
+        ) {
+          const cleanName = f.name.trim();
+          if (cleanName) {
+            folderNameById.set(f.id, cleanName);
+            if (!seenFolderNames.has(cleanName.toLowerCase())) {
+              seenFolderNames.add(cleanName.toLowerCase());
+              folderNamesToEnsure.push(cleanName);
+            }
+          }
+        }
+      }
 
       for (const b of bookmarksList) {
         if (!b?.url) continue;
         try {
           const { url, canonicalUrl, domain } = normalizeUrl(b.url);
+          const resolvedFolderName =
+            typeof b.folderName === "string" && b.folderName.trim()
+              ? b.folderName.trim()
+              : typeof b.folderId === "string"
+              ? folderNameById.get(b.folderId) || null
+              : null;
+
           batchItems.push({
             url,
             canonicalUrl,
@@ -84,6 +113,7 @@ export async function POST(req: Request) {
             domain,
             iconUrl: b.iconUrl,
             folderId: b.folderId || null,
+            folderName: resolvedFolderName,
             isFavorite: Boolean(b.isFavorite),
             tagNames: Array.isArray(b.tags)
               ? b.tags.map((t: string | { name: string }) =>

@@ -54,8 +54,10 @@ export function createSmartCollection(
 }
 
 export function deleteSmartCollection(id: string, userId: string): boolean {
-  sqlite.prepare(`DELETE FROM smart_collections WHERE id = ? AND user_id = ?`).run(id, userId);
-  return true;
+  const info = sqlite
+    .prepare(`DELETE FROM smart_collections WHERE id = ? AND user_id = ?`)
+    .run(id, userId);
+  return info.changes > 0;
 }
 
 export function createOrUpdateShare(

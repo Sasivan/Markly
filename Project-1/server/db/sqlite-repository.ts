@@ -326,6 +326,10 @@ export class SqliteRepository implements IRepository {
   async incrementShareView(shareToken: string) {
     BookmarkRepository.incrementShareView(shareToken);
   }
+
+  async deleteUserAccount(userId: string) {
+    return BookmarkRepository.deleteUserAccount(userId);
+  }
 }
 
 export const sqliteRepository = new SqliteRepository();

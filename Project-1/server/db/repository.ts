@@ -23,6 +23,7 @@ export class BookmarkRepository {
   static ensureUserStarterData = usersRepo.ensureUserStarterData;
   static ensureAdminStarterData = usersRepo.ensureAdminStarterData;
   static getUserCounts = usersRepo.getUserCounts;
+  static deleteUserAccount = usersRepo.deleteUserAccount;
 
   static ensureUnsortedFolder = foldersRepo.ensureUnsortedFolder;
   static getAllFolders = foldersRepo.getAllFolders;

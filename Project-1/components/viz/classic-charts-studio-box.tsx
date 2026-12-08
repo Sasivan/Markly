@@ -12,6 +12,7 @@ import { saveUniversalPreset } from "@/components/presets/universal-preset-hub";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { VizChart, type VizChartProps } from "./viz-chart";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { STUDIO_ACCENTS } from "@/lib/theme/palettes";
 import type { BookmarkWithDetails, Folder as FolderType } from "@/server/db/schema";
 import type { WidgetColSpan } from "@/components/home/home-layout-modal";
 import type { VizChartType, VizDimension, VizMeasure, VizConfig } from "@/lib/viz";
@@ -92,7 +93,7 @@ export function ClassicChartsStudioBox({
   const [filterFolderId, setFilterFolderId] = React.useState<string>("all");
   const [filterOnlyFavorites, setFilterOnlyFavorites] = React.useState<boolean>(false);
   const [filterOnlyAlive, setFilterOnlyAlive] = React.useState<boolean>(false);
-  const [accentColor, setAccentColor] = React.useState<string>("#2f5fb3");
+  const [accentColor, setAccentColor] = React.useState<string>(STUDIO_ACCENTS.classicCharts);
   const [icon, setIcon] = React.useState<string>("bar-chart-3");
   const [savedPresetMsg, setSavedPresetMsg] = React.useState<string | null>(null);
 
@@ -322,7 +323,7 @@ export function ClassicChartsStudioBox({
               </button>
             ))}
           </div>
-          <span className="text-3xs font-mono text-muted-foreground uppercase hidden sm:inline">
+          <span className="text-3xs font-mono text-muted-foreground hidden sm:inline">
             {filteredVariations.length} types shown
           </span>
         </div>
@@ -351,7 +352,7 @@ export function ClassicChartsStudioBox({
                   <span className={`text-xs font-semibold truncate ${isSel ? "text-primary" : "text-foreground"}`}>
                     {v.label}
                   </span>
-                  <span className="text-3xs font-mono uppercase text-muted-foreground/60">{v.category}</span>
+                  <span className="text-3xs font-mono text-muted-foreground/60">{v.category}</span>
                 </div>
                 <p className="text-3xs text-muted-foreground truncate leading-tight">{v.desc}</p>
               </button>
@@ -511,12 +512,12 @@ export function ClassicChartsStudioBox({
         <div className="pt-2 border-t border-border/60">
           <div className="flex items-center justify-between pb-1.5 text-xs">
             <span className="font-semibold text-foreground flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+              <span className="h-2 w-2 rounded-full bg-primary" />
               Live Interactive Preview: {activeMeta.label}
             </span>
             <span className="text-3xs font-mono text-muted-foreground">{chartType} • Recharts SVG Engine</span>
           </div>
-          <div className="min-h-[280px] w-full rounded-xl border border-border/80 bg-background/50 p-2">
+          <div className="min-h-72 w-full rounded-xl border border-border/80 bg-background/50 p-2">
             <VizChart
               config={currentConfig}
               bookmarks={bookmarks}

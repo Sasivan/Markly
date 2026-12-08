@@ -65,7 +65,7 @@ export async function POST(req: Request) {
       id: body.id || undefined,
       name: body.name,
       parentId: body.parentId || null,
-      icon: body.icon || "📁",
+      icon: body.icon || "folder",
       color: body.color || "gray",
       userId: user.id,
     });

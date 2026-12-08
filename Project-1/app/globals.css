@@ -88,6 +88,15 @@
   --control-h-sm: 1.75rem;
   --control-h-md: 2rem;
   --control-h-lg: 2.25rem;
+
+  /* Z-index elevation scale */
+  --z-index-sticky: var(--z-sticky);
+  --z-index-sidebar: var(--z-sidebar);
+  --z-index-overlay: var(--z-overlay);
+  --z-index-modal: var(--z-modal);
+  --z-index-popover: var(--z-popover);
+  --z-index-toast: var(--z-toast);
+  --z-index-tooltip: var(--z-tooltip);
 }
 
 @layer base {
@@ -142,6 +151,22 @@
     --chart-grid: rgba(27, 26, 23, 0.1);
     --chart-axis: #6e6a60;
 
+    /* Knowledge graph entity roles */
+    --graph-folder: #6d58dc;
+    --graph-tag: #8b5cf6;
+    --graph-domain: #2b8cc9;
+    --graph-bookmark: #0f9f6e;
+    --graph-favorite: #d97706;
+
+    /* Z-index layer hierarchy */
+    --z-sticky: 20;
+    --z-sidebar: 40;
+    --z-overlay: 50;
+    --z-modal: 60;
+    --z-popover: 120;
+    --z-toast: 140;
+    --z-tooltip: 150;
+
     color-scheme: light;
   }
 
@@ -192,6 +217,12 @@
     --chart-5: #9aa1af;
     --chart-grid: rgba(234, 232, 226, 0.1);
     --chart-axis: #9d998e;
+
+    --graph-folder: #7963e9;
+    --graph-tag: #a78bfa;
+    --graph-domain: #4aa8e8;
+    --graph-bookmark: #42c99a;
+    --graph-favorite: #e8b75b;
 
     color-scheme: dark;
   }
@@ -389,11 +420,10 @@
 }
 
 .mk-eyebrow {
-  font-size: 0.625rem;
+  font-size: var(--text-2xs);
   line-height: 1rem;
   font-weight: 500;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   color: var(--muted-foreground);
 }
 

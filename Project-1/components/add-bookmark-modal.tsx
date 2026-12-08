@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { apiRequest, bookmarksApi, foldersApi } from "@/lib/api";
+import { CONFETTI_COLORS, DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
 import {
   Dialog,
   DialogContent,
@@ -225,7 +226,7 @@ export function AddBookmarkModal({
       name: folderName,
       parentId: newFolderParentId || null,
       icon: "folder",
-      color: "#3b82f6",
+      color: DEFAULT_FOLDER_COLOR,
       position: folders.length,
       createdAt: Date.now(),
       updatedAt: Date.now(),
@@ -249,7 +250,7 @@ export function AddBookmarkModal({
           name: folderName,
           parentId: optimisticFolder.parentId,
           icon: "folder",
-          color: "#3b82f6",
+          color: DEFAULT_FOLDER_COLOR,
         })
         .catch((err) => {
           console.warn("Background folder save warning:", err);
@@ -338,7 +339,7 @@ export function AddBookmarkModal({
           createdAt: Date.now(),
           notes: null,
           cachedContent: null,
-          tags: parsedTags.map((name) => ({ id: `tag_${name}`, name, userId: "guest", color: "#3b82f6", createdAt: Date.now() })),
+          tags: parsedTags.map((name) => ({ id: `tag_${name}`, name, userId: "guest", color: DEFAULT_FOLDER_COLOR, createdAt: Date.now() })),
         };
 
         try {
@@ -346,7 +347,7 @@ export function AddBookmarkModal({
             particleCount: 45,
             spread: 60,
             origin: { y: 0.65 },
-            colors: ["#3b82f6", "#10b981", "#8b5cf6", "#f59e0b"],
+            colors: CONFETTI_COLORS,
           });
         } catch {}
 
@@ -427,14 +428,14 @@ export function AddBookmarkModal({
         }
       );
 
-      try {
-        confetti({
-          particleCount: 45,
-          spread: 60,
-          origin: { y: 0.65 },
-          colors: ["#3b82f6", "#10b981", "#8b5cf6", "#f59e0b"],
-        });
-      } catch {}
+        try {
+          confetti({
+            particleCount: 45,
+            spread: 60,
+            origin: { y: 0.65 },
+            colors: CONFETTI_COLORS,
+          });
+        } catch {}
 
       if (!aiQuota.hasCustomKey && !aiQuota.isQuotaExceeded) {
         const nextQuota = incrementDailyAiUsage(user?.id);
@@ -833,7 +834,7 @@ export function AddBookmarkModal({
 
           {/* Loading Smart Skeleton State */}
           {loading && (
-            <div className="rounded-md border border-border bg-muted/30 p-3 space-y-2 animate-pulse" skullet-loading="true">
+            <div className="rounded-md border border-border bg-muted/30 p-3 space-y-2" skullet-loading="true">
               <div className="flex items-center gap-2.5">
                 <div className="h-6 w-6 rounded bg-muted flex-shrink-0" />
                 <div className="h-4 bg-muted rounded w-2/3" />

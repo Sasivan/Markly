@@ -11,6 +11,7 @@ import { UniversalFolderSelect } from "@/components/ui/universal-folder-select";
 import { saveUniversalPreset } from "@/components/presets/universal-preset-hub";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { STUDIO_ACCENTS } from "@/lib/theme/palettes";
 import type { BookmarkWithDetails, Folder as FolderType } from "@/server/db/schema";
 import type { WidgetColSpan } from "@/components/home/home-layout-modal";
 
@@ -77,7 +78,7 @@ export function SitesMatrixStudioBox({
   const [selectedTag, setSelectedTag] = React.useState<string>("all");
   const [sortBy, setSortBy] = React.useState<"recent" | "alpha" | "visits" | "favorite">("recent");
   const [itemLimit, setItemLimit] = React.useState<WidgetItemLimit>("auto");
-  const [accentColor, setAccentColor] = React.useState<string>("#4c7a63");
+  const [accentColor, setAccentColor] = React.useState<string>(STUDIO_ACCENTS.sitesMatrix);
   const [icon, setIcon] = React.useState<string>("globe");
   const [overrideViewMode, setOverrideViewMode] = React.useState<WidgetViewMode | null>(null);
   const [savedPresetMsg, setSavedPresetMsg] = React.useState<string | null>(null);
@@ -304,7 +305,7 @@ export function SitesMatrixStudioBox({
               </button>
             ))}
           </div>
-          <span className="text-3xs font-mono text-muted-foreground uppercase hidden sm:inline">
+          <span className="text-3xs font-mono text-muted-foreground hidden sm:inline">
             {filteredVariations.length} types shown
           </span>
         </div>
@@ -328,7 +329,7 @@ export function SitesMatrixStudioBox({
                   <span className={`text-xs font-semibold truncate ${isSel ? "text-emerald-500" : "text-foreground"}`}>
                     {v.label}
                   </span>
-                  <span className="text-3xs font-mono uppercase text-muted-foreground/60">{v.category}</span>
+                  <span className="text-3xs font-mono text-muted-foreground/60">{v.category}</span>
                 </div>
                 <p className="text-3xs text-muted-foreground truncate leading-tight">{v.desc}</p>
               </button>
@@ -425,7 +426,7 @@ export function SitesMatrixStudioBox({
         <div className="pt-2 border-t border-border/60">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 text-xs">
             <span className="font-semibold text-foreground flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full animate-pulse" style={{ backgroundColor: accentColor }} />
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accentColor }} />
               Live Interactive Matrix: {activeMeta.label}
             </span>
             <div className="flex items-center gap-2">
@@ -462,7 +463,7 @@ export function SitesMatrixStudioBox({
           </div>
 
           <div
-            className="min-h-[290px] w-full rounded-xl border border-border/80 bg-background/50 p-3 overflow-y-auto max-h-80 transition-colors"
+            className="min-h-72 w-full rounded-xl border border-border/80 bg-background/50 p-3 overflow-y-auto max-h-80 transition-colors"
             style={{ borderColor: `${accentColor}30` }}
           >
             <BookmarkItemsView

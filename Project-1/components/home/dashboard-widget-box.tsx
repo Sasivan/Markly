@@ -908,7 +908,7 @@ export function DashboardWidgetBox({
             {icon}
           </div>
           <div
-            className="relative flex items-center gap-1.5 cursor-pointer select-text group/title max-w-[280px] sm:max-w-[360px]"
+            className="relative flex items-center gap-1.5 cursor-pointer select-text group/title max-w-72 sm:max-w-90"
             onClick={toggleCollapsed}
             onMouseEnter={handleTitleMouseEnter}
             onMouseLeave={handleTitleMouseLeave}
@@ -1696,7 +1696,7 @@ export function BookmarkItemsView({
           <div
             key={bm.id}
             onClick={() => handleItemClick(bm)}
-            className="h-[52px] min-h-[52px] max-h-[52px] rounded-xl border border-border bg-card hover:bg-secondary/30 px-2.5 py-1.5 shadow-surface hover:border-border-strong transition-colors flex items-center justify-between gap-2 group cursor-pointer overflow-hidden"
+            className="h-13 min-h-13 max-h-13 rounded-xl border border-border bg-card hover:bg-secondary/30 px-2.5 py-1.5 shadow-surface hover:border-border-strong transition-colors flex items-center justify-between gap-2 group cursor-pointer overflow-hidden"
           >
             <div className="flex items-center gap-2 truncate min-w-0">
               <BookmarkIcon
@@ -1769,7 +1769,7 @@ export function BookmarkItemsView({
             <div
               key={bm.id}
               onClick={() => handleItemClick(bm)}
-              className="h-[42px] min-h-[42px] px-3.5 py-1.5 flex items-center justify-between gap-2.5 hover:bg-muted/40 transition-colors cursor-pointer group text-xs overflow-hidden"
+              className="h-10.5 min-h-10.5 px-3.5 py-1.5 flex items-center justify-between gap-2.5 hover:bg-muted/40 transition-colors cursor-pointer group text-xs overflow-hidden"
             >
               <div className="flex items-center gap-2.5 min-w-0 truncate">
                 <BookmarkIcon
@@ -1854,7 +1854,7 @@ export function BookmarkItemsView({
                 onClick={() => handleItemClick(bm)}
                 className="hover:bg-muted/30 transition-colors cursor-pointer group"
               >
-                <td className="py-2 px-3 max-w-[260px] truncate">
+                <td className="py-2 px-3 max-w-64 truncate">
                   <div className="flex items-center gap-2 truncate">
                     <BookmarkIcon
                       src={bm.iconUrl}
@@ -1867,7 +1867,7 @@ export function BookmarkItemsView({
                     </span>
                   </div>
                 </td>
-                <td className="py-2 px-2.5 text-muted-foreground font-mono text-2xs truncate max-w-[140px]">
+                <td className="py-2 px-2.5 text-muted-foreground font-mono text-2xs truncate max-w-36">
                   {bm.domain}
                 </td>
                 <td className="py-2 px-2.5 text-center font-mono text-2xs tabular-nums text-foreground/80">
@@ -2061,7 +2061,7 @@ export function BookmarkItemsView({
         <div
           key={bm.id}
           onClick={() => handleItemClick(bm)}
-          className="h-[34px] min-h-[34px] px-3.5 py-1 flex items-center justify-between gap-2.5 hover:bg-muted/30 transition-colors cursor-pointer group text-xs overflow-hidden"
+          className="h-8.5 min-h-8.5 px-3.5 py-1 flex items-center justify-between gap-2.5 hover:bg-muted/30 transition-colors cursor-pointer group text-xs overflow-hidden"
         >
           <div className="flex items-center gap-2 truncate min-w-0">
             <BookmarkIcon

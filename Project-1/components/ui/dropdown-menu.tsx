@@ -47,12 +47,12 @@ const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContent
         side={side}
         sideOffset={sideOffset}
         alignOffset={alignOffset}
-        className="z-[120] outline-none"
+        className="z-popover outline-none"
       >
         <MenuPrimitive.Popup
           ref={ref}
           className={cn(
-            "z-[120] min-w-[11rem] max-h-[var(--available-height)] overflow-y-auto mk-scroll",
+            "z-popover min-w-[11rem] max-h-[var(--available-height)] overflow-y-auto mk-scroll",
             "rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-raised",
             "origin-[var(--transform-origin)] transition-[transform,opacity] duration-150 ease-out",
             "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
@@ -195,11 +195,11 @@ DropdownMenuSubTrigger.displayName = "DropdownMenuSubTrigger";
 const DropdownMenuSubContent = React.forwardRef<HTMLDivElement, DropdownMenuContentProps>(
   ({ className, sideOffset = 4, children, ...props }, ref) => (
     <MenuPrimitive.Portal>
-      <MenuPrimitive.Positioner sideOffset={sideOffset} className="z-[130] outline-none">
+      <MenuPrimitive.Positioner sideOffset={sideOffset} className="z-popover outline-none">
         <MenuPrimitive.Popup
           ref={ref}
           className={cn(
-            "z-[130] min-w-[10rem] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-raised outline-none",
+            "z-popover min-w-[10rem] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-raised outline-none",
             className
           )}
           {...props}

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import type { Folder as FolderType } from "@/server/db/schema";
+import { DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
 
 interface BulkActionBarProps {
   selectedCount: number;
@@ -102,7 +103,7 @@ export function BulkActionBar({
 
           <div
             className="h-5 w-5 rounded flex items-center justify-center flex-shrink-0"
-            style={{ backgroundColor: `${node.color || "#3b82f6"}20` }}
+            style={{ backgroundColor: `${node.color || DEFAULT_FOLDER_COLOR}20` }}
           >
             <FolderIconRenderer icon={node.icon} color={node.color} className="h-3.5 w-3.5" />
           </div>

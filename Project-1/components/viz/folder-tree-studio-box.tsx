@@ -24,6 +24,7 @@ import { UniversalFolderSelect } from "@/components/ui/universal-folder-select";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { saveUniversalPreset } from "@/components/presets/universal-preset-hub";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { STUDIO_ACCENTS } from "@/lib/theme/palettes";
 import type { BookmarkWithDetails, Folder as FolderType, FolderTreeNode } from "@/server/db/schema";
 import type { WidgetColSpan } from "@/components/home/home-layout-modal";
 
@@ -70,9 +71,9 @@ export function FolderTreeStudioBox({
   });
   const [accentColor, setAccentColor] = React.useState<string>(() => {
     if (typeof window !== "undefined") {
-      return localStorage.getItem(`markly_tree_box_color_${id}`) || "#4c7a63";
+      return localStorage.getItem(`markly_tree_box_color_${id}`) || STUDIO_ACCENTS.folderTree;
     }
-    return "#4c7a63";
+    return STUDIO_ACCENTS.folderTree;
   });
   const [boxIcon, setBoxIcon] = React.useState<string>(() => {
     if (typeof window !== "undefined") {
@@ -430,7 +431,7 @@ export function FolderTreeStudioBox({
             >
               Collapse
             </button>
-            <div className="h-4 w-[1px] bg-border mx-0.5" />
+            <div className="h-4 w-px bg-border mx-0.5" />
             <UniversalColorPicker
               color={accentColor}
               onChange={(c) => {
@@ -458,7 +459,7 @@ export function FolderTreeStudioBox({
         </div>
 
         {/* Hierarchical Tree Body */}
-        <div className="flex-1 min-h-[220px] overflow-y-auto space-y-0.5 rounded-xl border border-border/80 bg-background/50 p-2 mk-scroll">
+        <div className="flex-1 min-h-56 overflow-y-auto space-y-0.5 rounded-xl border border-border/80 bg-background/50 p-2 mk-scroll">
           {displayTree.length === 0 ? (
             <div className="h-40 flex flex-col items-center justify-center text-xs text-muted-foreground gap-1.5">
               <FolderTree className="h-8 w-8 text-muted-foreground/40" />

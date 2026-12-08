@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { bookmarksApi } from "@/lib/api";
+import { DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
 import {
   Layers,
   Clipboard,
@@ -39,7 +40,7 @@ export function StashTabsModal({ isOpen, onClose, onSuccess }: StashTabsModalPro
   const [folderName, setFolderName] = React.useState(
     `Session Stash — ${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`
   );
-  const [folderColor, setFolderColor] = React.useState("#3b82f6");
+  const [folderColor, setFolderColor] = React.useState<string>(DEFAULT_FOLDER_COLOR);
   const [folderIcon, setFolderIcon] = React.useState("layers");
   const [rawText, setRawText] = React.useState("");
   const [loading, setLoading] = React.useState(false);

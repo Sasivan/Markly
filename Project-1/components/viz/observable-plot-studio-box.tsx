@@ -11,6 +11,7 @@ import { UniversalFolderSelect } from "@/components/ui/universal-folder-select";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { saveUniversalPreset } from "@/components/presets/universal-preset-hub";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { STUDIO_ACCENTS } from "@/lib/theme/palettes";
 import { ObservablePlotView, type ObservablePlotConfig, type ObservableCurveType } from "./observable-plot-view";
 import {
   computePlotData,
@@ -77,7 +78,7 @@ export function ObservablePlotStudioBox({
   const [filterOnlyFavorites, setFilterOnlyFavorites] = React.useState<boolean>(false);
   const [filterOnlyAlive, setFilterOnlyAlive] = React.useState<boolean>(false);
 
-  const [plotCustomColor, setPlotCustomColor] = React.useState<string>("#2f5fb3");
+  const [plotCustomColor, setPlotCustomColor] = React.useState<string>(STUDIO_ACCENTS.observableDefault);
   const [plotCustomIcon, setPlotCustomIcon] = React.useState<string>("activity");
   const [savedPresetMsg, setSavedPresetMsg] = React.useState<string | null>(null);
 
@@ -370,7 +371,7 @@ export function ObservablePlotStudioBox({
               >
                 <div className="flex items-center justify-between">
                   <span className={`text-2xs font-semibold truncate ${isSel ? "text-primary" : "text-foreground"}`}>{v.label}</span>
-                  <span className="text-3xs font-mono text-muted-foreground uppercase">{v.category}</span>
+                  <span className="text-3xs font-mono text-muted-foreground">{v.category}</span>
                 </div>
                 <p className="text-3xs text-muted-foreground truncate mt-0.5">{v.desc}</p>
               </button>
@@ -620,12 +621,12 @@ export function ObservablePlotStudioBox({
 
         {/* Observable Plot Canvas */}
         <div
-          className="rounded-xl border border-border bg-background p-3.5 shadow-inner transition-colors flex-1 min-h-[260px] flex flex-col"
+          className="rounded-xl border border-border bg-background p-3.5 shadow-inner transition-colors flex-1 min-h-64 flex flex-col"
           style={{ borderColor: `${plotCustomColor}30` }}
         >
           <div className="flex items-center justify-between border-b border-border/50 pb-2 mb-2">
             <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full animate-pulse" style={{ backgroundColor: plotCustomColor }} />
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: plotCustomColor }} />
               Live ObservableHQ Plot: {activeVariationMeta.label}
             </span>
             <span className="text-3xs font-mono text-muted-foreground px-2 py-0.5 rounded bg-secondary border border-border">
@@ -633,7 +634,7 @@ export function ObservablePlotStudioBox({
             </span>
           </div>
 
-          <div className="flex-1 w-full min-h-[220px]">
+          <div className="flex-1 w-full min-h-56">
             <ObservablePlotView
               data={plotData}
               config={{

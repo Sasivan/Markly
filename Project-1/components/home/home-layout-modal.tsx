@@ -475,7 +475,7 @@ export function HomeLayoutModal({
                   onDrop={(e) => handleDrop(e, index)}
                   onDragEnd={handleDragEnd}
                   className={`layout-widget-card group/card relative p-3 rounded-xl border text-xs transition-colors select-none cursor-grab active:cursor-grabbing flex flex-col justify-between gap-2.5 ${
-                    widget.rowSpan === 2 ? "min-h-[140px]" : "min-h-[96px]"
+                    widget.rowSpan === 2 ? "min-h-36" : "min-h-24"
                   } ${colSpanClass} ${
                     isDragging
                       ? "opacity-30 border-dashed border-primary scale-95"

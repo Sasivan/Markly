@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { STUDIO_ACCENTS } from "@/lib/theme/palettes";
 import {
   Dialog,
   DialogContent,
@@ -211,7 +212,7 @@ export function UniversalVisualBuilderModal({
   // Common Header State
   const [title, setTitle] = React.useState(initialConfig?.title || "Top Domains by Visits");
   const [icon, setIcon] = React.useState(initialConfig?.icon || "bar-chart-3");
-  const [color, setColor] = React.useState(initialConfig?.color || "#2f5fb3");
+  const [color, setColor] = React.useState(initialConfig?.color || STUDIO_ACCENTS.classicCharts);
   const [colSpan, setColSpan] = React.useState<WidgetColSpan>(initialConfig?.colSpan || 6);
   const [rowSpan, setRowSpan] = React.useState<1 | 2>(initialConfig?.rowSpan || 1);
   const [showAppearanceSettings, setShowAppearanceSettings] = React.useState(false);
@@ -777,7 +778,7 @@ export function UniversalVisualBuilderModal({
       displayOptions: {
         showGrid: chartShowGrid,
         showLegend: chartShowLegend,
-        colorAccent: color || "#2f5fb3",
+        colorAccent: color || STUDIO_ACCENTS.classicCharts,
         unitLabel: chartUnitLabel || undefined,
         valuePrefix: chartValuePrefix || undefined,
         valueSuffix: chartValueSuffix || undefined,
@@ -1013,7 +1014,7 @@ export function UniversalVisualBuilderModal({
         limit: siteLimit,
         viewMode: siteViewMode,
         sortBy: siteSortBy,
-        accentColor: color || "#4c7a63",
+        accentColor: color || STUDIO_ACCENTS.sitesMatrix,
         icon: icon || "compass",
       };
     } else if (activeTab === "plot") {
@@ -1031,8 +1032,8 @@ export function UniversalVisualBuilderModal({
         showTip: plotShowTip,
         showLegend: plotShowLegend,
         crosshair: true,
-        fill: color || "#2f5fb3",
-        stroke: color || "#2f5fb3",
+        fill: color || STUDIO_ACCENTS.observableDefault,
+        stroke: color || STUDIO_ACCENTS.observableDefault,
         filters: {
           folderId: filterFolderId,
           minVisits: filterMinVisits,
@@ -1159,7 +1160,7 @@ export function UniversalVisualBuilderModal({
           {showAppearanceSettings && (
             <div className="mt-3 pt-3 border-t border-border/50 flex flex-wrap items-center gap-4 text-xs bg-background/60 p-2.5 rounded-lg">
               <div className="flex items-center gap-1.5">
-                <span className="text-3xs font-mono uppercase text-muted-foreground">Width:</span>
+                <span className="text-3xs font-mono text-muted-foreground">Width:</span>
                 {[
                   { label: "1/3", val: 4 as WidgetColSpan },
                   { label: "1/2", val: 6 as WidgetColSpan },
@@ -1181,10 +1182,10 @@ export function UniversalVisualBuilderModal({
                 ))}
               </div>
 
-              <div className="h-4 w-[1px] bg-border" />
+              <div className="h-4 w-px bg-border" />
 
               <div className="flex items-center gap-1.5">
-                <span className="text-3xs font-mono uppercase text-muted-foreground">Height:</span>
+                <span className="text-3xs font-mono text-muted-foreground">Height:</span>
                 <button
                   type="button"
                   onClick={() => setRowSpan(rowSpan === 2 ? 1 : 2)}
@@ -1274,7 +1275,7 @@ export function UniversalVisualBuilderModal({
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => handlePlaceStudioUnit("studio_sites_matrix", "Sites Matrix Reference Studio", "sites_studio", "compass", "#4c7a63")}
+                    onClick={() => handlePlaceStudioUnit("studio_sites_matrix", "Sites Matrix Reference Studio", "sites_studio", "compass", STUDIO_ACCENTS.sitesMatrix)}
                     className="h-6 px-2 rounded-lg border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary text-2xs font-medium cursor-pointer"
                   >
                     Add Full Studio to Destination
@@ -1294,7 +1295,7 @@ export function UniversalVisualBuilderModal({
                 />
 
                 <div className="space-y-2.5 p-3 rounded-xl border border-border/60 bg-secondary/10">
-                  <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground block">
+                  <span className="text-2xs font-semibold tracking-tight text-muted-foreground block">
                     1. Content Source
                   </span>
                   <Select
@@ -1364,7 +1365,7 @@ export function UniversalVisualBuilderModal({
                 </div>
 
                 <div className="space-y-2.5 p-3 rounded-xl border border-border/60 bg-secondary/10">
-                  <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground block">
+                  <span className="text-2xs font-semibold tracking-tight text-muted-foreground block">
                     2. Presentation &amp; Sizing
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -1418,7 +1419,7 @@ export function UniversalVisualBuilderModal({
                 </div>
 
                 <div className="space-y-2 p-3 rounded-xl border border-border/60 bg-secondary/10">
-                  <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground block">
+                  <span className="text-2xs font-semibold tracking-tight text-muted-foreground block">
                     3. Sorting
                   </span>
                   <Select
@@ -1454,7 +1455,7 @@ export function UniversalVisualBuilderModal({
                         `Observable Plot Studio (${OBSERVABLE_PLOT_VARIATIONS.length} Variations)`,
                         "plot_studio",
                         "activity",
-                        "#4f7d8c"
+                        STUDIO_ACCENTS.observableSlate
                       )
                     }
                     className="h-6 px-2 rounded-lg border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary text-2xs font-medium cursor-pointer"
@@ -1642,7 +1643,7 @@ export function UniversalVisualBuilderModal({
                 </div>
 
                 <div className="space-y-2.5 p-3 rounded-xl border border-border/60 bg-secondary/10">
-                  <div className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <div className="flex items-center gap-1.5 text-2xs font-semibold tracking-tight text-muted-foreground">
                     <Filter className="h-3 w-3" />
                     <span>Data Filters</span>
                   </div>
@@ -1711,7 +1712,7 @@ export function UniversalVisualBuilderModal({
                 </div>
 
                 <div className="space-y-2.5 p-3 rounded-xl border border-border/60 bg-secondary/10">
-                  <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground block">
+                  <span className="text-2xs font-semibold tracking-tight text-muted-foreground block">
                     Appearance
                   </span>
                   <div className="grid grid-cols-2 gap-2">
@@ -1790,7 +1791,7 @@ export function UniversalVisualBuilderModal({
                     variant="outline"
                     size="sm"
                     onClick={() =>
-                      handlePlaceStudioUnit("studio_classic_charts", "Classic Charts Analytics Studio (8 Formats)", "chart_studio", "bar-chart-3", "#2f5fb3")
+                      handlePlaceStudioUnit("studio_classic_charts", "Classic Charts Analytics Studio (8 Formats)", "chart_studio", "bar-chart-3", STUDIO_ACCENTS.classicCharts)
                     }
                     className="h-6 px-2 rounded-lg border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary text-2xs font-medium cursor-pointer"
                   >
@@ -2040,7 +2041,7 @@ export function UniversalVisualBuilderModal({
 
                 <div className="space-y-2.5 p-3 rounded-xl border border-border/60 bg-secondary/10">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <div className="flex items-center gap-1.5 text-2xs font-semibold tracking-tight text-muted-foreground">
                       <Filter className="h-3 w-3" />
                       <span>Filters</span>
                     </div>
@@ -2128,7 +2129,7 @@ export function UniversalVisualBuilderModal({
                     variant="outline"
                     size="sm"
                     onClick={() =>
-                      handlePlaceStudioUnit("studio_intel_systems", "Workspace Intelligence Systems Studio", "intel_studio", "layers", "#7a5f8d")
+                      handlePlaceStudioUnit("studio_intel_systems", "Workspace Intelligence Systems Studio", "intel_studio", "layers", STUDIO_ACCENTS.intelSystems)
                     }
                     className="h-6 px-2 rounded-lg border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary text-2xs font-medium cursor-pointer"
                   >
@@ -2297,7 +2298,7 @@ export function UniversalVisualBuilderModal({
                 </div>
 
                 <div className="space-y-2.5 p-3 rounded-xl border border-border/60 bg-secondary/10">
-                  <div className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <div className="flex items-center gap-1.5 text-2xs font-semibold tracking-tight text-muted-foreground">
                     <Filter className="h-3 w-3" />
                     <span>Common Filters</span>
                   </div>
@@ -2357,7 +2358,7 @@ export function UniversalVisualBuilderModal({
           {/* RIGHT PANE: LIVE INTERACTIVE PREVIEW */}
           <div
             className={`${
-              modalFormat === "vertical" ? "w-full min-h-[340px]" : "md:col-span-7 h-full min-h-0"
+              modalFormat === "vertical" ? "w-full min-h-85" : "md:col-span-7 h-full min-h-0"
             } flex flex-col rounded-xl border border-border bg-background p-4 overflow-hidden shadow-inner`}
           >
             <div className="flex items-center justify-between border-b border-border/60 pb-2.5 mb-3 shrink-0 gap-2">
@@ -2488,7 +2489,7 @@ export function UniversalVisualBuilderModal({
 
                   {intelType === "wall" && (
                     <div
-                      className={`grid gap-1.5 p-2 rounded-xl border border-border/60 bg-secondary/15 max-h-[340px] overflow-y-auto ${
+                      className={`grid gap-1.5 p-2 rounded-xl border border-border/60 bg-secondary/15 max-h-85 overflow-y-auto ${
                         intelWallDensity === "compact"
                           ? "grid-cols-8 sm:grid-cols-10"
                           : intelWallDensity === "cozy"
@@ -2523,7 +2524,7 @@ export function UniversalVisualBuilderModal({
                   )}
 
                   {intelType === "graph" && (
-                    <div className="w-full h-[340px] rounded-xl overflow-hidden border border-border">
+                    <div className="w-full h-85 rounded-xl overflow-hidden border border-border">
                       <KnowledgeGraph
                         mode={intelScopeFolderId !== "all" ? "folder" : "global"}
                         folderId={intelScopeFolderId !== "all" ? intelScopeFolderId : undefined}

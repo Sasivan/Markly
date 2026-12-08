@@ -30,7 +30,7 @@ export function BuilderPresetStrip({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <Sparkles className="h-3.5 w-3.5 text-primary shrink-0" />
-          <span className="text-2xs font-semibold uppercase tracking-wider text-foreground">
+          <span className="text-2xs font-semibold tracking-tight text-foreground">
             Start with a Preset
           </span>
         </div>
@@ -66,7 +66,7 @@ export function BuilderPresetStrip({
               key={p.id}
               type="button"
               onClick={() => onSelectPreset(p.id)}
-              className={`text-left p-2 rounded-lg border transition-all cursor-pointer flex flex-col gap-0.5 ${
+              className={`text-left p-2 rounded-lg border transition-colors cursor-pointer flex flex-col gap-0.5 ${
                 isSelected
                   ? "bg-primary/10 border-primary/50 shadow-surface ring-1 ring-primary/30"
                   : "bg-card border-border/70 hover:border-primary/35 hover:bg-secondary/40"
@@ -78,7 +78,7 @@ export function BuilderPresetStrip({
                   <span className="truncate">{p.label}</span>
                 </span>
                 {p.badge && (
-                  <span className="text-3xs font-mono uppercase px-1 py-0.5 rounded bg-secondary/80 text-muted-foreground border border-border/50 shrink-0">
+                  <span className="text-3xs font-mono px-1 py-0.5 rounded bg-secondary/80 text-muted-foreground border border-border/50 shrink-0">
                     {p.badge}
                   </span>
                 )}

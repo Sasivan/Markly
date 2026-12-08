@@ -4,6 +4,17 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { Palette, Pipette, Check, Copy, RefreshCw, Sparkles, X, Dices, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DEFAULT_FOLDER_COLOR,
+  DEFAULT_RECENT_COLOR_SWATCHES,
+  HARMONIC_COLUMNS,
+  HARMONIC_GRADIENT_PAIRS,
+  OPEN_SOURCE_PALETTES,
+  RAINBOW_HUE_SPECTRUM,
+  type HarmonicColumn,
+} from "@/lib/theme/palettes";
+
+export { OPEN_SOURCE_PALETTES, HARMONIC_COLUMNS, type HarmonicColumn };
 
 export interface UniversalColorPickerProps {
   color?: string;
@@ -14,101 +25,6 @@ export interface UniversalColorPickerProps {
   compact?: boolean;
   contextKey?: string;
 }
-
-// 1. Standardized Curated Palettes from Open Source Systems (Tailwind, Observable/D3, Material)
-export const OPEN_SOURCE_PALETTES = {
-  tailwind: [
-    { name: "Blue", hex: "#3b82f6" },
-    { name: "Indigo", hex: "#6366f1" },
-    { name: "Violet", hex: "#8b5cf6" },
-    { name: "Purple", hex: "#a855f7" },
-    { name: "Fuchsia", hex: "#d946ef" },
-    { name: "Pink", hex: "#ec4899" },
-    { name: "Rose", hex: "#f43f5e" },
-    { name: "Red", hex: "#ef4444" },
-    { name: "Orange", hex: "#f97316" },
-    { name: "Amber", hex: "#f59e0b" },
-    { name: "Yellow", hex: "#eab308" },
-    { name: "Lime", hex: "#84cc16" },
-    { name: "Green", hex: "#22c55e" },
-    { name: "Emerald", hex: "#10b981" },
-    { name: "Teal", hex: "#14b8a6" },
-    { name: "Cyan", hex: "#06b6d4" },
-    { name: "Sky", hex: "#0ea5e9" },
-    { name: "Slate", hex: "#64748b" },
-  ],
-  d3Observable: [
-    { name: "Tableau Blue", hex: "#4e79a7" },
-    { name: "Tableau Orange", hex: "#f28e2c" },
-    { name: "Tableau Red", hex: "#e15759" },
-    { name: "Tableau Teal", hex: "#76b7b2" },
-    { name: "Tableau Green", hex: "#59a14f" },
-    { name: "Tableau Yellow", hex: "#edc949" },
-    { name: "Tableau Purple", hex: "#af7aa1" },
-    { name: "Tableau Pink", hex: "#ff9da7" },
-    { name: "Tableau Brown", hex: "#9c755f" },
-    { name: "Tableau Gray", hex: "#bab0ab" },
-  ],
-  materialVibrant: [
-    { name: "Deep Purple", hex: "#673ab7" },
-    { name: "Light Blue", hex: "#03a9f4" },
-    { name: "Deep Orange", hex: "#ff5722" },
-    { name: "Light Green", hex: "#8bc34a" },
-    { name: "Blue Grey", hex: "#607d8b" },
-    { name: "Neon Cyan", hex: "#00e5ff" },
-    { name: "Neon Lime", hex: "#aeea00" },
-    { name: "Crimson", hex: "#d50000" },
-  ],
-};
-
-// 2. Harmonic Generator Columns
-export interface HarmonicColumn {
-  name: string;
-  colors: string[];
-}
-
-export const HARMONIC_COLUMNS: HarmonicColumn[] = [
-  {
-    name: "Cyberpunk",
-    colors: ["#ec4899", "#8b5cf6", "#06b6d4", "#f43f5e", "#a855f7", "#3b82f6"],
-  },
-  {
-    name: "Nordic Forest",
-    colors: ["#059669", "#10b981", "#14b8a6", "#047857", "#0d9488", "#065f46"],
-  },
-  {
-    name: "Sunset Haze",
-    colors: ["#f97316", "#ef4444", "#f59e0b", "#fb923c", "#f87171", "#d97706"],
-  },
-  {
-    name: "Oceanic",
-    colors: ["#0284c7", "#0ea5e9", "#2563eb", "#38bdf8", "#0369a1", "#1d4ed8"],
-  },
-  {
-    name: "Solar Gold",
-    colors: ["#eab308", "#facc15", "#ca8a04", "#d97706", "#f59e0b", "#b45309"],
-  },
-  {
-    name: "Monolith Slate",
-    colors: ["#64748b", "#475569", "#334155", "#94a3b8", "#1e293b", "#0f172a"],
-  },
-  {
-    name: "Tokyo Neon",
-    colors: ["#f43f5e", "#8b5cf6", "#10b981", "#06b6d4", "#e11d48", "#6366f1"],
-  },
-  {
-    name: "Terracotta",
-    colors: ["#ea580c", "#c2410c", "#9a3412", "#b45309", "#78350f", "#dc2626"],
-  },
-  {
-    name: "Electric Indigo",
-    colors: ["#4f46e5", "#6366f1", "#818cf8", "#a5b4fc", "#3730a3", "#312e81"],
-  },
-  {
-    name: "Pastel Bloom",
-    colors: ["#f472b6", "#818cf8", "#34d399", "#fb923c", "#fbbf24", "#c084fc"],
-  },
-];
 
 // Conversions
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
@@ -174,7 +90,7 @@ export function UniversalColorPicker({
   compact = true,
   contextKey,
 }: UniversalColorPickerProps) {
-  const activeColor = color || value || "#3b82f6";
+  const activeColor = color || value || DEFAULT_FOLDER_COLOR;
   const [isOpen, setIsOpen] = React.useState(false);
   const [format, setFormat] = React.useState<"hex" | "rgb" | "hsl">("hex");
   const [copied, setCopied] = React.useState(false);
@@ -270,7 +186,7 @@ export function UniversalColorPicker({
         if (stored) return JSON.parse(stored);
       } catch {}
     }
-    return ["#3b82f6", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#06b6d4"];
+    return DEFAULT_RECENT_COLOR_SWATCHES;
   });
 
   const recordColorChoice = (c: string) => {
@@ -529,7 +445,7 @@ export function UniversalColorPicker({
               width: `${popupWidth}px`,
               height: `${popupHeight}px`,
               pointerEvents: "auto",
-              zIndex: 99999,
+              zIndex: "var(--z-popover)",
               animation: "none",
               transition: "none",
               transform: "none",
@@ -545,8 +461,8 @@ export function UniversalColorPicker({
                   style={{ backgroundColor: activeColor }}
                   title={activeColor}
                 />
-                <span className="text-3xs font-mono text-muted-foreground uppercase bg-secondary px-1.5 py-0.5 rounded border border-border/50">
-                  {activeColor}
+                <span className="text-3xs font-mono text-muted-foreground bg-secondary px-1.5 py-0.5 rounded border border-border/50">
+                  {activeColor.toUpperCase()}
                 </span>
               </div>
               <div className="flex items-center gap-0.5 bg-secondary/80 p-0.5 rounded-lg border border-border/50 text-3xs font-medium overflow-x-auto">
@@ -762,8 +678,7 @@ export function UniversalColorPicker({
                     }}
                     className="w-full h-2 rounded-lg appearance-none cursor-pointer"
                     style={{
-                      background:
-                        "linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%)",
+                      background: RAINBOW_HUE_SPECTRUM,
                     }}
                   />
                 </div>
@@ -813,14 +728,7 @@ export function UniversalColorPicker({
                   Harmonic Gradient Pairs
                 </span>
                 <div className="grid grid-cols-2 gap-1.5">
-                  {[
-                    { name: "Oceanic", from: "#0ea5e9", to: "#3b82f6" },
-                    { name: "Emerald", from: "#10b981", to: "#059669" },
-                    { name: "Sunset", from: "#f59e0b", to: "#ef4444" },
-                    { name: "Neon Violet", from: "#8b5cf6", to: "#ec4899" },
-                    { name: "Cyberpunk", from: "#06b6d4", to: "#8b5cf6" },
-                    { name: "Amber Gold", from: "#fbbf24", to: "#d97706" },
-                  ].map((g) => (
+                  {HARMONIC_GRADIENT_PAIRS.map((g) => (
                     <button
                       key={g.name}
                       type="button"
@@ -841,10 +749,10 @@ export function UniversalColorPicker({
                 <button
                   type="button"
                   onClick={() => setFormat(format === "hex" ? "rgb" : format === "rgb" ? "hsl" : "hex")}
-                  className="px-1.5 py-0.5 rounded bg-secondary text-3xs font-mono text-muted-foreground hover:text-foreground cursor-pointer uppercase border border-border/50"
+                  className="px-1.5 py-0.5 rounded bg-secondary text-3xs font-mono text-muted-foreground hover:text-foreground cursor-pointer border border-border/50"
                   title="Switch color format"
                 >
-                  {format}
+                  {format.toUpperCase()}
                 </button>
               )}
 
@@ -879,7 +787,7 @@ export function UniversalColorPicker({
             {/* Recent Swatches */}
             {recentSwatches.length > 0 && (
               <div className="mt-1.5 pt-1.5 border-t border-border/40 flex items-center gap-1 flex-shrink-0">
-                <span className="text-3xs font-mono text-muted-foreground uppercase mr-1">Recent:</span>
+                <span className="text-3xs font-mono text-muted-foreground mr-1">Recent:</span>
                 <div className="flex items-center gap-1">
                   {recentSwatches.map((sw, i) => (
                     <button

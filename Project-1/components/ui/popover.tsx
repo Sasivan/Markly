@@ -38,12 +38,12 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
         side={side}
         sideOffset={sideOffset}
         alignOffset={alignOffset}
-        className="z-[120] outline-none"
+        className="z-popover outline-none"
       >
         <PopoverPrimitive.Popup
           ref={ref}
           className={cn(
-            "z-[120] w-72 max-w-[calc(100vw-1rem)] max-h-[var(--available-height)] overflow-y-auto mk-scroll",
+            "z-popover w-72 max-w-[calc(100vw-1rem)] max-h-[var(--available-height)] overflow-y-auto mk-scroll",
             "rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-raised outline-none",
             "origin-[var(--transform-origin)] transition-[transform,opacity] duration-150 ease-out",
             "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",

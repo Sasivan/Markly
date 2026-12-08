@@ -111,7 +111,7 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
     if (user?.email) {
       try {
         localStorage.setItem("markly_user_email", user.email);
-      } catch {}
+      } catch { }
     }
   }, [user?.email]);
 
@@ -341,11 +341,10 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
     return (
       <div
         key={item.id}
-        className={`rounded-lg border bg-card p-4 shadow-surface space-y-3 transition-colors ${
-          isClosed
-            ? "border-border/60 opacity-90"
-            : "border-border"
-        }`}
+        className={`rounded-lg border bg-card p-4 shadow-surface space-y-3 transition-colors ${isClosed
+          ? "border-border/60 opacity-90"
+          : "border-border"
+          }`}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2 flex-wrap">
@@ -381,11 +380,10 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
                     key={st}
                     type="button"
                     onClick={() => handleStatusChange(item.id, st)}
-                    className={`text-xs px-2 py-0.5 rounded cursor-pointer transition-colors font-medium ${
-                      active
-                        ? "bg-primary text-primary-foreground font-semibold"
-                        : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
-                    }`}
+                    className={`text-xs px-2 py-0.5 rounded cursor-pointer transition-colors font-medium ${active
+                      ? "bg-primary text-primary-foreground font-semibold"
+                      : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                      }`}
                   >
                     {cfg.label}
                   </button>
@@ -463,11 +461,10 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
                   {item.replies.map((reply) => (
                     <div
                       key={reply.id}
-                      className={`p-2.5 rounded-lg text-xs space-y-1 ${
-                        reply.isAdmin
-                          ? "bg-primary/5 border border-primary/20"
-                          : "bg-muted/50 border border-border"
-                      }`}
+                      className={`p-2.5 rounded-lg text-xs space-y-1 ${reply.isAdmin
+                        ? "bg-primary/5 border border-primary/20"
+                        : "bg-muted/50 border border-border"
+                        }`}
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5">
@@ -578,11 +575,10 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
               <button
                 type="button"
                 onClick={() => setMainTab("admin")}
-                className={`px-3 py-1 rounded-md font-medium cursor-pointer transition-colors flex items-center gap-1.5 ${
-                  mainTab === "admin"
-                    ? "bg-emerald-600 text-white shadow-surface font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={`px-3 py-1 rounded-md font-medium cursor-pointer transition-colors flex items-center gap-1.5 ${mainTab === "admin"
+                  ? "bg-emerald-600 text-white shadow-surface font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 <span>Admin Moderation</span>
@@ -593,22 +589,20 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
               <button
                 type="button"
                 onClick={() => setMainTab("my")}
-                className={`px-3 py-1 rounded-md font-medium cursor-pointer transition-colors ${
-                  mainTab === "my"
-                    ? "bg-card text-foreground shadow-surface font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={`px-3 py-1 rounded-md font-medium cursor-pointer transition-colors ${mainTab === "my"
+                  ? "bg-card text-foreground shadow-surface font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
               >
                 <span>My Tickets</span>
               </button>
               <button
                 type="button"
                 onClick={() => setMainTab("submit")}
-                className={`px-3 py-1 rounded-md font-medium cursor-pointer transition-colors ${
-                  mainTab === "submit"
-                    ? "bg-card text-foreground shadow-surface font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={`px-3 py-1 rounded-md font-medium cursor-pointer transition-colors ${mainTab === "submit"
+                  ? "bg-card text-foreground shadow-surface font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
               >
                 <span>New Ticket</span>
               </button>
@@ -630,104 +624,103 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
 
       {/* Submission Box */}
       {(!isAdmin || mainTab === "submit") && (
-      <div className="rounded-xl border border-border bg-card p-5 shadow-surface space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-            <Send className="h-4 w-4 text-primary" />
-            Send New Feedback
-          </h2>
-          <span className="text-xs text-muted-foreground font-mono">
-            Directly stored in database
-          </span>
-        </div>
-
-        {formError && (
-          <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{formError}</span>
+        <div className="rounded-xl border border-border bg-card p-5 shadow-surface space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Send className="h-4 w-4 text-primary" />
+              Send New Feedback
+            </h2>
+            <span className="text-xs text-muted-foreground font-mono">
+              Directly stored in database
+            </span>
           </div>
-        )}
 
-        {formSuccess && (
-          <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{formSuccess}</span>
-          </div>
-        )}
+          {formError && (
+            <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          {/* Category Selector */}
-          <div>
-            <label className="text-xs font-medium text-foreground block mb-1.5">
-              Select Category
-            </label>
-            <div className="flex items-center gap-2 flex-wrap">
-              {CATEGORIES.map((cat) => {
-                const Icon = cat.icon;
-                const isSelected = category === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setCategory(cat.id as any)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors border ${
-                      isSelected
+          {formSuccess && (
+            <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{formSuccess}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            {/* Category Selector */}
+            <div>
+              <label className="text-xs font-medium text-foreground block mb-1.5">
+                Select Category
+              </label>
+              <div className="flex items-center gap-2 flex-wrap">
+                {CATEGORIES.map((cat) => {
+                  const Icon = cat.icon;
+                  const isSelected = category === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setCategory(cat.id as any)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors border ${isSelected
                         ? "bg-primary text-primary-foreground border-primary shadow-surface"
                         : "bg-muted text-muted-foreground border-border hover:bg-muted/80 hover:text-foreground"
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span>{cat.label}</span>
-                  </button>
-                );
-              })}
+                        }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      <span>{cat.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
 
-          {/* Title */}
-          <div>
-            <label className="text-xs font-medium text-foreground block mb-1">
-              Title
-            </label>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Folder tree drag & drop performance or custom icons"
-              className="w-full text-xs rounded-lg border border-input bg-background px-3 py-2 text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
-            />
-          </div>
+            {/* Title */}
+            <div>
+              <label className="text-xs font-medium text-foreground block mb-1">
+                Title
+              </label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g., Folder tree drag & drop performance or custom icons"
+                className="w-full text-xs rounded-lg border border-input bg-background px-3 py-2 text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
+              />
+            </div>
 
-          {/* Message */}
-          <div>
-            <label className="text-xs font-medium text-foreground block mb-1">
-              Description & Details
-            </label>
-            <textarea
-              rows={4}
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Provide as much context as possible. Include steps to reproduce for bugs, or use cases for feature ideas..."
-              className="w-full text-xs rounded-lg border border-input bg-background p-3 text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
-            />
-          </div>
+            {/* Message */}
+            <div>
+              <label className="text-xs font-medium text-foreground block mb-1">
+                Description & Details
+              </label>
+              <textarea
+                rows={4}
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                placeholder="Provide as much context as possible. Include steps to reproduce for bugs, or use cases for feature ideas..."
+                className="w-full text-xs rounded-lg border border-input bg-background p-3 text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
+              />
+            </div>
 
-          <div className="flex items-center justify-end">
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="h-8 px-4 rounded-lg shadow-surface cursor-pointer flex items-center gap-1.5 text-xs"
-            >
-              {isSubmitting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
-              ) : (
-                <Send className="h-3.5 w-3.5" />
-              )}
-              <span>Submit Feedback</span>
-            </Button>
-          </div>
-        </form>
-      </div>
+            <div className="flex items-center justify-end">
+              <Button
+                type="submit"
+                disabled={isSubmitting}
+                className="h-8 px-4 rounded-lg shadow-surface cursor-pointer flex items-center gap-1.5 text-xs"
+              >
+                {isSubmitting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                ) : (
+                  <Send className="h-3.5 w-3.5" />
+                )}
+                <span>Submit Feedback</span>
+              </Button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Admin Review Dashboard (Visible only to authorized admin) */}
@@ -757,33 +750,30 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
               <button
                 type="button"
                 onClick={() => setAdminTab("active")}
-                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
-                  adminTab === "active"
-                    ? "bg-background text-foreground shadow-surface font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${adminTab === "active"
+                  ? "bg-background text-foreground shadow-surface font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
               >
                 Needs Attention ({adminActiveCount})
               </button>
               <button
                 type="button"
                 onClick={() => setAdminTab("history")}
-                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
-                  adminTab === "history"
-                    ? "bg-background text-foreground shadow-surface font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${adminTab === "history"
+                  ? "bg-background text-foreground shadow-surface font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
               >
                 Resolved / Closed History ({adminHistoryCount})
               </button>
               <button
                 type="button"
                 onClick={() => setAdminTab("all")}
-                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
-                  adminTab === "all"
-                    ? "bg-background text-foreground shadow-surface font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${adminTab === "all"
+                  ? "bg-background text-foreground shadow-surface font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
               >
                 All ({allFeedback.length})
               </button>
@@ -825,77 +815,74 @@ export function FeedbackView({ onNavigateHome }: FeedbackViewProps) {
 
       {/* User's Submitted Feedback & History */}
       {(!isAdmin || mainTab === "my") && (
-      <div className="rounded-xl border border-border bg-card p-5 shadow-surface space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
-          <div>
-            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <MessageCircle className="h-4 w-4 text-primary" />
-              My Feedback History
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Track the status of your active tickets and review past conversation history.
-            </p>
+        <div className="rounded-xl border border-border bg-card p-5 shadow-surface space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <MessageCircle className="h-4 w-4 text-primary" />
+                My Feedback History
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Track the status of your active tickets and review past conversation history.
+              </p>
+            </div>
+
+            {/* User History Tabs */}
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-muted border border-border text-xs font-medium self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setUserTab("active")}
+                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${userTab === "active"
+                  ? "bg-background text-foreground shadow-surface font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
+              >
+                Active ({userActiveCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setUserTab("history")}
+                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${userTab === "history"
+                  ? "bg-background text-foreground shadow-surface font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
+              >
+                Closed History ({userHistoryCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setUserTab("all")}
+                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${userTab === "all"
+                  ? "bg-background text-foreground shadow-surface font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
+              >
+                All ({myFeedback.length})
+              </button>
+            </div>
           </div>
 
-          {/* User History Tabs */}
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-muted border border-border text-xs font-medium self-start sm:self-auto">
-            <button
-              type="button"
-              onClick={() => setUserTab("active")}
-              className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
-                userTab === "active"
-                  ? "bg-background text-foreground shadow-surface font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Active ({userActiveCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setUserTab("history")}
-              className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
-                userTab === "history"
-                  ? "bg-background text-foreground shadow-surface font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Closed History ({userHistoryCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setUserTab("all")}
-              className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
-                userTab === "all"
-                  ? "bg-background text-foreground shadow-surface font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              All ({myFeedback.length})
-            </button>
-          </div>
+          {isLoading ? (
+            <div className="py-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              <span>Loading submissions...</span>
+            </div>
+          ) : filteredUserFeedback.length === 0 ? (
+            <div className="text-center py-8 space-y-2">
+              <p className="text-xs text-muted-foreground">
+                {userTab === "history"
+                  ? "You have no closed or resolved tickets yet."
+                  : userTab === "active"
+                    ? "You have no active pending tickets."
+                    : "You haven't submitted any feedback yet. We'd love to hear your thoughts!"}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredUserFeedback.map((item) => renderFeedbackItem(item, false))}
+            </div>
+          )}
         </div>
-
-        {isLoading ? (
-          <div className="py-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin text-primary" />
-            <span>Loading submissions...</span>
-          </div>
-        ) : filteredUserFeedback.length === 0 ? (
-          <div className="text-center py-8 space-y-2">
-            <p className="text-xs text-muted-foreground">
-              {userTab === "history"
-                ? "You have no closed or resolved tickets yet."
-                : userTab === "active"
-                ? "You have no active pending tickets."
-                : "You haven't submitted any feedback yet. We'd love to hear your thoughts!"}
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {filteredUserFeedback.map((item) => renderFeedbackItem(item, false))}
-          </div>
-        )}
-      </div>
       )}
 
       {/* Delete Confirmation Modal for Admin */}

@@ -37,6 +37,7 @@ import {
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import type { Folder, BookmarkWithDetails } from "@/server/db/schema";
 import { bookmarksApi, foldersApi, sharesApi } from "@/lib/api";
+import { DEFAULT_ACCENT_COLOR } from "@/lib/theme/palettes";
 
 export interface SharedFolderRecord {
   folderId: string;
@@ -170,7 +171,7 @@ export function SharedLinksView({
       const folderData = await foldersApi.create({
         name: `${parsed.name} (Imported)`,
         icon: parsed.icon || "Folder",
-        color: parsed.color || "#2563eb",
+        color: parsed.color || DEFAULT_ACCENT_COLOR,
       });
       const newFolderId = (folderData?.folder as { id?: string } | undefined)?.id || null;
 
@@ -398,8 +399,8 @@ export function SharedLinksView({
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <FolderIconRenderer
-                        icon={item.icon || "📁"}
-                        color={item.color || "#2563eb"}
+                        icon={item.icon || "folder"}
+                        color={item.color || DEFAULT_ACCENT_COLOR}
                         className="h-8 w-8 flex-shrink-0"
                       />
                       <div className="truncate">

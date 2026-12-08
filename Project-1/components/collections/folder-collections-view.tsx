@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { DEFAULT_UNSORTED_COLOR } from "@/lib/theme/palettes";
 import {
   Folder as FolderIcon,
   ArrowRight,
@@ -219,7 +220,7 @@ export function FolderCollectionsView({
         parentId: null,
         name: "Inbox / Needs Organization",
         icon: "inbox",
-        color: "#8b5cf6",
+        color: DEFAULT_UNSORTED_COLOR,
         position: -9999,
         createdAt: Date.now(),
         updatedAt: Date.now(),

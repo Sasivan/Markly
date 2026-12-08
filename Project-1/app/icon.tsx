@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { APP_SHELL_META } from "@/lib/theme/palettes";
 
 export const size = {
   width: 32,
@@ -12,13 +13,13 @@ export default function Icon() {
       <div
         style={{
           fontSize: 18,
-          background: "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)",
+          background: `linear-gradient(135deg, ${APP_SHELL_META.iconGradientStart} 0%, ${APP_SHELL_META.iconGradientEnd} 100%)`,
           width: "100%",
           height: "100%",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          color: "#ffffff",
+          color: APP_SHELL_META.iconForeground,
           borderRadius: 8,
           fontWeight: 900,
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",

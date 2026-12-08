@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { workspaceApi } from "@/lib/api";
+import { BRAND_COLORS, GRAPH_PALETTE } from "@/lib/theme/palettes";
 import {
   ZoomIn,
   ZoomOut,
@@ -471,18 +472,44 @@ export function KnowledgeGraph({
           if (node.type === "bookmark") {
             const last = node.data?.lastClickedAt || node.data?.lastVisitedAt;
             const diffDays = last ? (Date.now() - last) / 86400000 : 999;
-            nodeColor = diffDays <= 7 ? "#10b981" : diffDays <= 30 ? "#3b82f6" : "#64748b";
+            const isDark = document.documentElement.classList.contains("dark");
+            nodeColor =
+              diffDays <= 7
+                ? isDark
+                  ? GRAPH_PALETTE.recent7d.dark
+                  : GRAPH_PALETTE.recent7d.light
+                : diffDays <= 30
+                ? isDark
+                  ? GRAPH_PALETTE.recent30d.dark
+                  : GRAPH_PALETTE.recent30d.light
+                : isDark
+                ? GRAPH_PALETTE.stale.dark
+                : GRAPH_PALETTE.stale.light;
           }
         } else if (colorScheme === "status") {
           if (node.type === "bookmark") {
-            nodeColor = node.data?.status === "dead" ? "#ef4444" : "#10b981";
+            const isDark = document.documentElement.classList.contains("dark");
+            nodeColor =
+              node.data?.status === "dead"
+                ? isDark
+                  ? GRAPH_PALETTE.dead.dark
+                  : GRAPH_PALETTE.dead.light
+                : isDark
+                ? GRAPH_PALETTE.recent7d.dark
+                : GRAPH_PALETTE.recent7d.light;
           }
         }
+
+        const rootStyle = getComputedStyle(document.documentElement);
+        const primaryToken = rootStyle.getPropertyValue("--primary").trim() || BRAND_COLORS.blue;
+        const warningToken = rootStyle.getPropertyValue("--warning").trim() || BRAND_COLORS.amber;
+        const favoriteToken = rootStyle.getPropertyValue("--graph-favorite").trim() || BRAND_COLORS.gold;
+        const mutedFgToken = rootStyle.getPropertyValue("--muted-foreground").trim() || BRAND_COLORS.slate;
 
         // Selection or Search glow ring
         if (isSelected || matchesSearch) {
           drawShape(ctx, effectiveShape, nx, ny, r + 4);
-          ctx.strokeStyle = isSelected ? "#3b82f6" : "#f59e0b";
+          ctx.strokeStyle = isSelected ? primaryToken : warningToken;
           ctx.lineWidth = 2.5;
           ctx.stroke();
         }
@@ -495,7 +522,7 @@ export function KnowledgeGraph({
         // Favorite Amber Rim
         if (node.type === "bookmark" && node.data?.isFavorite) {
           drawShape(ctx, effectiveShape, nx, ny, r + 2);
-          ctx.strokeStyle = "#E8B75B";
+          ctx.strokeStyle = favoriteToken;
           ctx.lineWidth = 1.8;
           ctx.stroke();
         }
@@ -503,7 +530,7 @@ export function KnowledgeGraph({
         // Labels
         if (showLabels || isHovered || isSelected || matchesSearch) {
           ctx.font = isHovered || isSelected ? "bold 11px system-ui" : "10px system-ui";
-          ctx.fillStyle = isHovered || isSelected ? "#3b82f6" : "#64748b";
+          ctx.fillStyle = isHovered || isSelected ? primaryToken : mutedFgToken;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
 
@@ -737,25 +764,25 @@ export function KnowledgeGraph({
         />
 
         {/* Legend pills (Bottom Left) */}
-        <div className="absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-2 rounded-md border border-border bg-card p-1.5 font-mono text-xs shadow-raised">
+        <div className="absolute bottom-3 left-3 z-sticky flex flex-wrap items-center gap-2 rounded-md border border-border bg-card p-1.5 font-mono text-xs shadow-raised">
           <span className="flex items-center gap-1 text-muted-foreground">
-            <span className="h-2 w-2 rounded-full bg-[#7963E9]" />
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: "var(--graph-folder)" }} />
             Folder
           </span>
           <span className="flex items-center gap-1 text-muted-foreground">
-            <span className="h-2 w-2 rounded-full bg-[#A78BFA]" />
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: "var(--graph-tag)" }} />
             Site
           </span>
           <span className="flex items-center gap-1 text-muted-foreground">
-            <span className="h-2 w-2 rounded-full bg-[#4AA8E8]" />
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: "var(--graph-domain)" }} />
             Domain
           </span>
           <span className="flex items-center gap-1 text-muted-foreground">
-            <span className="h-2 w-2 rounded-full bg-[#42C99A]" />
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: "var(--graph-bookmark)" }} />
             Tag
           </span>
           <span className="flex items-center gap-1 text-muted-foreground">
-            <span className="h-2 w-2 rounded-full border border-[#E8B75B] bg-transparent" />
+            <span className="h-2 w-2 rounded-full border bg-transparent" style={{ borderColor: "var(--graph-favorite)" }} />
             Favorite
           </span>
         </div>
@@ -763,7 +790,7 @@ export function KnowledgeGraph({
 
       {/* RIGHT: Inside Settings & Inspector Panel */}
       {showControls && rightPanelOpen && (
-        <div className="w-72 sm:w-80 h-full border-l border-border bg-card flex flex-col justify-between overflow-y-auto shrink-0 z-20 text-xs">
+        <div className="w-72 sm:w-80 h-full border-l border-border bg-card flex flex-col justify-between overflow-y-auto shrink-0 z-sticky text-xs">
           <div className="p-4 space-y-5">
             {/* Panel Header */}
             <div className="flex items-center justify-between border-b border-border/80 pb-3">
@@ -821,7 +848,7 @@ export function KnowledgeGraph({
                       onChange={(e) => setVisibleTypes({ ...visibleTypes, folder: e.target.checked })}
                       className="rounded h-3.5 w-3.5"
                     />
-                    <span className="h-2 w-2 rounded-full bg-[#7963E9]" />
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: "var(--graph-folder)" }} />
                     <span className="font-medium text-foreground">Folders</span>
                   </div>
                   <span className="font-mono text-xs text-muted-foreground">{countsByType.folder}</span>
@@ -835,7 +862,7 @@ export function KnowledgeGraph({
                       onChange={(e) => setVisibleTypes({ ...visibleTypes, bookmark: e.target.checked })}
                       className="rounded h-3.5 w-3.5"
                     />
-                    <span className="h-2 w-2 rounded-full bg-[#A78BFA]" />
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: "var(--graph-tag)" }} />
                     <span className="font-medium text-foreground">Bookmarks & Sites</span>
                   </div>
                   <span className="font-mono text-xs text-muted-foreground">{countsByType.bookmark}</span>
@@ -849,7 +876,7 @@ export function KnowledgeGraph({
                       onChange={(e) => setVisibleTypes({ ...visibleTypes, domain: e.target.checked })}
                       className="rounded h-3.5 w-3.5"
                     />
-                    <span className="h-2 w-2 rounded-full bg-[#4AA8E8]" />
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: "var(--graph-domain)" }} />
                     <span className="font-medium text-foreground">Web Domains</span>
                   </div>
                   <span className="font-mono text-xs text-muted-foreground">{countsByType.domain}</span>
@@ -863,7 +890,7 @@ export function KnowledgeGraph({
                       onChange={(e) => setVisibleTypes({ ...visibleTypes, tag: e.target.checked })}
                       className="rounded h-3.5 w-3.5"
                     />
-                    <span className="h-2 w-2 rounded-full bg-[#42C99A]" />
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: "var(--graph-bookmark)" }} />
                     <span className="font-medium text-foreground">Tags</span>
                   </div>
                   <span className="font-mono text-xs text-muted-foreground">{countsByType.tag}</span>

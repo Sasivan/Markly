@@ -677,7 +677,7 @@ export function LibraryCleanupWizard({
                               <div className="flex items-center gap-2 truncate min-w-0 mr-2">
                                 <Badge
                                   variant={isSurvivor ? "default" : "outline"}
-                                  className={`text-3xs font-mono uppercase px-1.5 py-0 ${
+                                  className={`text-3xs font-mono px-1.5 py-0 ${
                                     isSurvivor
                                       ? "bg-emerald-600 text-white"
                                       : "border-muted-foreground/30 text-muted-foreground"
@@ -723,7 +723,7 @@ export function LibraryCleanupWizard({
                       <div className="font-medium text-foreground truncate">{b.title}</div>
                       <div className="text-2xs font-mono text-muted-foreground truncate">{b.url}</div>
                     </div>
-                    <Badge variant="destructive" className="text-3xs uppercase font-mono">
+                    <Badge variant="destructive" className="text-3xs font-mono">
                       Dead
                     </Badge>
                   </div>

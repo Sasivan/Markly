@@ -4,6 +4,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 import { PwaRegistrar } from "@/components/pwa-registrar";
+import { APP_SHELL_META } from "@/lib/theme/palettes";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -33,8 +34,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f6f2" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e0e0d" },
+    { media: "(prefers-color-scheme: light)", color: APP_SHELL_META.themeLight },
+    { media: "(prefers-color-scheme: dark)", color: APP_SHELL_META.themeDark },
   ],
 };
 

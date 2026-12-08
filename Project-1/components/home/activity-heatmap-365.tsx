@@ -194,7 +194,7 @@ export function ActivityHeatmap365({
 
       {/* Heatmap Grid Container */}
       <div className="mk-scroll mt-3 overflow-x-auto pb-2">
-        <div className="min-w-[460px] sm:min-w-0">
+        <div className="min-w-115 sm:min-w-0">
           {/* Months header — positioned against the week columns */}
           <div className="relative mb-1.5 ml-6 h-3.5 font-mono text-3xs text-muted-foreground">
             {monthLabels.map((lbl, idx) => (
@@ -217,9 +217,9 @@ export function ActivityHeatmap365({
             </div>
 
             {/* Weeks Columns — cells stretch to fill the available width */}
-            <div className="flex min-w-0 flex-1 gap-[3px]">
+            <div className="flex min-w-0 flex-1 gap-0.75">
               {weeks.map((week, wIdx) => (
-                <div key={wIdx} className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                <div key={wIdx} className="flex min-w-0 flex-1 flex-col gap-0.75">
                   {week.map((day) => {
                     const level = getLevel(day.count);
                     const isSelected = selectedDay?.dateStr === day.dateStr;

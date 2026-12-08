@@ -962,7 +962,7 @@ export function SearchResultsView({
             <div className="p-3 bg-secondary/40 rounded-xl border border-border space-y-1.5 font-mono text-2xs">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Query:</span>
-                <span className="font-semibold text-foreground truncate max-w-[200px]">&quot;{query}&quot;</span>
+                <span className="font-semibold text-foreground truncate max-w-48">&quot;{query}&quot;</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Layout:</span>

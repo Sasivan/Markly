@@ -57,6 +57,7 @@ import { SessionsView } from "@/components/sessions/sessions-view";
 import { VisualsPageView } from "@/components/viz/visuals-page-view";
 import { SearchResultsView } from "@/components/search/search-results-view";
 import { useAuth } from "@/components/auth/auth-context";
+import { DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
 import { useQueryClient } from "@tanstack/react-query";
 import { bookmarksApi, foldersApi } from "@/lib/api";
 import {
@@ -773,8 +774,8 @@ export function MarklyWorkspace({
         userId: user?.id || "guest",
         parentId: cleanParentId,
         name: name.trim() || "New Folder",
-        icon: icon || "📁",
-        color: color || "#3b82f6",
+        icon: icon || "folder",
+        color: color || DEFAULT_FOLDER_COLOR,
         position: folders.filter((f) => f.parentId === cleanParentId).length,
         createdAt: Date.now(),
         updatedAt: Date.now(),
@@ -797,8 +798,8 @@ export function MarklyWorkspace({
           id: folderId,
           name: name.trim() || "New Folder",
           parentId: cleanParentId,
-          icon: icon || "📁",
-          color: color || "#3b82f6",
+          icon: icon || "folder",
+          color: color || DEFAULT_FOLDER_COLOR,
         });
         if (data.success && data.folder) {
           const realFolder = data.folder as FolderType;
@@ -1522,7 +1523,7 @@ export function MarklyWorkspace({
                   </PageDescription>
                 </PageHeaderContent>
               </PageHeader>
-              <div className="flex-1 w-full h-[calc(100vh-210px)] min-h-[550px]">
+              <div className="flex-1 w-full h-[calc(100vh-13rem)] min-h-136">
                 <KnowledgeGraph
                   mode="global"
                   onSelectDomain={(dom) => {

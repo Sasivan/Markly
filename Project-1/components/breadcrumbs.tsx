@@ -88,7 +88,7 @@ export function Breadcrumbs({
                     }`}
                   >
                     <FolderIconRenderer icon={item.icon} className="h-3.5 w-3.5" color={item.color} />
-                    <span className="max-w-[180px] truncate">{item.name}</span>
+                    <span className="max-w-44 truncate">{item.name}</span>
                   </button>
                 </React.Fragment>
               );

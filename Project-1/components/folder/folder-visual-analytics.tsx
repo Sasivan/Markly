@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { ACTIVITY_TIER_COLORS, DEFAULT_FOLDER_COLOR, STUDIO_ACCENTS } from "@/lib/theme/palettes";
 import {
   BarChart3,
   PieChart,
@@ -643,10 +644,10 @@ export function FolderVisualAnalytics({
 
     return {
       tiers: [
-        { key: "frequent", tier: "Frequent (21+)", count: frequent, percentage: Math.round((frequent / total) * 100), color: "#2563eb" },
-        { key: "active", tier: "Active (6–20)", count: active, percentage: Math.round((active / total) * 100), color: "#0d9488" },
-        { key: "occasional", tier: "Occasional (1–5)", count: occasional, percentage: Math.round((occasional / total) * 100), color: "#d97706" },
-        { key: "dormant", tier: "Dormant (0)", count: dormant, percentage: Math.round((dormant / total) * 100), color: "#64748b" },
+        { key: "frequent", tier: "Frequent (21+)", count: frequent, percentage: Math.round((frequent / total) * 100), color: ACTIVITY_TIER_COLORS.frequent },
+        { key: "active", tier: "Active (6–20)", count: active, percentage: Math.round((active / total) * 100), color: ACTIVITY_TIER_COLORS.active },
+        { key: "occasional", tier: "Occasional (1–5)", count: occasional, percentage: Math.round((occasional / total) * 100), color: ACTIVITY_TIER_COLORS.occasional },
+        { key: "dormant", tier: "Dormant (0)", count: dormant, percentage: Math.round((dormant / total) * 100), color: ACTIVITY_TIER_COLORS.dormant },
       ],
     };
   }, [bookmarks]);
@@ -1260,8 +1261,8 @@ export function FolderVisualAnalytics({
                               x: (viz.plotConfig?.type === "barX" || viz.plotConfig?.type === "stackedBarX") ? "value" : "dimension",
                               y: (viz.plotConfig?.type === "barX" || viz.plotConfig?.type === "stackedBarX") ? "dimension" : "value",
                               z: viz.plotConfig?.group && viz.plotConfig?.group !== "none" ? "group" : undefined,
-                              fill: "#3b82f6",
-                              stroke: "#3b82f6",
+                              fill: DEFAULT_FOLDER_COLOR,
+                              stroke: DEFAULT_FOLDER_COLOR,
                               colorScheme: viz.plotConfig?.colorScheme || "tableau10",
                               curve: (viz.plotConfig?.curve as any) || "natural",
                               grid: viz.plotConfig?.showGrid ?? true,
@@ -1290,13 +1291,13 @@ export function FolderVisualAnalytics({
                               >
                                 <defs>
                                   <linearGradient id={`tagAreaGradFolder_${viz.id}`} x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="5%" stopColor="#ec4899" stopOpacity={0.3} />
-                                    <stop offset="95%" stopColor="#ec4899" stopOpacity={0.02} />
+                                    <stop offset="5%" stopColor={STUDIO_ACCENTS.tagAreaAccent} stopOpacity={0.3} />
+                                    <stop offset="95%" stopColor={STUDIO_ACCENTS.tagAreaAccent} stopOpacity={0.02} />
                                   </linearGradient>
                                 </defs>
                                 <CartesianGrid strokeDasharray="3 3" opacity={0.06} />
-                                <XAxis dataKey="tag" tick={{ fontSize: 10 }} stroke="#94a3b8" />
-                                <YAxis allowDecimals={false} tick={{ fontSize: 10 }} stroke="#94a3b8" />
+                                <XAxis dataKey="tag" tick={{ fontSize: 10 }} stroke={STUDIO_ACCENTS.axisMuted} />
+                                <YAxis allowDecimals={false} tick={{ fontSize: 10 }} stroke={STUDIO_ACCENTS.axisMuted} />
                                 <Tooltip
                                   content={({ active, payload }) => {
                                     if (active && payload?.[0]) {
@@ -1312,7 +1313,7 @@ export function FolderVisualAnalytics({
                                     return null;
                                   }}
                                 />
-                                <Area type="monotone" dataKey="count" stroke="#ec4899" fill={`url(#tagAreaGradFolder_${viz.id})`} strokeWidth={2} />
+                                <Area type="monotone" dataKey="count" stroke={STUDIO_ACCENTS.tagAreaAccent} fill={`url(#tagAreaGradFolder_${viz.id})`} strokeWidth={2} />
                               </AreaChart>
                             </ResponsiveContainer>
                           </div>
@@ -1370,8 +1371,8 @@ export function FolderVisualAnalytics({
                                 }}
                               >
                                 <CartesianGrid strokeDasharray="3 3" opacity={0.06} />
-                                <XAxis dataKey="tier" tick={{ fontSize: 10 }} stroke="#94a3b8" />
-                                <YAxis allowDecimals={false} tick={{ fontSize: 10 }} stroke="#94a3b8" />
+                                <XAxis dataKey="tier" tick={{ fontSize: 10 }} stroke={STUDIO_ACCENTS.axisMuted} />
+                                <YAxis allowDecimals={false} tick={{ fontSize: 10 }} stroke={STUDIO_ACCENTS.axisMuted} />
                                 <Tooltip />
                                 <Bar dataKey="count" radius={[4, 4, 0, 0]}>
                                   {engagementData.tiers.map((entry, idx) => (
@@ -1475,7 +1476,7 @@ export function FolderVisualAnalytics({
                       {/* Visual Card Footer Info */}
                       <div className="pt-2 flex items-center justify-between text-3xs font-mono text-muted-foreground border-t border-border/40 mt-2">
                         <span>Click visual to filter</span>
-                        <span className="uppercase">{viz.kind || (viz.chartConfig?.chartType ?? "CHART")}</span>
+                        <span>{String(viz.kind || (viz.chartConfig?.chartType ?? "chart")).toUpperCase()}</span>
                       </div>
                     </div>
                   </DashboardWidgetBox>

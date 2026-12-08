@@ -3,6 +3,7 @@
 import * as React from "react";
 import * as Plot from "@observablehq/plot";
 import { WidgetBoxContext } from "@/components/home/dashboard-widget-box";
+import { STUDIO_ACCENTS } from "@/lib/theme/palettes";
 
 export type ObservablePlotType =
   // Bars & Columns
@@ -150,7 +151,7 @@ export function ObservablePlotView({
       const xField = config.x || "x";
       const yField = config.y || "y";
       const fillField = config.fill || "currentColor";
-      const strokeColor = config.stroke || "#2f5fb3";
+      const strokeColor = config.stroke || STUDIO_ACCENTS.observableDefault;
       const markerOptions = config.marker ? { markerEnd: "arrow" as any, markerStart: "dot" as any } : {};
 
       const useColorScheme = Boolean(config.colorScheme && config.colorScheme !== "none");
@@ -174,7 +175,7 @@ export function ObservablePlotView({
           Plot.barX(data, {
             y: yField,
             x: xField,
-            fill: useColorScheme ? (config.z || dynamicFill) : (config.fill || "#2f5fb3"),
+            fill: useColorScheme ? (config.z || dynamicFill) : (config.fill || STUDIO_ACCENTS.observableDefault),
             rx: 4,
             sort: { y: "-x" },
             tip: tipEnabled,
@@ -189,7 +190,7 @@ export function ObservablePlotView({
           Plot.barY(data, {
             x: xField,
             y: yField,
-            fill: useColorScheme ? (config.z || dynamicFill) : (config.fill || "#2f5fb3"),
+            fill: useColorScheme ? (config.z || dynamicFill) : (config.fill || STUDIO_ACCENTS.observableDefault),
             rx: 4,
             tip: tipEnabled,
           })
@@ -277,7 +278,7 @@ export function ObservablePlotView({
           Plot.dot(data, {
             x: xField,
             y: yField,
-            fill: useColorScheme ? (config.z || dynamicFill) : (config.fill || "#2f5fb3"),
+            fill: useColorScheme ? (config.z || dynamicFill) : (config.fill || STUDIO_ACCENTS.observableDefault),
             r: config.r ? (typeof config.r === "string" ? config.r : config.r) : 6,
             fillOpacity: 0.85,
             stroke: "currentColor",
@@ -294,7 +295,7 @@ export function ObservablePlotView({
             x: xField,
             y: yField,
             r: (d: any) => Math.min(24, Math.max(5, Math.sqrt(d.value || d.r || d.count || d.visitCount || 1) * 3.5)),
-            fill: useColorScheme ? (config.z || dynamicFill) : (config.fill || "#2f5fb3"),
+            fill: useColorScheme ? (config.z || dynamicFill) : (config.fill || STUDIO_ACCENTS.observableDefault),
             fillOpacity: 0.8,
             stroke: "currentColor",
             strokeWidth: 1,

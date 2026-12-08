@@ -13,8 +13,8 @@ const AlertDialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Popup>
 >(({ className, children, ...props }, ref) => (
   <AlertDialogPrimitive.Portal>
-    <AlertDialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/55 transition-opacity duration-150 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+    <AlertDialogPrimitive.Backdrop className="fixed inset-0 z-overlay bg-black/55 transition-opacity duration-150 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
+    <div className="fixed inset-0 z-modal flex items-center justify-center p-4 pointer-events-none">
       <AlertDialogPrimitive.Popup
         ref={ref}
         className={cn(

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { bookmarksApi, workspaceApi } from "@/lib/api";
+import { BRAND_COLORS, DOMAIN_HEALTH_COLORS } from "@/lib/theme/palettes";
 import {
   ArrowLeft,
   Globe,
@@ -60,11 +61,7 @@ interface DomainInsightsViewProps {
   onToggleFavorite?: (bm: BookmarkWithDetails) => void;
 }
 
-const HEALTH_COLORS = {
-  alive: "#10b981",
-  dead: "#ef4444",
-  pending: "#f59e0b",
-};
+const HEALTH_COLORS = DOMAIN_HEALTH_COLORS;
 
 export function DomainInsightsView({
   domain,
@@ -372,8 +369,8 @@ export function DomainInsightsView({
                     <AreaChart data={data.timeline} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
                       <defs>
                         <linearGradient id="domainTimelineGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#2563eb" stopOpacity={0.25} />
-                          <stop offset="95%" stopColor="#2563eb" stopOpacity={0.0} />
+                          <stop offset="5%" stopColor={BRAND_COLORS.blueDark} stopOpacity={0.25} />
+                          <stop offset="95%" stopColor={BRAND_COLORS.blueDark} stopOpacity={0.0} />
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" opacity={0.06} />
@@ -396,7 +393,7 @@ export function DomainInsightsView({
                       <Area
                         type="monotone"
                         dataKey="count"
-                        stroke="#2563eb"
+                        stroke={BRAND_COLORS.blueDark}
                         strokeWidth={2}
                         fill="url(#domainTimelineGrad)"
                       />

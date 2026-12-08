@@ -5,6 +5,7 @@ import { Folder as FolderIcon, X, Search, Check, Copy, ChevronRight, ChevronDown
 import type { BookmarkWithDetails, Folder, FolderTreeNode } from "@/server/db/schema";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { bookmarksApi } from "@/lib/api";
+import { DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -140,7 +141,7 @@ export function CopyBookmarkModal({
 
             <div
               className="h-5 w-5 rounded flex items-center justify-center shrink-0"
-              style={{ backgroundColor: `${node.color || "#3b82f6"}20` }}
+              style={{ backgroundColor: `${node.color || DEFAULT_FOLDER_COLOR}20` }}
             >
               <FolderIconRenderer icon={node.icon} color={node.color} className="h-3.5 w-3.5" />
             </div>

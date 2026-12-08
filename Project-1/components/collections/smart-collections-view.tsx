@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { apiRequest, foldersApi, smartCollectionsApi } from "@/lib/api";
+import { DEFAULT_UNSORTED_COLOR } from "@/lib/theme/palettes";
 import {
   Sparkles,
   Plus,
@@ -146,7 +147,7 @@ export function SmartCollectionsView({
       // 1. Create a real static folder
       const data = await foldersApi.create({
         name: `${selectedCollection.name} (Folder)`,
-        color: selectedCollection.color || "#8b5cf6",
+        color: selectedCollection.color || DEFAULT_UNSORTED_COLOR,
         icon: selectedCollection.icon || "Folder",
       });
       if (!data.success || !data.folder) {
@@ -321,11 +322,11 @@ export function SmartCollectionsView({
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div
                           className="h-6 w-6 rounded-md flex items-center justify-center shrink-0 border border-border/60"
-                          style={{ backgroundColor: `${col.color || "#8b5cf6"}20` }}
+                          style={{ backgroundColor: `${col.color || DEFAULT_UNSORTED_COLOR}20` }}
                         >
                           <FolderIconRenderer
                             icon={col.icon || "Sparkles"}
-                            color={col.color || "#8b5cf6"}
+                            color={col.color || DEFAULT_UNSORTED_COLOR}
                             className="h-3.5 w-3.5"
                           />
                         </div>
@@ -374,11 +375,11 @@ export function SmartCollectionsView({
                   <div className="flex items-center gap-2.5">
                     <div
                       className="h-8 w-8 rounded-lg flex items-center justify-center shrink-0 border border-border/60"
-                      style={{ backgroundColor: `${selectedCollection.color || "#8b5cf6"}20` }}
+                      style={{ backgroundColor: `${selectedCollection.color || DEFAULT_UNSORTED_COLOR}20` }}
                     >
                       <FolderIconRenderer
                         icon={selectedCollection.icon || "Sparkles"}
-                        color={selectedCollection.color || "#8b5cf6"}
+                        color={selectedCollection.color || DEFAULT_UNSORTED_COLOR}
                         className="h-4 w-4"
                       />
                     </div>

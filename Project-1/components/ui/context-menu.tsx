@@ -13,11 +13,11 @@ const ContextMenuContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Popup>
 >(({ className, children, ...props }, ref) => (
   <ContextMenuPrimitive.Portal>
-    <ContextMenuPrimitive.Positioner className="z-[130] outline-none">
+    <ContextMenuPrimitive.Positioner className="z-popover outline-none">
       <ContextMenuPrimitive.Popup
         ref={ref}
         className={cn(
-          "z-[130] min-w-[11rem] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-raised outline-none",
+          "z-popover min-w-[11rem] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-raised outline-none",
           "origin-[var(--transform-origin)] transition-[transform,opacity] duration-120 ease-out",
           "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
           "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",

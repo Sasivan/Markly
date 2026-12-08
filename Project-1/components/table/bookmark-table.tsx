@@ -76,6 +76,7 @@ import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { FolderVisualAnalytics, type FolderFilter } from "@/components/folder/folder-visual-analytics";
 import type { BookmarkWithDetails, Folder as FolderType } from "@/server/db/schema";
 import { bookmarksApi } from "@/lib/api";
+import { DEFAULT_FOLDER_COLOR, DEFAULT_TAG_COLOR } from "@/lib/theme/palettes";
 import { formatDate, formatDateTime } from "@/lib/utils";
 
 interface BookmarkTableProps {
@@ -669,7 +670,7 @@ export function BookmarkTable({
         id: f.id,
         name: f.name,
         icon: f.icon || "folder",
-        color: f.color || "#3b82f6",
+        color: f.color || DEFAULT_FOLDER_COLOR,
         bookmarks: [],
       });
     }
@@ -678,7 +679,7 @@ export function BookmarkTable({
       id: "unsorted",
       name: "Unsorted (Inbox)",
       icon: "inbox",
-      color: "#64748b",
+      color: DEFAULT_TAG_COLOR,
       bookmarks: [],
     });
 
@@ -1051,9 +1052,9 @@ export function BookmarkTable({
   // Helper: for any site or subfolder, show ONLY its parent folder
   const getParentFolderInfo = React.useCallback(
     (bm: BookmarkWithDetails) => {
-      if (!bm.folderId) return { name: "Unsorted", icon: "folder", color: "#64748b" };
+      if (!bm.folderId) return { name: "Unsorted", icon: "folder", color: DEFAULT_TAG_COLOR };
       const currentFolder = folders.find((f) => f.id === bm.folderId);
-      if (!currentFolder) return { name: bm.folderName || "Unsorted", icon: "folder", color: "#64748b" };
+      if (!currentFolder) return { name: bm.folderName || "Unsorted", icon: "folder", color: DEFAULT_TAG_COLOR };
 
       // If current folder has a parent folder, return the parent folder!
       const pid = currentFolder.parentId ?? (currentFolder as any).parent_id;
@@ -1063,7 +1064,7 @@ export function BookmarkTable({
           return {
             name: parentFolder.name,
             icon: parentFolder.icon || "folder",
-            color: parentFolder.color || "#3b82f6",
+            color: parentFolder.color || DEFAULT_FOLDER_COLOR,
           };
         }
       }
@@ -1072,7 +1073,7 @@ export function BookmarkTable({
       return {
         name: currentFolder.name,
         icon: currentFolder.icon || "folder",
-        color: currentFolder.color || "#3b82f6",
+        color: currentFolder.color || DEFAULT_FOLDER_COLOR,
       };
     },
     [folders]
@@ -1511,7 +1512,7 @@ export function BookmarkTable({
       {/* Table Controls Header: Search, Notion Filter, Sort, View Toggles & Columns */}
       <PageToolbar>
         {/* Left: Search Bar, Notion Filter & Sort */}
-        <SearchToolbar className="min-w-[280px] max-w-xl">
+        <SearchToolbar className="min-w-70 max-w-xl">
           {/* Global Fuzzy Search Bar */}
           <div className="relative flex-1">
             <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-2.5 pointer-events-none" />
@@ -1563,242 +1564,242 @@ export function BookmarkTable({
               align="start"
               className="w-80 sm:w-96 p-3 text-xs space-y-3 max-h-[75vh] overflow-y-auto mk-scroll"
             >
-                <div className="flex items-center justify-between border-b border-border pb-2">
-                  <div className="flex items-center gap-1.5">
-                    <Filter className="h-3.5 w-3.5 text-primary" />
-                    <span className="font-semibold text-xs text-foreground">Filter Rules</span>
-                    <span className="text-3xs font-mono px-1.5 py-0.5 rounded bg-secondary text-muted-foreground ml-1">
-                      {filteredData.length} matches
-                    </span>
-                  </div>
-                  {columnFilters.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleSaveColumnFilters([]);
-                        setStatusFilter("all");
-                      }}
-                      className="text-2xs text-primary hover:underline cursor-pointer font-medium"
-                    >
-                      Clear All
-                    </button>
-                  )}
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <div className="flex items-center gap-1.5">
+                  <Filter className="h-3.5 w-3.5 text-primary" />
+                  <span className="font-semibold text-xs text-foreground">Filter Rules</span>
+                  <span className="text-3xs font-mono px-1.5 py-0.5 rounded bg-secondary text-muted-foreground ml-1">
+                    {filteredData.length} matches
+                  </span>
                 </div>
-
-                {columnFilters.length === 0 ? (
-                  <div className="py-4 text-center text-xs text-muted-foreground space-y-1">
-                    <p>No active filter rules.</p>
-                    <p className="text-2xs">Add conditions to filter by title, domain, folder, tags, or notes.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {columnFilters.map((rule, idx) => (
-                      <div key={rule.id} className="p-2 rounded-lg border border-border bg-secondary/30 space-y-1.5">
-                        <div className="flex items-center justify-between gap-1 text-2xs font-mono text-muted-foreground">
-                          <span>{idx === 0 ? "Where" : "And"}</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleSaveColumnFilters(columnFilters.filter((r) => r.id !== rule.id));
-                            }}
-                            className="text-muted-foreground hover:text-destructive p-0.5 rounded cursor-pointer transition-colors"
-                            title="Remove condition"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {/* Field Selector */}
-                          <Select
-                            value={rule.field}
-                            onChange={(e) => {
-                              const newField = e.target.value as ColumnFilterField;
-                              let defOp: ColumnFilterOperator = "contains";
-                              let defVal = "";
-                              if (newField === "folder") { defOp = "equals"; defVal = "__UNSORTED__"; }
-                              else if (newField === "status") { defOp = "equals"; defVal = "alive"; }
-                              else if (newField === "favorite") { defOp = "is_starred"; defVal = "starred"; }
-                              else if (newField === "visitCount") { defOp = "greater_than"; defVal = "0"; }
-                              else if (newField === "recency") { defOp = "equals"; defVal = "week"; }
-                              else if (newField === "lastClicked") { defOp = "equals"; defVal = "7d"; }
-                              else if (newField === "url") { defOp = "contains"; defVal = ""; }
-                              const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, field: newField, operator: defOp, value: defVal } : r);
-                              handleSaveColumnFilters(updated);
-                            }}
-                            className="h-7 px-1.5 rounded border border-border bg-card text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                          >
-                            <option value="title">Title</option>
-                            <option value="url">URL</option>
-                            <option value="domain">Domain</option>
-                            <option value="folder">Folder</option>
-                            <option value="tags">Tags</option>
-                            <option value="notes">Notes</option>
-                            <option value="status">Health Status</option>
-                            <option value="favorite">Starred</option>
-                            <option value="visitCount">Visit Count</option>
-                            <option value="lastClicked">Last Clicked</option>
-                            <option value="recency">Date Added</option>
-                          </Select>
-
-                          {/* Operator Selector */}
-                          <Select
-                            value={rule.operator}
-                            onChange={(e) => {
-                              const newOp = e.target.value as ColumnFilterOperator;
-                              const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, operator: newOp } : r);
-                              handleSaveColumnFilters(updated);
-                            }}
-                            className="h-7 px-1.5 rounded border border-border bg-card text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                          >
-                            {rule.field === "title" || rule.field === "domain" || rule.field === "notes" || rule.field === "url" ? (
-                              <>
-                                <option value="contains">contains</option>
-                                <option value="does_not_contain">does not contain</option>
-                                <option value="starts_with">starts with</option>
-                                <option value="is_empty">is empty</option>
-                                <option value="is_not_empty">is not empty</option>
-                              </>
-                            ) : rule.field === "folder" ? (
-                              <>
-                                <option value="equals">is</option>
-                                <option value="not_equals">is not</option>
-                              </>
-                            ) : rule.field === "visitCount" ? (
-                              <>
-                                <option value="equals">is exactly</option>
-                                <option value="greater_than">is greater than</option>
-                              </>
-                            ) : rule.field === "favorite" ? (
-                              <>
-                                <option value="is_starred">is starred</option>
-                                <option value="is_not_starred">is not starred</option>
-                              </>
-                            ) : rule.field === "tags" ? (
-                              <>
-                                <option value="contains">includes tag</option>
-                                <option value="is_empty">has no tags</option>
-                                <option value="is_not_empty">has any tag</option>
-                              </>
-                            ) : (
-                              <option value="equals">equals</option>
-                            )}
-                          </Select>
-                        </div>
-
-                        {/* Value Input */}
-                        {rule.operator !== "is_empty" && rule.operator !== "is_not_empty" && rule.operator !== "is_starred" && rule.operator !== "is_not_starred" && (
-                          <div className="pt-0.5">
-                            {rule.field === "folder" ? (
-                              <Select
-                                value={rule.value}
-                                onChange={(e) => {
-                                  const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, value: e.target.value } : r);
-                                  handleSaveColumnFilters(updated);
-                                }}
-                                className="w-full h-7 px-1.5 rounded border border-border bg-card text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                              >
-                                <option value="__UNSORTED__">Unsorted (No Folder)</option>
-                                {folders
-                                  .filter((f) => f.id !== "__UNSORTED__")
-                                  .map((f) => (
-                                    <option key={f.id} value={f.id}>
-                                      {f.name}
-                                    </option>
-                                  ))}
-                              </Select>
-                            ) : rule.field === "status" ? (
-                              <Select
-                                value={rule.value}
-                                onChange={(e) => {
-                                  const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, value: e.target.value } : r);
-                                  handleSaveColumnFilters(updated);
-                                }}
-                                className="w-full h-7 px-1.5 rounded border border-border bg-card text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                              >
-                                <option value="alive">Reachable (200 OK)</option>
-                                <option value="dead">Dead / Broken</option>
-                              </Select>
-                            ) : rule.field === "lastClicked" ? (
-                              <Select
-                                value={rule.value}
-                                onChange={(e) => {
-                                  const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, value: e.target.value } : r);
-                                  handleSaveColumnFilters(updated);
-                                }}
-                                className="w-full h-7 px-1.5 rounded border border-border bg-card text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                              >
-                                <option value="24h">Clicked in Past 24 Hours</option>
-                                <option value="week">Clicked in Past 7 Days</option>
-                                <option value="month">Clicked in Past 30 Days</option>
-                                <option value="never">Never Clicked / Unvisited</option>
-                              </Select>
-                            ) : rule.field === "recency" ? (
-                              <Select
-                                value={rule.value}
-                                onChange={(e) => {
-                                  const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, value: e.target.value } : r);
-                                  handleSaveColumnFilters(updated);
-                                }}
-                                className="w-full h-7 px-1.5 rounded border border-border bg-card text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                              >
-                                <option value="24h">Past 24 Hours</option>
-                                <option value="week">Past 7 Days</option>
-                                <option value="month">Past 30 Days</option>
-                              </Select>
-                            ) : (
-                              <input
-                                type={rule.field === "visitCount" ? "number" : "text"}
-                                value={rule.value}
-                                onChange={(e) => {
-                                  const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, value: e.target.value } : r);
-                                  handleSaveColumnFilters(updated);
-                                }}
-                                placeholder={
-                                  rule.field === "tags"
-                                    ? "Tag name (e.g. design)"
-                                    : rule.field === "visitCount"
-                                      ? "0"
-                                      : "Type text to match..."
-                                }
-                                className="w-full h-7 px-2 rounded border border-border bg-card text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                              />
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Add Rule Button */}
-                <div className="pt-1 border-t border-border flex items-center justify-between">
-                  <Button
-                    size="sm"
-                    variant="ghost"
+                {columnFilters.length > 0 && (
+                  <button
+                    type="button"
                     onClick={() => {
-                      const newRule: ColumnFilterRule = {
-                        id: `cfr_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`,
-                        field: "title",
-                        operator: "contains",
-                        value: "",
-                      };
-                      handleSaveColumnFilters([...columnFilters, newRule]);
+                      handleSaveColumnFilters([]);
+                      setStatusFilter("all");
                     }}
-                    className="h-7 px-2.5 text-xs text-primary hover:bg-primary/10 flex items-center gap-1.5 cursor-pointer font-medium"
+                    className="text-2xs text-primary hover:underline cursor-pointer font-medium"
                   >
-                    <Plus className="h-3 w-3" />
-                    <span>Add filter condition</span>
-                  </Button>
+                    Clear All
+                  </button>
+                )}
+              </div>
 
-                  <Button
-                    size="sm"
-                    onClick={() => setFilterMenuOpen(false)}
-                    className="h-7 px-3 text-xs bg-primary text-primary-foreground cursor-pointer"
-                  >
-                    Done
-                  </Button>
+              {columnFilters.length === 0 ? (
+                <div className="py-4 text-center text-xs text-muted-foreground space-y-1">
+                  <p>No active filter rules.</p>
+                  <p className="text-2xs">Add conditions to filter by title, domain, folder, tags, or notes.</p>
                 </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {columnFilters.map((rule, idx) => (
+                    <div key={rule.id} className="p-2 rounded-lg border border-border bg-secondary/30 space-y-1.5">
+                      <div className="flex items-center justify-between gap-1 text-2xs font-mono text-muted-foreground">
+                        <span>{idx === 0 ? "Where" : "And"}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleSaveColumnFilters(columnFilters.filter((r) => r.id !== rule.id));
+                          }}
+                          className="text-muted-foreground hover:text-destructive p-0.5 rounded cursor-pointer transition-colors"
+                          title="Remove condition"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {/* Field Selector */}
+                        <Select
+                          value={rule.field}
+                          onChange={(e) => {
+                            const newField = e.target.value as ColumnFilterField;
+                            let defOp: ColumnFilterOperator = "contains";
+                            let defVal = "";
+                            if (newField === "folder") { defOp = "equals"; defVal = "__UNSORTED__"; }
+                            else if (newField === "status") { defOp = "equals"; defVal = "alive"; }
+                            else if (newField === "favorite") { defOp = "is_starred"; defVal = "starred"; }
+                            else if (newField === "visitCount") { defOp = "greater_than"; defVal = "0"; }
+                            else if (newField === "recency") { defOp = "equals"; defVal = "week"; }
+                            else if (newField === "lastClicked") { defOp = "equals"; defVal = "7d"; }
+                            else if (newField === "url") { defOp = "contains"; defVal = ""; }
+                            const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, field: newField, operator: defOp, value: defVal } : r);
+                            handleSaveColumnFilters(updated);
+                          }}
+                          className="h-7 px-1.5 rounded border border-border bg-card text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                        >
+                          <option value="title">Title</option>
+                          <option value="url">URL</option>
+                          <option value="domain">Domain</option>
+                          <option value="folder">Folder</option>
+                          <option value="tags">Tags</option>
+                          <option value="notes">Notes</option>
+                          <option value="status">Health Status</option>
+                          <option value="favorite">Starred</option>
+                          <option value="visitCount">Visit Count</option>
+                          <option value="lastClicked">Last Clicked</option>
+                          <option value="recency">Date Added</option>
+                        </Select>
+
+                        {/* Operator Selector */}
+                        <Select
+                          value={rule.operator}
+                          onChange={(e) => {
+                            const newOp = e.target.value as ColumnFilterOperator;
+                            const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, operator: newOp } : r);
+                            handleSaveColumnFilters(updated);
+                          }}
+                          className="h-7 px-1.5 rounded border border-border bg-card text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                        >
+                          {rule.field === "title" || rule.field === "domain" || rule.field === "notes" || rule.field === "url" ? (
+                            <>
+                              <option value="contains">contains</option>
+                              <option value="does_not_contain">does not contain</option>
+                              <option value="starts_with">starts with</option>
+                              <option value="is_empty">is empty</option>
+                              <option value="is_not_empty">is not empty</option>
+                            </>
+                          ) : rule.field === "folder" ? (
+                            <>
+                              <option value="equals">is</option>
+                              <option value="not_equals">is not</option>
+                            </>
+                          ) : rule.field === "visitCount" ? (
+                            <>
+                              <option value="equals">is exactly</option>
+                              <option value="greater_than">is greater than</option>
+                            </>
+                          ) : rule.field === "favorite" ? (
+                            <>
+                              <option value="is_starred">is starred</option>
+                              <option value="is_not_starred">is not starred</option>
+                            </>
+                          ) : rule.field === "tags" ? (
+                            <>
+                              <option value="contains">includes tag</option>
+                              <option value="is_empty">has no tags</option>
+                              <option value="is_not_empty">has any tag</option>
+                            </>
+                          ) : (
+                            <option value="equals">equals</option>
+                          )}
+                        </Select>
+                      </div>
+
+                      {/* Value Input */}
+                      {rule.operator !== "is_empty" && rule.operator !== "is_not_empty" && rule.operator !== "is_starred" && rule.operator !== "is_not_starred" && (
+                        <div className="pt-0.5">
+                          {rule.field === "folder" ? (
+                            <Select
+                              value={rule.value}
+                              onChange={(e) => {
+                                const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, value: e.target.value } : r);
+                                handleSaveColumnFilters(updated);
+                              }}
+                              className="w-full h-7 px-1.5 rounded border border-border bg-card text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                            >
+                              <option value="__UNSORTED__">Unsorted (No Folder)</option>
+                              {folders
+                                .filter((f) => f.id !== "__UNSORTED__")
+                                .map((f) => (
+                                  <option key={f.id} value={f.id}>
+                                    {f.name}
+                                  </option>
+                                ))}
+                            </Select>
+                          ) : rule.field === "status" ? (
+                            <Select
+                              value={rule.value}
+                              onChange={(e) => {
+                                const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, value: e.target.value } : r);
+                                handleSaveColumnFilters(updated);
+                              }}
+                              className="w-full h-7 px-1.5 rounded border border-border bg-card text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                            >
+                              <option value="alive">Reachable (200 OK)</option>
+                              <option value="dead">Dead / Broken</option>
+                            </Select>
+                          ) : rule.field === "lastClicked" ? (
+                            <Select
+                              value={rule.value}
+                              onChange={(e) => {
+                                const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, value: e.target.value } : r);
+                                handleSaveColumnFilters(updated);
+                              }}
+                              className="w-full h-7 px-1.5 rounded border border-border bg-card text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                            >
+                              <option value="24h">Clicked in Past 24 Hours</option>
+                              <option value="week">Clicked in Past 7 Days</option>
+                              <option value="month">Clicked in Past 30 Days</option>
+                              <option value="never">Never Clicked / Unvisited</option>
+                            </Select>
+                          ) : rule.field === "recency" ? (
+                            <Select
+                              value={rule.value}
+                              onChange={(e) => {
+                                const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, value: e.target.value } : r);
+                                handleSaveColumnFilters(updated);
+                              }}
+                              className="w-full h-7 px-1.5 rounded border border-border bg-card text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                            >
+                              <option value="24h">Past 24 Hours</option>
+                              <option value="week">Past 7 Days</option>
+                              <option value="month">Past 30 Days</option>
+                            </Select>
+                          ) : (
+                            <input
+                              type={rule.field === "visitCount" ? "number" : "text"}
+                              value={rule.value}
+                              onChange={(e) => {
+                                const updated = columnFilters.map((r) => r.id === rule.id ? { ...r, value: e.target.value } : r);
+                                handleSaveColumnFilters(updated);
+                              }}
+                              placeholder={
+                                rule.field === "tags"
+                                  ? "Tag name (e.g. design)"
+                                  : rule.field === "visitCount"
+                                    ? "0"
+                                    : "Type text to match..."
+                              }
+                              className="w-full h-7 px-2 rounded border border-border bg-card text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                            />
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Add Rule Button */}
+              <div className="pt-1 border-t border-border flex items-center justify-between">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    const newRule: ColumnFilterRule = {
+                      id: `cfr_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`,
+                      field: "title",
+                      operator: "contains",
+                      value: "",
+                    };
+                    handleSaveColumnFilters([...columnFilters, newRule]);
+                  }}
+                  className="h-7 px-2.5 text-xs text-primary hover:bg-primary/10 flex items-center gap-1.5 cursor-pointer font-medium"
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>Add filter condition</span>
+                </Button>
+
+                <Button
+                  size="sm"
+                  onClick={() => setFilterMenuOpen(false)}
+                  className="h-7 px-3 text-xs bg-primary text-primary-foreground cursor-pointer"
+                >
+                  Done
+                </Button>
+              </div>
             </PopoverContent>
           </Popover>
 
@@ -1835,9 +1836,8 @@ export function BookmarkTable({
                       const desc = isSelected ? !currentSort.desc : true;
                       handleSortingChange([{ id: opt.id, desc }]);
                     }}
-                    className={`justify-between text-xs ${
-                      isSelected ? "bg-accent text-accent-foreground font-semibold" : ""
-                    }`}
+                    className={`justify-between text-xs ${isSelected ? "bg-accent text-accent-foreground font-semibold" : ""
+                      }`}
                   >
                     <span>{opt.label}</span>
                     {isSelected && (
@@ -1861,8 +1861,8 @@ export function BookmarkTable({
             variant={isCustomView ? "secondary" : "outline"}
             onClick={handleToggleCustomSync}
             className={`h-8 px-2 text-xs gap-1.5 cursor-pointer transition-colors ${isCustomView
-                ? "bg-primary/10 text-primary border-primary/30 hover:bg-primary/20"
-                : "text-muted-foreground hover:text-foreground"
+              ? "bg-primary/10 text-primary border-primary/30 hover:bg-primary/20"
+              : "text-muted-foreground hover:text-foreground"
               }`}
             title={
               isCustomView
@@ -1903,129 +1903,129 @@ export function BookmarkTable({
             </PopoverTrigger>
 
             <PopoverContent align="end" className="w-64 p-2 text-xs space-y-1.5">
-                <div className="px-2 py-1 text-2xs font-semibold text-muted-foreground flex items-center justify-between border-b border-border pb-1.5">
-                  <span>Layout View Mode</span>
-                  <span className="text-3xs font-mono px-1.5 py-0.5 rounded bg-secondary text-primary font-medium">
-                    {isCustomView ? "Page Custom" : "Universal"}
-                  </span>
+              <div className="px-2 py-1 text-2xs font-semibold text-muted-foreground flex items-center justify-between border-b border-border pb-1.5">
+                <span>Layout View Mode</span>
+                <span className="text-3xs font-mono px-1.5 py-0.5 rounded bg-secondary text-primary font-medium">
+                  {isCustomView ? "Page Custom" : "Universal"}
+                </span>
+              </div>
+
+              {/* The 5 Notion-Inspired Modes */}
+              <div className="space-y-0.5">
+                {[
+                  { id: "table", label: "Table", icon: TableIcon, desc: "Spreadsheet with sort, filters & editing" },
+                  { id: "board", label: "Board", icon: Kanban, desc: "Kanban columns grouped by status" },
+                  { id: "cards", label: "Cards", icon: LayoutGrid, desc: "Visual gallery with cover snapshots" },
+                  { id: "list", label: "List", icon: List, desc: "Clean document rows for scanning" },
+                  { id: "compact", label: "Compact", icon: Rows3, desc: "Ultra-dense space-saving rows" },
+                ].map((v) => {
+                  const Icon = v.icon;
+                  const isSel = viewMode === v.id;
+                  return (
+                    <div key={v.id} className="space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setViewMode(v.id as any);
+                          if (v.id !== "cards") {
+                            setViewMenuOpen(false);
+                          }
+                        }}
+                        className={`w-full flex items-start gap-2.5 px-2 py-1.5 rounded-sm text-left transition-colors cursor-pointer ${isSel ? "bg-primary/10 text-primary font-medium" : "text-foreground hover:bg-accent"
+                          }`}
+                      >
+                        <Icon className={`h-4 w-4 mt-0.5 shrink-0 ${isSel ? "text-primary" : "text-muted-foreground"}`} />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs">{v.label}</span>
+                            {isSel && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
+                          </div>
+                          <p className="text-3xs text-muted-foreground truncate">{v.desc}</p>
+                        </div>
+                      </button>
+
+                      {/* 3 Card Variations Directly Under Cards */}
+                      {v.id === "cards" && isSel && (
+                        <div className="ml-6 mr-2 my-1 space-y-1 rounded-sm bg-secondary/50 p-1.5">
+                          <div className="mk-eyebrow flex items-center justify-between">
+                            <span>3 Card Variations</span>
+                            <span className="capitalize text-primary font-mono">{cardFallbackMode}</span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-1">
+                            {[
+                              { id: "thumbnail", label: "Snapshot" },
+                              { id: "monogram", label: "Gradient" },
+                              { id: "icon", label: "Logo" },
+                            ].map((s) => (
+                              <button
+                                key={s.id}
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setCardFallback(s.id as any);
+                                  if (viewMode !== "cards") setViewMode("cards");
+                                }}
+                                className={`px-1 py-1 rounded text-3xs font-medium border text-center cursor-pointer transition-colors ${cardFallbackMode === s.id
+                                  ? "bg-primary text-primary-foreground border-primary font-semibold"
+                                  : "bg-background text-foreground border-border hover:bg-secondary"
+                                  }`}
+                              >
+                                {s.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* View-Specific Customization Properties */}
+              <div className="border-t border-border pt-1.5 mt-1 px-2 space-y-1.5">
+                <div className="mk-eyebrow">
+                  View Properties
                 </div>
 
-                {/* The 5 Notion-Inspired Modes */}
-                <div className="space-y-0.5">
-                  {[
-                    { id: "table", label: "Table", icon: TableIcon, desc: "Spreadsheet with sort, filters & editing" },
-                    { id: "board", label: "Board", icon: Kanban, desc: "Kanban columns grouped by status" },
-                    { id: "cards", label: "Cards", icon: LayoutGrid, desc: "Visual gallery with cover snapshots" },
-                    { id: "list", label: "List", icon: List, desc: "Clean document rows for scanning" },
-                    { id: "compact", label: "Compact", icon: Rows3, desc: "Ultra-dense space-saving rows" },
-                  ].map((v) => {
-                    const Icon = v.icon;
-                    const isSel = viewMode === v.id;
-                    return (
-                      <div key={v.id} className="space-y-1">
+                {viewMode === "cards" && (
+                  <div className="space-y-1">
+                    <span className="text-2xs text-muted-foreground">Card Cover Style:</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {[
+                        { id: "thumbnail", label: "Snapshot" },
+                        { id: "icon", label: "Logo" },
+                        { id: "monogram", label: "Gradient" },
+                      ].map((s) => (
                         <button
+                          key={s.id}
                           type="button"
-                          onClick={() => {
-                            setViewMode(v.id as any);
-                            if (v.id !== "cards") {
-                              setViewMenuOpen(false);
-                            }
-                          }}
-                          className={`w-full flex items-start gap-2.5 px-2 py-1.5 rounded-sm text-left transition-colors cursor-pointer ${isSel ? "bg-primary/10 text-primary font-medium" : "text-foreground hover:bg-accent"
+                          onClick={() => setCardFallback(s.id as any)}
+                          className={`px-1.5 py-1 rounded text-3xs font-medium border text-center cursor-pointer transition-colors ${cardFallbackMode === s.id
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-secondary/50 text-foreground border-border hover:bg-secondary"
                             }`}
                         >
-                          <Icon className={`h-4 w-4 mt-0.5 shrink-0 ${isSel ? "text-primary" : "text-muted-foreground"}`} />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs">{v.label}</span>
-                              {isSel && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
-                            </div>
-                            <p className="text-3xs text-muted-foreground truncate">{v.desc}</p>
-                          </div>
+                          {s.label}
                         </button>
-
-                        {/* 3 Card Variations Directly Under Cards */}
-                        {v.id === "cards" && isSel && (
-                          <div className="ml-6 mr-2 my-1 space-y-1 rounded-sm bg-secondary/50 p-1.5">
-                            <div className="mk-eyebrow flex items-center justify-between">
-                              <span>3 Card Variations</span>
-                              <span className="capitalize text-primary font-mono">{cardFallbackMode}</span>
-                            </div>
-                            <div className="grid grid-cols-3 gap-1">
-                              {[
-                                { id: "thumbnail", label: "Snapshot" },
-                                { id: "monogram", label: "Gradient" },
-                                { id: "icon", label: "Logo" },
-                              ].map((s) => (
-                                <button
-                                  key={s.id}
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setCardFallback(s.id as any);
-                                    if (viewMode !== "cards") setViewMode("cards");
-                                  }}
-                                  className={`px-1 py-1 rounded text-3xs font-medium border text-center cursor-pointer transition-colors ${cardFallbackMode === s.id
-                                      ? "bg-primary text-primary-foreground border-primary font-semibold"
-                                      : "bg-background text-foreground border-border hover:bg-secondary"
-                                    }`}
-                                >
-                                  {s.label}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* View-Specific Customization Properties */}
-                <div className="border-t border-border pt-1.5 mt-1 px-2 space-y-1.5">
-                  <div className="mk-eyebrow">
-                    View Properties
+                      ))}
+                    </div>
                   </div>
+                )}
 
-                  {viewMode === "cards" && (
-                    <div className="space-y-1">
-                      <span className="text-2xs text-muted-foreground">Card Cover Style:</span>
-                      <div className="grid grid-cols-3 gap-1">
-                        {[
-                          { id: "thumbnail", label: "Snapshot" },
-                          { id: "icon", label: "Logo" },
-                          { id: "monogram", label: "Gradient" },
-                        ].map((s) => (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => setCardFallback(s.id as any)}
-                            className={`px-1.5 py-1 rounded text-3xs font-medium border text-center cursor-pointer transition-colors ${cardFallbackMode === s.id
-                                ? "bg-primary text-primary-foreground border-primary"
-                                : "bg-secondary/50 text-foreground border-border hover:bg-secondary"
-                              }`}
-                          >
-                            {s.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                {(viewMode === "table" || viewMode === "compact") && (
+                  <div className="flex items-center justify-between text-2xs py-0.5">
+                    <span className="text-muted-foreground">Dense Rows</span>
+                    <span className="text-3xs font-mono text-primary font-medium">Auto-fitted</span>
+                  </div>
+                )}
 
-                  {(viewMode === "table" || viewMode === "compact") && (
-                    <div className="flex items-center justify-between text-2xs py-0.5">
-                      <span className="text-muted-foreground">Dense Rows</span>
-                      <span className="text-3xs font-mono text-primary font-medium">Auto-fitted</span>
-                    </div>
-                  )}
-
-                  {viewMode === "board" && (
-                    <div className="flex items-center justify-between text-2xs py-0.5">
-                      <span className="text-muted-foreground">Grouping</span>
-                      <span className="text-3xs font-mono text-primary font-medium">Status & Health</span>
-                    </div>
-                  )}
-                </div>
+                {viewMode === "board" && (
+                  <div className="flex items-center justify-between text-2xs py-0.5">
+                    <span className="text-muted-foreground">Grouping</span>
+                    <span className="text-3xs font-mono text-primary font-medium">Status & Health</span>
+                  </div>
+                )}
+              </div>
             </PopoverContent>
           </Popover>
 
@@ -2136,7 +2136,7 @@ export function BookmarkTable({
             onScroll={handleTableScroll}
             className="overflow-x-auto overflow-y-auto mk-scroll-x mk-scroll max-h-[75vh]"
           >
-            <table className="w-full min-w-[720px] table-fixed text-left text-xs border-collapse lg:min-w-0">
+            <table className="w-full min-w-180 table-fixed text-left text-xs border-collapse lg:min-w-0">
               <thead className="sticky top-0 z-20 bg-card border-b border-border">
                 {table.getHeaderGroups().map((headerGroup) => (
                   <tr key={headerGroup.id} className="bg-muted/50 text-muted-foreground font-medium">
@@ -2144,7 +2144,7 @@ export function BookmarkTable({
                       <th
                         key={header.id}
                         style={{ width: TABLE_COLUMN_WIDTHS[header.column.id] }}
-                        className="truncate py-2 px-1.5 select-none text-2xs uppercase tracking-[0.06em] whitespace-nowrap xl:px-2.5"
+                        className="truncate py-2 px-1.5 select-none text-2xs tracking-wide whitespace-nowrap xl:px-2.5"
                       >
                         {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                       </th>
@@ -2461,7 +2461,7 @@ export function BookmarkTable({
                       >
                         <defs>
                           <pattern id={`pat-${bm.id}`} width="20" height="20" patternUnits="userSpaceOnUse">
-                            <circle cx="2" cy="2" r="1" fill="#fff" />
+                            <circle cx="2" cy="2" r="1" fill="white" />
                           </pattern>
                         </defs>
                         <rect width="100%" height="100%" fill={`url(#pat-${bm.id})`} />

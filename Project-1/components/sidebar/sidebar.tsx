@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { apiRequest, bookmarksApi, foldersApi, smartCollectionsApi } from "@/lib/api";
+import { DEFAULT_FOLDER_COLOR, DEFAULT_UNSORTED_COLOR } from "@/lib/theme/palettes";
 import {
   Folder,
   Star,
@@ -397,7 +398,7 @@ export function Sidebar({
         name: name.trim() || "New Folder",
         parentId: parentId || null,
         icon: icon || "Folder",
-        color: color || "#3b82f6",
+        color: color || DEFAULT_FOLDER_COLOR,
       });
       if (data.success && data.folder) {
         onRefreshData();
@@ -946,7 +947,7 @@ export function Sidebar({
         <div
           aria-hidden="true"
           onClick={() => setCollapsed(true)}
-          className="fixed inset-0 z-[44] bg-foreground/25"
+          className="fixed inset-0 z-sidebar bg-foreground/25"
         />
       )}
 
@@ -954,7 +955,7 @@ export function Sidebar({
       <aside
         style={{ width: isPhone ? Math.min(sidebarWidth, 320) : `${sidebarWidth}px` }}
         aria-label="Workspace sidebar"
-        className={`${isPhone ? "fixed inset-y-0 left-0 z-[45] shadow-overlay" : "relative"} flex-shrink-0 flex flex-col border-r border-sidebar-border bg-sidebar-bg h-full overflow-hidden select-none text-foreground`}
+        className={`${isPhone ? "fixed inset-y-0 left-0 z-overlay shadow-overlay" : "relative"} flex-shrink-0 flex flex-col border-r border-sidebar-border bg-sidebar-bg h-full overflow-hidden select-none text-foreground`}
       >
         {/* Workspace Brand Header - Locked to exact 10px coordinate as collapsed */}
         <div className="h-12 border-b border-sidebar-border flex items-center justify-between gap-2 px-3 bg-sidebar-bg flex-shrink-0">
@@ -1397,7 +1398,7 @@ export function Sidebar({
                 const unsortedFolder = folders.find((f) => f.id === "__UNSORTED__" || f.id.startsWith("fld_unsorted_"));
                 const unsortedName = unsortedFolder?.name || "Unsorted";
                 const unsortedIcon = unsortedFolder?.icon || "Inbox";
-                const unsortedColor = unsortedFolder?.color || "#8b5cf6";
+                const unsortedColor = unsortedFolder?.color || DEFAULT_UNSORTED_COLOR;
 
                 return (
                   <div

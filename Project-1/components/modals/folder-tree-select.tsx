@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
+import { DEFAULT_FOLDER_COLOR, DEFAULT_UNSORTED_COLOR } from "@/lib/theme/palettes";
 import type { Folder, FolderTreeNode } from "@/server/db/schema";
 
 export interface FolderTreeSelectProps {
@@ -398,7 +399,7 @@ export function FolderTreeSelect({
                 <>
                   <div
                     className="h-5 w-5 rounded flex items-center justify-center flex-shrink-0"
-                    style={{ backgroundColor: `${selectedFolder.color || "#3b82f6"}20` }}
+                    style={{ backgroundColor: `${selectedFolder.color || DEFAULT_FOLDER_COLOR}20` }}
                   >
                     <FolderIconRenderer
                       icon={selectedFolder.icon}
@@ -421,11 +422,11 @@ export function FolderTreeSelect({
                 <>
                   <div
                     className="h-5 w-5 rounded flex items-center justify-center flex-shrink-0"
-                    style={{ backgroundColor: `${(unsortedFolder?.color || "#8b5cf6")}20` }}
+                    style={{ backgroundColor: `${(unsortedFolder?.color || DEFAULT_UNSORTED_COLOR)}20` }}
                   >
                     <FolderIconRenderer
                       icon={unsortedFolder?.icon || "inbox"}
-                      color={unsortedFolder?.color || "#8b5cf6"}
+                      color={unsortedFolder?.color || DEFAULT_UNSORTED_COLOR}
                       className="h-3.5 w-3.5"
                     />
                   </div>
@@ -444,7 +445,7 @@ export function FolderTreeSelect({
           align="start"
           sideOffset={6}
           onKeyDown={handleTreeKeyDown}
-          className="flex max-h-80 w-[var(--anchor-width)] min-w-[280px] sm:min-w-[320px] max-w-[90vw] flex-col gap-2 overflow-hidden p-2"
+          className="flex max-h-80 w-[var(--anchor-width)] min-w-70 sm:min-w-80 max-w-[90vw] flex-col gap-2 overflow-hidden p-2"
         >
           {/* Search & Action Row */}
           <div className="flex items-center gap-1.5 pb-1 border-b border-border/60 flex-shrink-0">
@@ -541,7 +542,7 @@ export function FolderTreeSelect({
                 <div className="flex items-center gap-2">
                   <FolderIconRenderer
                     icon={unsortedFolder?.icon || "inbox"}
-                    color={unsortedFolder?.color || "#8b5cf6"}
+                    color={unsortedFolder?.color || DEFAULT_UNSORTED_COLOR}
                     className="h-4 w-4 flex-shrink-0"
                   />
                   <span className="font-medium text-xs">{effectiveUnsortedLabel}</span>

@@ -15,6 +15,11 @@ import { UniversalIconPicker } from "@/components/ui/universal-icon-picker";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { FolderTreeSelect } from "@/components/modals/folder-tree-select";
 import {
+  COLLECTION_COLOR_SWATCHES,
+  DEFAULT_FOLDER_COLOR,
+  DEFAULT_UNSORTED_COLOR,
+} from "@/lib/theme/palettes";
+import {
   Folder as FolderIcon,
   FolderInput,
   Plus,
@@ -50,24 +55,7 @@ interface EditCollectionModalProps {
   onDeleteFolder?: (folder: Folder) => void;
 }
 
-const COLOR_PALETTE = [
-  { name: "Blue", value: "#3b82f6" },
-  { name: "Indigo", value: "#6366f1" },
-  { name: "Violet", value: "#8b5cf6" },
-  { name: "Purple", value: "#a855f7" },
-  { name: "Pink", value: "#ec4899" },
-  { name: "Rose", value: "#f43f5e" },
-  { name: "Red", value: "#ef4444" },
-  { name: "Orange", value: "#f97316" },
-  { name: "Amber", value: "#f59e0b" },
-  { name: "Yellow", value: "#eab308" },
-  { name: "Lime", value: "#84cc16" },
-  { name: "Emerald", value: "#10b981" },
-  { name: "Teal", value: "#14b8a6" },
-  { name: "Cyan", value: "#06b6d4" },
-  { name: "Slate", value: "#64748b" },
-  { name: "Zinc", value: "#71717a" },
-];
+const COLOR_PALETTE = COLLECTION_COLOR_SWATCHES;
 
 export function EditCollectionModal({
   folder,
@@ -99,7 +87,7 @@ export function EditCollectionModal({
 
   const [name, setName] = React.useState("");
   const [selectedIcon, setSelectedIcon] = React.useState("folder");
-  const [selectedColor, setSelectedColor] = React.useState("#3b82f6");
+  const [selectedColor, setSelectedColor] = React.useState<string>(DEFAULT_FOLDER_COLOR);
   const [parentId, setParentId] = React.useState<string | null>(null);
   const [isSaving, setIsSaving] = React.useState(false);
 
@@ -111,7 +99,7 @@ export function EditCollectionModal({
     if (folder) {
       setName(folder.name);
       setSelectedIcon(folder.icon || (isPermanent ? "inbox" : "folder"));
-      setSelectedColor(folder.color || (isPermanent ? "#8b5cf6" : "#3b82f6"));
+      setSelectedColor(folder.color || (isPermanent ? DEFAULT_UNSORTED_COLOR : DEFAULT_FOLDER_COLOR));
       const p = folder.parentId ?? (folder as any).parent_id ?? null;
       setParentId(p);
     }

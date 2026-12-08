@@ -13,6 +13,7 @@ import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { KnowledgeGraph } from "@/components/graph/knowledge-graph";
 import { ActivityHeatmap365 } from "@/components/home/activity-heatmap-365";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { STUDIO_ACCENTS } from "@/lib/theme/palettes";
 import type { BookmarkWithDetails, Folder as FolderType } from "@/server/db/schema";
 import type { WidgetColSpan } from "@/components/home/home-layout-modal";
 
@@ -79,7 +80,7 @@ export function IntelligenceSystemsStudioBox({
   const [selectedFolderFilter, setSelectedFolderFilter] = React.useState<string>("all");
   const [onlyAlive, setOnlyAlive] = React.useState<boolean>(false);
 
-  const [accentColor, setAccentColor] = React.useState<string>("#7a5f8d");
+  const [accentColor, setAccentColor] = React.useState<string>(STUDIO_ACCENTS.intelSystems);
   const [icon, setIcon] = React.useState<string>("layers");
   const [savedPresetMsg, setSavedPresetMsg] = React.useState<string | null>(null);
 
@@ -354,7 +355,7 @@ export function IntelligenceSystemsStudioBox({
               </button>
             ))}
           </div>
-          <span className="text-3xs font-mono text-muted-foreground uppercase hidden sm:inline">
+          <span className="text-3xs font-mono text-muted-foreground hidden sm:inline">
             {filteredVariations.length} types shown
           </span>
         </div>
@@ -383,7 +384,7 @@ export function IntelligenceSystemsStudioBox({
                   <span className={`text-xs font-semibold truncate ${isSel ? "text-primary" : "text-foreground"}`}>
                     {v.label}
                   </span>
-                  <span className="text-3xs font-mono uppercase text-muted-foreground/60">{v.category}</span>
+                  <span className="text-3xs font-mono text-muted-foreground/60">{v.category}</span>
                 </div>
                 <p className="text-3xs text-muted-foreground truncate leading-tight">{v.desc}</p>
               </button>
@@ -484,18 +485,18 @@ export function IntelligenceSystemsStudioBox({
         <div className="pt-2 border-t border-border/60">
           <div className="flex items-center justify-between pb-1.5 text-xs">
             <span className="font-semibold text-foreground flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full animate-pulse" style={{ backgroundColor: accentColor }} />
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accentColor }} />
               Live Interactive System: {activeMeta.label}
             </span>
             <span className="text-3xs font-mono text-muted-foreground">{filteredBookmarks.length} sites evaluated</span>
           </div>
 
           <div
-            className="w-full h-full min-h-[380px] flex-1 rounded-xl border border-border/80 bg-background/50 p-2 overflow-hidden flex flex-col items-center justify-center transition-colors"
+            className="w-full h-full min-h-96 flex-1 rounded-xl border border-border/80 bg-background/50 p-2 overflow-hidden flex flex-col items-center justify-center transition-colors"
             style={{ borderColor: `${accentColor}30` }}
           >
             {intelType === "graph" ? (
-              <div className="w-full h-full min-h-[360px] flex-1 flex flex-col">
+              <div className="w-full h-full min-h-90 flex-1 flex flex-col">
                 <KnowledgeGraph
                   mode={selectedFolderFilter !== "all" ? "folder" : "global"}
                   folderId={selectedFolderFilter !== "all" ? selectedFolderFilter : undefined}
@@ -503,7 +504,7 @@ export function IntelligenceSystemsStudioBox({
                 />
               </div>
             ) : intelType === "tree" ? (
-              <div className="w-full h-full min-h-[240px] p-3 overflow-y-auto space-y-2 min-w-0">
+              <div className="w-full h-full min-h-60 p-3 overflow-y-auto space-y-2 min-w-0">
                 <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground pb-1.5 border-b border-border">
                   <span>Folder Collections Hierarchy ({folders.length})</span>
                   <span className="text-3xs text-muted-foreground/80 font-mono">
@@ -517,7 +518,10 @@ export function IntelligenceSystemsStudioBox({
                     return (
                       <div key={f.id} className="p-2.5 rounded-xl border border-border bg-card/80 flex flex-col justify-between gap-1 shadow-surface min-w-0 overflow-hidden">
                         <div className="flex items-center justify-between gap-2 min-w-0">
-                          <span className="font-semibold text-xs truncate">📁 {f.name}</span>
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-xs truncate">
+                            <FolderIconRenderer icon={f.icon} color={f.color || undefined} className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">{f.name}</span>
+                          </span>
                           <span className="text-3xs font-mono px-1.5 py-0.5 rounded bg-secondary text-primary font-semibold shrink-0">
                             {count} sites
                           </span>

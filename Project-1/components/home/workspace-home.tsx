@@ -3,6 +3,12 @@
 import * as React from "react";
 import { bookmarksApi } from "@/lib/api";
 import {
+  BRAND_COLORS,
+  DEFAULT_FOLDER_COLOR,
+  WORKSPACE_RECENCY_COLORS,
+  WORKSPACE_TAG_PALETTE,
+} from "@/lib/theme/palettes";
+import {
   Compass,
   Folder as FolderIcon,
   Clock,
@@ -400,23 +406,23 @@ export function WorkspaceHome({
     let title = "Quick Access";
     let src: "all" | "favorites" | "recent" | "unsorted" = "all";
     let icon = "compass";
-    let color = "#3b82f6";
+    let color: string = DEFAULT_FOLDER_COLOR;
 
     if (widgetId === "favorites") {
       title = "Starred Favorites";
       src = "favorites";
       icon = "star";
-      color = "#f59e0b";
+      color = BRAND_COLORS.amber;
     } else if (widgetId === "recent") {
       title = "Recently Visited";
       src = "recent";
       icon = "history";
-      color = "#3b82f6";
+      color = DEFAULT_FOLDER_COLOR;
     } else if (widgetId === "unsorted") {
       title = "Inbox / Unsorted";
       src = "unsorted";
       icon = "inbox";
-      color = "#a855f7";
+      color = BRAND_COLORS.purple;
     }
 
     setEditingUniversalConfig({
@@ -884,8 +890,8 @@ export function WorkspaceHome({
     for (const bm of bookmarks) {
       if (bm.isArchived) continue;
       for (const t of bm.tags || []) {
-        const existing = map.get(t.name) || { count: 0, color: t.color || "#3b82f6" };
-        map.set(t.name, { count: existing.count + 1, color: t.color || "#3b82f6" });
+        const existing = map.get(t.name) || { count: 0, color: t.color || DEFAULT_FOLDER_COLOR };
+        map.set(t.name, { count: existing.count + 1, color: t.color || DEFAULT_FOLDER_COLOR });
       }
     }
     return Array.from(map.entries())
@@ -925,18 +931,7 @@ export function WorkspaceHome({
   } | null>(null);
 
   // Calibrated archival dot palette for sites in spectrum
-  const DOT_PALETTE = [
-    "#2563eb", // Primary blue
-    "#475569", // Slate
-    "#0d9488", // Teal
-    "#6366f1", // Indigo
-    "#64748b", // Cool grey
-    "#d97706", // Amber
-    "#0284c7", // Sky
-    "#4f46e5", // Iris
-    "#059669", // Emerald
-    "#78716c", // Warm stone
-  ];
+  const DOT_PALETTE = WORKSPACE_TAG_PALETTE;
 
   // Compute Area Dot Spectrum data mapped dynamically across Hours (1 day) or Days (N days)
   const spectrumData = React.useMemo(() => {
@@ -951,11 +946,11 @@ export function WorkspaceHome({
     let gridLines: { xPercent: number; isMajor: boolean }[] = [];
 
     const lanes = [
-      { id: "24h", label: isHourly ? "< 6h" : "Past 24h", minDays: 0, maxDays: 1, center: 100, color: "#10b981" },
-      { id: "7d", label: isHourly ? "6 - 12h" : "2 - 7 Days", minDays: 1, maxDays: 7, center: 300, color: "#3b82f6" },
-      { id: "14d", label: isHourly ? "12 - 18h" : "8 - 14 Days", minDays: 7, maxDays: 14, center: 500, color: "#6366f1" },
-      { id: "30d", label: isHourly ? "18 - 24h" : "15 - 30 Days", minDays: 14, maxDays: Math.min(30, inactiveThreshold), center: 700, color: "#f59e0b" },
-      { id: "dormant", label: isHourly ? "24h+ (Dormant)" : `${inactiveThreshold}d+ (Dormant)`, minDays: inactiveThreshold, maxDays: Infinity, center: 900, color: "#64748b" },
+      { id: "24h", label: isHourly ? "< 6h" : "Past 24h", minDays: 0, maxDays: 1, center: 100, color: WORKSPACE_RECENCY_COLORS.recent24h },
+      { id: "7d", label: isHourly ? "6 - 12h" : "2 - 7 Days", minDays: 1, maxDays: 7, center: 300, color: WORKSPACE_RECENCY_COLORS.recent7d },
+      { id: "14d", label: isHourly ? "12 - 18h" : "8 - 14 Days", minDays: 7, maxDays: 14, center: 500, color: WORKSPACE_RECENCY_COLORS.recent14d },
+      { id: "30d", label: isHourly ? "18 - 24h" : "15 - 30 Days", minDays: 14, maxDays: Math.min(30, inactiveThreshold), center: 700, color: WORKSPACE_RECENCY_COLORS.recent30d },
+      { id: "dormant", label: isHourly ? "24h+ (Dormant)" : `${inactiveThreshold}d+ (Dormant)`, minDays: inactiveThreshold, maxDays: Infinity, center: 900, color: WORKSPACE_RECENCY_COLORS.dormant },
     ];
 
     timeMarkers = lanes.map((l) => ({
@@ -1522,7 +1517,7 @@ export function WorkspaceHome({
           title={widget.vizConfig?.title || widget.label || "Custom Visual"}
           icon={
             vKind === "sites" ? (
-              <FolderIconRenderer icon={(widget as any).icon || "compass"} color={(widget as any).color || "#10b981"} className="h-4 w-4" />
+              <FolderIconRenderer icon={(widget as any).icon || "compass"} color={(widget as any).color || BRAND_COLORS.emerald} className="h-4 w-4" />
             ) : vKind === "graph" ? (
               <Layers className="h-4 w-4 text-muted-foreground" />
             ) : vKind === "tags" ? (
@@ -1551,7 +1546,7 @@ export function WorkspaceHome({
         >
           <div className="p-3 flex-1 flex flex-col min-h-0">
             {vKind === "sites" || siteCfg ? (
-              <div className="flex-1 min-h-[220px] overflow-y-auto">
+              <div className="flex-1 min-h-56 overflow-y-auto">
                 <BookmarkItemsView
                   items={customSiteItems}
                   mode={activeView}
@@ -1564,7 +1559,7 @@ export function WorkspaceHome({
                 />
               </div>
             ) : vKind === "heatmap" || intelCfg?.type === "heatmap" ? (
-              <div className="w-full flex-1 min-h-[220px]">
+              <div className="w-full flex-1 min-h-56">
                 <ActivityHeatmap365 bookmarks={bookmarks} onOpenPreview={onOpenPreview} bare={true} />
               </div>
             ) : vKind === "engagement" || intelCfg?.type === "engagement" ? (
@@ -1601,7 +1596,7 @@ export function WorkspaceHome({
                 })()}
               </div>
             ) : vKind === "graph" || intelCfg?.type === "graph" ? (
-              <div className="w-full h-full min-h-[380px] flex-1 rounded-lg overflow-hidden border border-border">
+              <div className="w-full h-full min-h-96 flex-1 rounded-lg overflow-hidden border border-border">
                 <KnowledgeGraph
                   mode={widget.vizConfig?.intelConfig?.folderId || intelCfg?.folderId ? "folder" : "global"}
                   folderId={widget.vizConfig?.intelConfig?.folderId || intelCfg?.folderId}
@@ -2535,7 +2530,7 @@ export function WorkspaceHome({
 
       {/* Modern In-App Notification Toast */}
       {homeNotice && (
-        <div className="fixed bottom-6 right-6 z-50 bg-destructive text-destructive-foreground px-4 py-2.5 rounded-xl shadow-raised text-xs font-semibold flex items-center gap-2 mk-fade-in">
+        <div className="fixed bottom-6 right-6 z-toast bg-destructive text-destructive-foreground px-4 py-2.5 rounded-xl shadow-raised text-xs font-semibold flex items-center gap-2 mk-fade-in">
           <AlertCircle className="h-4 w-4" />
           <span>{homeNotice}</span>
         </div>

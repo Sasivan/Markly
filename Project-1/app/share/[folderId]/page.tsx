@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
+import { DEFAULT_ACCENT_COLOR, DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
 
 interface SharedBookmark {
   id: string;
@@ -96,8 +97,8 @@ export default function PublicSharePage() {
         setCollection({
           id: token,
           name: data.folder?.name || "Protected Collection",
-          icon: data.folder?.icon || "📁",
-          color: data.folder?.color || "#3b82f6",
+          icon: data.folder?.icon || "folder",
+          color: data.folder?.color || DEFAULT_FOLDER_COLOR,
           items: [],
         });
         return;
@@ -115,8 +116,8 @@ export default function PublicSharePage() {
       setCollection({
         id: data.folder?.id || token,
         name: data.folder?.name || "Shared Collection",
-        icon: data.folder?.icon || "📁",
-        color: data.folder?.color || "#3b82f6",
+        icon: data.folder?.icon || "folder",
+        color: data.folder?.color || DEFAULT_FOLDER_COLOR,
         items: data.items || [],
         expiresAt: data.share?.expiresAt,
         passwordProtected: data.share?.isPasswordProtected,
@@ -149,7 +150,7 @@ export default function PublicSharePage() {
         body: JSON.stringify({
           name: collection.name,
           icon: collection.icon || "Folder",
-          color: collection.color || "#2563eb",
+          color: collection.color || DEFAULT_ACCENT_COLOR,
         }),
       });
 
@@ -334,8 +335,8 @@ export default function PublicSharePage() {
             <div className="space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6">
           <div className="flex items-center gap-3">
             <FolderIconRenderer
-              icon={collection?.icon || "📁"}
-              color={collection?.color || "#2563eb"}
+              icon={collection?.icon || "folder"}
+              color={collection?.color || DEFAULT_ACCENT_COLOR}
               className="h-9 w-9 flex-shrink-0"
             />
             <div>

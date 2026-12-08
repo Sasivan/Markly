@@ -22,6 +22,7 @@ import { Table, BarChart2, Info, ArrowUpRight, ExternalLink, Sparkles } from "lu
 import type { BookmarkWithDetails, Folder } from "@/server/db/schema";
 import type { VizConfig, VizRow, VizResult } from "@/lib/viz";
 import { runViz, VIZ_PALETTE, VIZ_GRADIENTS } from "@/lib/viz";
+import { BRAND_COLORS, STUDIO_ACCENTS } from "@/lib/theme/palettes";
 import { ObservablePlotView } from "./observable-plot-view";
 import { WidgetBoxContext } from "@/components/home/dashboard-widget-box";
 
@@ -117,7 +118,7 @@ export function VizChart({
         return [grad.from, grad.to, ...VIZ_PALETTE.slice(2)];
       }
     }
-    if (accent && accent !== "#2563eb" && accent !== "#2f5fb3") {
+    if (accent && accent !== BRAND_COLORS.blueDark && accent !== STUDIO_ACCENTS.classicCharts) {
       return [accent, ...VIZ_PALETTE.filter((c) => c !== accent)];
     }
     return VIZ_PALETTE;
@@ -137,7 +138,7 @@ export function VizChart({
       <div
         ref={chartWrapperRef}
         style={{ height: `${effectiveHeight}px` }}
-        className="w-full flex items-center justify-center bg-card/40 rounded-lg border border-border/50 text-xs text-muted-foreground animate-pulse"
+        className="w-full flex items-center justify-center bg-card/40 rounded-lg border border-border/50 text-xs text-muted-foreground"
       >
         <span>Loading visual data...</span>
       </div>
@@ -289,7 +290,7 @@ export function VizChart({
         >
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-border bg-secondary/40 text-2xs text-muted-foreground uppercase tracking-wider">
+              <tr className="border-b border-border bg-secondary/40 text-2xs text-muted-foreground">
                 <th className="py-2 px-3 font-semibold">Dimension</th>
                 <th className="py-2 px-3 font-semibold text-right">Value</th>
                 <th className="py-2 px-3 font-semibold text-right">Count</th>
@@ -332,7 +333,7 @@ export function VizChart({
           style={{ height: `${effectiveHeight}px` }}
           className="w-full flex flex-col items-center justify-center p-6 text-center rounded-lg border border-border bg-card/60 space-y-1.5"
         >
-          <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">
+          <span className="text-xs text-muted-foreground font-medium">
             {config.title}
           </span>
           <span className="text-4xl font-bold font-mono tracking-tight text-foreground tabular-nums">
@@ -365,7 +366,7 @@ export function VizChart({
                 {queryResult.rows.slice(0, 8).map((entry, index) => (
                   <Cell
                     key={`cell-${index}`}
-                    fill={entry.isOther ? "#5c6270" : activePalette[index % activePalette.length]}
+                    fill={entry.isOther ? STUDIO_ACCENTS.neutralMuted : activePalette[index % activePalette.length]}
                     className="hover:opacity-85 transition-opacity"
                   />
                 ))}
@@ -420,7 +421,7 @@ export function VizChart({
                 {queryResult.rows.map((entry, index) => (
                   <Cell
                     key={`hbar-${index}`}
-                    fill={entry.isOther ? "#5c6270" : activePalette[index % activePalette.length]}
+                    fill={entry.isOther ? STUDIO_ACCENTS.neutralMuted : activePalette[index % activePalette.length]}
                   />
                 ))}
               </Bar>

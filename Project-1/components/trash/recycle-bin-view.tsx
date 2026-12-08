@@ -29,6 +29,7 @@ import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { BookmarkIcon } from "@/components/ui/bookmark-icon";
 import { useAuth } from "@/components/auth/auth-context";
 import { recycleBinApi } from "@/lib/api";
+import { DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
 
 interface RecycleBinItem {
   id: string;
@@ -521,7 +522,7 @@ export function RecycleBinView({ onRefreshWorkspace, onNavigateView }: RecycleBi
                       {/* Item Icon */}
                       <div className="h-9 w-9 rounded-md bg-secondary flex items-center justify-center flex-shrink-0 border border-border">
                         {isFolder ? (
-                          <FolderIconRenderer icon={item.icon} color={item.color || "#3b82f6"} className="h-4 w-4" />
+                          <FolderIconRenderer icon={item.icon} color={item.color || DEFAULT_FOLDER_COLOR} className="h-4 w-4" />
                         ) : (
                           <BookmarkIcon
                             src={parsedData.iconUrl || item.icon}

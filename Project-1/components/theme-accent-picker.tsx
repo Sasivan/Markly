@@ -3,9 +3,10 @@
 import * as React from "react";
 import { UniversalColorPicker } from "@/components/ui/universal-color-picker";
 import { UniversalIconPicker } from "@/components/ui/universal-icon-picker";
+import { DEFAULT_ACCENT_COLOR } from "@/lib/theme/palettes";
 
 export function ThemeAccentPicker() {
-  const [accentColor, setAccentColor] = React.useState<string>("#2563eb");
+  const [accentColor, setAccentColor] = React.useState<string>(DEFAULT_ACCENT_COLOR);
   const [iconCollection, setIconCollection] = React.useState<string>("layers");
 
   React.useEffect(() => {

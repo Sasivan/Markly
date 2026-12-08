@@ -152,7 +152,7 @@ export function AppHeader({
   const currentLabel = activeFolder ? activeFolder.name : (viewLabels[activeView] || activeView);
 
   return (
-    <header className="h-12 flex-shrink-0 border-b border-border bg-card/85 backdrop-blur-[2px] relative z-40">
+    <header className="h-12 flex-shrink-0 border-b border-border bg-card/85 backdrop-blur-xs relative z-sidebar">
       <div className="flex h-full items-center justify-between gap-3 px-3 sm:px-4">
         {/* Left: mobile navigation toggle + current location. */}
         <div className="flex items-center gap-2 min-w-0">

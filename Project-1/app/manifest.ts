@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { APP_SHELL_META } from "@/lib/theme/palettes";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -7,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "A fast, Notion-style bookmark manager with visual analytics and unlimited folder nesting.",
     start_url: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#2563eb",
+    background_color: APP_SHELL_META.manifestBackground,
+    theme_color: APP_SHELL_META.manifestTheme,
     icons: [
       {
         src: "/favicon.ico",

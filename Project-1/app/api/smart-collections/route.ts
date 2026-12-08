@@ -4,6 +4,7 @@ import { getRepository } from "@/server/db";
 import { requireUser, handleAuthError } from "@/server/auth/require-user";
 import { jsonPrivateWithETag } from "@/server/timing";
 import { log } from "@/server/log";
+import { DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -11,7 +12,7 @@ export const revalidate = 0;
 const createCollectionSchema = z.object({
   name: z.string().trim().min(1, "name is required").max(80),
   icon: z.string().max(64).optional().default("Sparkles"),
-  color: z.string().max(32).optional().default("#3b82f6"),
+  color: z.string().max(32).optional().default(DEFAULT_FOLDER_COLOR),
   rulesJson: z.union([
     z.string().min(1).max(8000),
     z.record(z.string(), z.unknown()),

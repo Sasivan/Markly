@@ -10,6 +10,7 @@ import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import type { Folder } from "@/server/db/schema";
 import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
 import { ModalFormatControls } from "@/components/ui/modal-format-controls";
+import { DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
 
 interface FolderCustomizeModalProps {
   folder: Folder | null;
@@ -26,7 +27,7 @@ export function FolderCustomizeModal({
 }: FolderCustomizeModalProps) {
   const [name, setName] = React.useState("");
   const [selectedIcon, setSelectedIcon] = React.useState("Folder");
-  const [selectedColor, setSelectedColor] = React.useState("#3b82f6");
+  const [selectedColor, setSelectedColor] = React.useState<string>(DEFAULT_FOLDER_COLOR);
   const [saving, setSaving] = React.useState(false);
 
   // Adaptive Resizable Modal state with custom width & height persisted
@@ -49,7 +50,7 @@ export function FolderCustomizeModal({
     if (folder) {
       setName(folder.name);
       setSelectedIcon(folder.icon || "Folder");
-      setSelectedColor(folder.color || "#3b82f6");
+      setSelectedColor(folder.color || DEFAULT_FOLDER_COLOR);
     }
   }, [folder]);
 

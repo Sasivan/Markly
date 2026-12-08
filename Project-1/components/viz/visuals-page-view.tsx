@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { ACTIVITY_TIER_COLORS, STUDIO_ACCENTS } from "@/lib/theme/palettes";
 import {
   BarChart3,
   Plus,
@@ -202,7 +203,7 @@ export function VisualsPageView({
   const [plotColorScheme, setPlotColorScheme] = React.useState<string>("tableau10");
   const [plotDimension, setPlotDimension] = React.useState<string>("domain");
   const [plotMeasure, setPlotMeasure] = React.useState<string>("count");
-  const [plotCustomColor, setPlotCustomColor] = React.useState<string>("#2f5fb3");
+  const [plotCustomColor, setPlotCustomColor] = React.useState<string>(STUDIO_ACCENTS.observableDefault);
   const [plotCustomIcon, setPlotCustomIcon] = React.useState<string>("activity");
 
   // Knowledge Graph Studio state
@@ -418,10 +419,10 @@ export function VisualsPageView({
       avgVisits,
       dormantCount: dormant,
       tiers: [
-        { key: "frequent", tier: "Frequent (21+)", count: frequent, percentage: Math.round((frequent / total) * 100), color: "#2563eb" },
-        { key: "active", tier: "Active (6–20)", count: active, percentage: Math.round((active / total) * 100), color: "#0d9488" },
-        { key: "occasional", tier: "Occasional (1–5)", count: occasional, percentage: Math.round((occasional / total) * 100), color: "#d97706" },
-        { key: "dormant", tier: "Dormant (0)", count: dormant, percentage: Math.round((dormant / total) * 100), color: "#5c6270" },
+        { key: "frequent", tier: "Frequent (21+)", count: frequent, percentage: Math.round((frequent / total) * 100), color: ACTIVITY_TIER_COLORS.frequent },
+        { key: "active", tier: "Active (6–20)", count: active, percentage: Math.round((active / total) * 100), color: ACTIVITY_TIER_COLORS.active },
+        { key: "occasional", tier: "Occasional (1–5)", count: occasional, percentage: Math.round((occasional / total) * 100), color: ACTIVITY_TIER_COLORS.occasional },
+        { key: "dormant", tier: "Dormant (0)", count: dormant, percentage: Math.round((dormant / total) * 100), color: ACTIVITY_TIER_COLORS.dormantMuted },
       ],
     };
   }, [bookmarks]);
@@ -1004,7 +1005,7 @@ export function VisualsPageView({
               </div>
             }
           >
-            <div className="p-4 space-y-4 flex flex-col flex-1 h-full min-h-[460px]">
+            <div className="p-4 space-y-4 flex flex-col flex-1 h-full min-h-96">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-secondary/30 rounded-xl border border-border shrink-0">
                 <div className="space-y-1">
                   <label className="mk-eyebrow block">
@@ -1466,7 +1467,7 @@ export function VisualsPageView({
                         }}
                       />
                     ) : (intelCfg?.type === "heatmap" || widget.category === "heatmap") ? (
-                      <div className="w-full min-h-[220px]">
+                      <div className="w-full min-h-56">
                         <ActivityHeatmap365 bookmarks={bookmarks} onOpenPreview={onOpenPreview} bare={true} />
                       </div>
                     ) : (intelCfg?.type === "engagement" || widget.category === "engagement") ? (

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
+import { DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
 import {
   Search,
   Folder,
@@ -434,7 +435,7 @@ export function UniversalIconPicker({
       >
         <FolderIconRenderer
           icon={activeIcon}
-          color={color || "#3b82f6"}
+          color={color || DEFAULT_FOLDER_COLOR}
           className="h-4 w-4 shrink-0"
         />
       </button>
@@ -454,7 +455,7 @@ export function UniversalIconPicker({
               width: `${popupWidth}px`,
               height: `${popupHeight}px`,
               pointerEvents: "auto",
-              zIndex: 99999,
+              zIndex: "var(--z-popover)",
               animation: "none",
               transition: "none",
               transform: "none",
@@ -467,9 +468,9 @@ export function UniversalIconPicker({
               <div className="flex items-center gap-2 min-w-0">
                 <div
                   className="h-6 w-6 rounded-md border flex items-center justify-center shrink-0 shadow-surface"
-                  style={{ backgroundColor: `${color || "#3b82f6"}18`, borderColor: `${color || "#3b82f6"}40` }}
+                  style={{ backgroundColor: `${color || DEFAULT_FOLDER_COLOR}18`, borderColor: `${color || DEFAULT_FOLDER_COLOR}40` }}
                 >
-                  <FolderIconRenderer icon={activeIcon} color={color || "#3b82f6"} className="h-3.5 w-3.5" />
+                  <FolderIconRenderer icon={activeIcon} color={color || DEFAULT_FOLDER_COLOR} className="h-3.5 w-3.5" />
                 </div>
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="text-xs font-semibold text-foreground">Select Icon</span>
@@ -569,7 +570,7 @@ export function UniversalIconPicker({
                 type="text"
                 value={customEmoji}
                 onChange={(e) => setCustomEmoji(e.target.value)}
-                placeholder="Or enter emoji 🚀"
+                placeholder="Or enter glyph or icon key"
                 maxLength={4}
                 className="flex-1 h-7 px-2 text-xs rounded-md border border-border bg-background text-foreground"
               />
@@ -590,7 +591,7 @@ export function UniversalIconPicker({
             {/* Recent Icons */}
             {recentIcons.length > 0 && (
               <div className="mt-1.5 pt-1.5 border-t border-border/40 flex items-center gap-1 flex-shrink-0">
-                <span className="text-3xs font-mono text-muted-foreground uppercase mr-1">Recent:</span>
+                <span className="text-3xs font-mono text-muted-foreground mr-1">Recent:</span>
                 <div className="flex items-center gap-1">
                   {recentIcons.map((rec) => (
                     <button
@@ -600,7 +601,7 @@ export function UniversalIconPicker({
                       className="h-5 w-5 rounded hover:bg-secondary flex items-center justify-center cursor-pointer text-muted-foreground hover:text-foreground"
                       title={rec}
                     >
-                      <FolderIconRenderer icon={rec} color={color || "#3b82f6"} className="h-3 w-3" />
+                      <FolderIconRenderer icon={rec} color={color || DEFAULT_FOLDER_COLOR} className="h-3 w-3" />
                     </button>
                   ))}
                 </div>

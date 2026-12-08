@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { bookmarksApi } from "@/lib/api";
+import { DEFAULT_FOLDER_COLOR } from "@/lib/theme/palettes";
 import {
   BarChart3,
   Globe,
@@ -110,7 +111,7 @@ export function LibraryInsightsView({
         id: node.id,
         name: node.name,
         icon: node.icon || "folder",
-        color: node.color || "#3b82f6",
+        color: node.color || DEFAULT_FOLDER_COLOR,
         count,
         childCount,
       };

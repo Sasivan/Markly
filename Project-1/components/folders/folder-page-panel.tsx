@@ -561,7 +561,7 @@ export function FolderPagePanel({
                     >
                       <FolderIconRenderer icon={child.icon} color={child.color} className="h-2.5 w-2.5" />
                     </div>
-                    <span className="font-medium truncate max-w-[140px]">{child.name}</span>
+                    <span className="font-medium truncate max-w-36">{child.name}</span>
                     <span className="text-3xs font-mono text-muted-foreground bg-muted px-1 rounded tabular-nums">
                       {count}
                     </span>

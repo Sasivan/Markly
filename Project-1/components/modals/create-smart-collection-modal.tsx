@@ -17,6 +17,11 @@ import { FolderIconRenderer } from "@/components/icons/folder-icon-renderer";
 import { useResizableModal, ModalResizeHandles } from "@/lib/use-resizable-modal";
 import { ModalFormatControls } from "@/components/ui/modal-format-controls";
 import { smartCollectionsApi } from "@/lib/api";
+import {
+  BRAND_COLORS,
+  COLLECTION_COLOR_SWATCHES,
+  DEFAULT_UNSORTED_COLOR,
+} from "@/lib/theme/palettes";
 
 interface CreateSmartCollectionModalProps {
   isOpen: boolean;
@@ -25,24 +30,7 @@ interface CreateSmartCollectionModalProps {
   bookmarks?: any[];
 }
 
-const COLOR_PALETTE = [
-  { name: "Blue", value: "#3b82f6" },
-  { name: "Indigo", value: "#6366f1" },
-  { name: "Violet", value: "#8b5cf6" },
-  { name: "Purple", value: "#a855f7" },
-  { name: "Pink", value: "#ec4899" },
-  { name: "Rose", value: "#f43f5e" },
-  { name: "Red", value: "#ef4444" },
-  { name: "Orange", value: "#f97316" },
-  { name: "Amber", value: "#f59e0b" },
-  { name: "Yellow", value: "#eab308" },
-  { name: "Lime", value: "#84cc16" },
-  { name: "Emerald", value: "#10b981" },
-  { name: "Teal", value: "#14b8a6" },
-  { name: "Cyan", value: "#06b6d4" },
-  { name: "Slate", value: "#64748b" },
-  { name: "Zinc", value: "#71717a" },
-];
+const COLOR_PALETTE = COLLECTION_COLOR_SWATCHES;
 
 export function CreateSmartCollectionModal({
   isOpen,
@@ -51,7 +39,7 @@ export function CreateSmartCollectionModal({
   bookmarks = [],
 }: CreateSmartCollectionModalProps) {
   const [name, setName] = React.useState("");
-  const [color, setColor] = React.useState("#8b5cf6");
+  const [color, setColor] = React.useState<string>(DEFAULT_UNSORTED_COLOR);
   const [icon, setIcon] = React.useState("Sparkles");
   const [ruleField, setRuleField] = React.useState<"tags" | "favorite" | "domain" | "status" | "notes" | "visitCount" | "recency" | "description" | "title" | "url">("favorite");
   const [ruleValue, setRuleValue] = React.useState("starred");
@@ -85,16 +73,16 @@ export function CreateSmartCollectionModal({
     setTimeout(() => setPresetSaved(false), 2000);
   };
 
-  const PRESETS = [
-    { name: "Starred & Active", color: "#f59e0b", field: "favorite", value: "starred" },
-    { name: "Development & GitHub", color: "#3b82f6", field: "domain", value: "github.com" },
-    { name: "Articles with Notes", color: "#10b981", field: "notes", value: "has_notes" },
-    { name: "Broken Sites to Heal", color: "#ef4444", field: "status", value: "dead" },
-    { name: "Frequently Visited Sites", color: "#6366f1", field: "visitCount", value: "5" },
-    { name: "Added This Week", color: "#10b981", field: "recency", value: "7" },
+  const PRESETS: Array<{ name: string; color: string; field: string; value: string }> = [
+    { name: "Starred & Active", color: BRAND_COLORS.amber, field: "favorite", value: "starred" },
+    { name: "Development & GitHub", color: BRAND_COLORS.blue, field: "domain", value: "github.com" },
+    { name: "Articles with Notes", color: BRAND_COLORS.emerald, field: "notes", value: "has_notes" },
+    { name: "Broken Sites to Heal", color: BRAND_COLORS.red, field: "status", value: "dead" },
+    { name: "Frequently Visited Sites", color: BRAND_COLORS.indigo, field: "visitCount", value: "5" },
+    { name: "Added This Week", color: BRAND_COLORS.emerald, field: "recency", value: "7" },
   ];
 
-  const handleApplyPreset = (p: typeof PRESETS[0]) => {
+  const handleApplyPreset = (p: { name: string; color: string; field: string; value: string }) => {
     setName(p.name);
     setColor(p.color);
     setRuleField(p.field as any);
@@ -140,7 +128,7 @@ export function CreateSmartCollectionModal({
   };
 
   const handleResetColor = () => {
-    setColor("#8b5cf6");
+    setColor(DEFAULT_UNSORTED_COLOR);
   };
 
   // Adaptive Resizable Modal state with custom width & height persisted

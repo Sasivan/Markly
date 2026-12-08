@@ -267,7 +267,7 @@ export function FolderRoutingModal({
                 className="flex items-center justify-between p-2 rounded-md bg-secondary/40 border border-border text-xs"
               >
                 <div className="flex items-center gap-2 truncate mr-2">
-                  <span className="px-1.5 py-0.5 rounded text-3xs uppercase font-mono font-semibold bg-primary/10 text-primary">
+                  <span className="px-1.5 py-0.5 rounded text-3xs font-mono font-semibold bg-primary/10 text-primary">
                     {rule.ruleType}
                   </span>
                   <span className="font-mono font-medium text-foreground truncate max-w-32">

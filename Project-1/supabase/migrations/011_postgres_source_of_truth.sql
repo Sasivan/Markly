@@ -238,6 +238,42 @@ CREATE INDEX IF NOT EXISTS idx_bookmarks_user_folder ON public.bookmarks (user_i
 CREATE INDEX IF NOT EXISTS idx_bookmarks_user_canonical ON public.bookmarks (user_id, canonical_url);
 CREATE INDEX IF NOT EXISTS idx_bookmarks_search_vector ON public.bookmarks USING GIN (search_vector);
 
+-- Deduplicate any legacy duplicate (user_id, name) tags before enforcing uniqueness
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.tags
+    GROUP BY user_id, name
+    HAVING COUNT(*) > 1
+  ) THEN
+    DROP TABLE IF EXISTS pg_temp._tag_dedup_map;
+    CREATE TEMP TABLE _tag_dedup_map AS
+    SELECT
+      id AS dup_id,
+      FIRST_VALUE(id) OVER (PARTITION BY user_id, name ORDER BY created_at ASC, id ASC) AS keep_id
+    FROM public.tags;
+
+    DELETE FROM pg_temp._tag_dedup_map WHERE dup_id = keep_id;
+
+    INSERT INTO public.bookmark_tags (bookmark_id, tag_id)
+    SELECT bt.bookmark_id, m.keep_id
+    FROM public.bookmark_tags bt
+    JOIN pg_temp._tag_dedup_map m ON bt.tag_id = m.dup_id
+    ON CONFLICT (bookmark_id, tag_id) DO NOTHING;
+
+    DELETE FROM public.bookmark_tags bt
+    USING pg_temp._tag_dedup_map m
+    WHERE bt.tag_id = m.dup_id;
+
+    DELETE FROM public.tags t
+    USING pg_temp._tag_dedup_map m
+    WHERE t.id = m.dup_id;
+
+    DROP TABLE IF EXISTS pg_temp._tag_dedup_map;
+  END IF;
+END
+$$;
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_user_name ON public.tags (user_id, name);
 CREATE INDEX IF NOT EXISTS idx_bookmark_tags_tag ON public.bookmark_tags (tag_id);
 
